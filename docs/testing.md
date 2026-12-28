@@ -51,6 +51,7 @@ run less than 95% of the code.
 | A0: questions in loose wording | R4 | `evals/wording.py` | `unit/evals/test_wording.py` | `test_the_app_can_tell_which_company_and_year_each_wording_means` | user:phrasing user:misspelt |
 | Limits, one answer at a time, stored answers | R6 | `ops/limits.py` | `unit/ops/test_limits.py` `test_a_timed_out_answer_keeps_its_slot_until_the_model_is_done` | `unit/test_api.py` | user:site |
 | Performance page | R1 | `ops/metrics.py` `GET /stats` `GET /performance` | `unit/ops/test_metrics.py` `test_the_performance_page_says_when_the_server_is_away` | `test_the_performance_page_shows_the_counts` `test_your_session_counts_the_questions_of_this_chat` | user:site |
+| The three colours of the pages, in light and dark | R4 | `brand.py` | `unit/test_brand.py` | `test_text_is_easy_to_read_in_light_and_dark` `test_the_label_is_ticked_only_when_the_sec_agrees` | user:site |
 | The pages, their names and addresses | R1 | `brand.py` `api.py` `config.py` `paths.py` `GET /` `GET /architecture` `GET /development` `GET /integrations` `GET /site.css` `GET /health` `GET /how-it-works` `GET /story` `GET /connect` `GET /use-from-claude` `GET /status` control:ask-form | `unit/test_brand.py` `unit/test_package.py` | `test_every_page_fits_the_screen_and_its_links_work` `test_the_menu_opens_every_page` `test_info_pages_and_stylesheet_are_served` | user:site |
 
 ## Code that the site does not run

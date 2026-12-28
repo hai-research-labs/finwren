@@ -56,6 +56,9 @@ Its measurements are in the [README](../README.md#results). Next, in order:
 | A5 | Agent for screening and memos | R5 | 30 tasks against a large model working alone | no unsupported number; more correct facts than the large model alone (proposed) |
 | A6 | Charts | R3 | visual check against the table | every point links to its filing |
 
+A help chat in a small window of its own will answer questions about the product itself: what it does, where its figures come from and what it cannot do
+(R4, [issue #138](https://github.com/hai-research-labs/finwren/issues/138)). It stays apart from the main chat. The list of limitations at the bottom of the page goes when it works.
+
 After these come quarterly (10-Q) and current (8-K) reports, a watchlist that reports what a new
 filing changed, and export of memos with their sources (R2, R5). The watchlist also holds the analyst's own
 criteria for each company, such as "gross margin above 70%" or "customer concentration". Each new filing
