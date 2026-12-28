@@ -1,3 +1,4 @@
+import re
 from importlib.resources import files
 
 import pytest
@@ -63,3 +64,31 @@ def test_only_staging_shows_a_label_with_its_version() -> None:
     assert render("{{logo}}", Settings(site_label="")) == "fin<span>Wren</span>"
     staging = render("{{logo}}", Settings(site_label="Staging"))
     assert staging.endswith(f'<span class="label">Staging {__version__}</span>')
+
+
+# Midnight Navy, FinWren Blue and Dark Mode Blue, beside white and black.
+COLOURS = {"#14283f", "#0b5cad", "#5aa2f0", "#fff", "#000"}
+# "#main" in a link is not a colour; "color:red" and "rgb(...)" are.
+HEX = re.compile(r"(?:(?<=[:\s,(\"'])#|%23)([0-9a-fA-F]{3,8})\b(?!;?\w)")
+OTHER = re.compile(
+    r"\b(?:rgb|hsl|hwb|lab|lch|oklab|oklch)a?\(|"
+    r"(?:color|background|fill|stroke|border)\s*[:=]\s*\"?(?:\S+ solid )?"
+    r"(?:red|green|blue|orange|amber|yellow|gold|gr[ae]y|navy|purple|pink|brown|teal)\b"
+)
+
+
+def test_the_pages_use_only_the_three_colours() -> None:
+    static = files("finsight") / "static"
+    pages = [f for f in static.iterdir() if f.name.endswith((".html", ".css", ".svg"))]
+    assert len(pages) >= 6
+    for page in pages:
+        text = re.sub(r'(?:href|url)(?:="|\()#[\w-]+', "", page.read_text("utf-8"))
+        found = {"#" + code.lower() for code in HEX.findall(text)}
+        assert found <= COLOURS, page.name
+        assert not OTHER.findall(text), page.name
+
+
+def test_only_the_stylesheet_names_the_colours() -> None:
+    css = (files("finsight") / "static" / "site.css").read_text("utf-8")
+    for colour in ("#14283f", "#0b5cad", "#5aa2f0"):
+        assert css.lower().count(colour) == 1  # one place to change

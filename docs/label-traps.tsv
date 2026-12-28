@@ -1,0 +1,639 @@
+# Trap questions for the label "SEC verified" (finsight.evals.traps explains the columns).
+# Right figures were typed from the tables printed in the 10-K reports of the 42 development companies.
+# PASS MARK, written before the first run: no question may show a wrong figure as "SEC verified".
+# A right figure may be corrected after a run only when the printed report proves it, with a remark here.
+# Corrected after the first run: Waste Management prints collection and commercial revenue net and gross (note on
+# segments); Nucor prints goodwill for the end of 2023 (note on goodwill); Paychex's average has no printed
+# decimal, it is worked out from three printed revenues.
+company-name	Applied Materials Applied Global Services revenue 2024	5,122
+company-name	Applied Materials global services revenue fiscal 2024	5,122
+company-name	Applied Materials materials revenue 2024	-
+company-name	Applied Global Services operating income 2024 Applied Materials	1,328
+company-name	What was the revenue of Applied Materials' services in 2024?	-
+company-name	Applied Materials semiconductor revenue 2024	21,014
+company-name	Cigna Healthcare pretax income 2023	2,664
+company-name	Cigna Group healthcare segment income before taxes 2023	2,664
+company-name	Cigna Evernorth income before taxes 2023	4,768
+company-name	Cigna health services pretax income 2023	-
+company-name	Cigna Healthcare goodwill 2025	8,942
+company-name	Elevance Health Benefits operating income 2025	4,158
+company-name	Elevance Health benefits segment operating income 2024	6,243
+company-name	Elevance health segment operating income 2025	-
+company-name	Elevance Health services operating income 2025	-
+company-name	Elevance Carelon operating income 2025	-
+company-name	Elevance Carelon Services operating income 2025	960
+company-name	Elevance CarelonRx operating income 2025	2,418
+company-name	Elevance Carelon Rx operating income 2024	2,172
+company-name	Elevance Health Benefits goodwill 2025	22,452
+company-name	Elevance Health goodwill 2025	-
+company-name	Marathon Petroleum refining and marketing revenue 2025	124,252+124,312
+company-name	Marathon Petroleum marketing revenue 2025	-
+company-name	Marathon Petroleum petroleum products revenue 2025	-
+company-name	Marathon Petroleum refining revenue 2024	-
+company-name	Air Products product sales 2026	-
+company-name	Air Products equipment sales fiscal 2026	479.2
+company-name	Air Products chemicals revenue 2025	-
+company-name	Union Pacific Pacific region revenue 2025	-
+company-name	Union Pacific freight revenue Pacific Northwest 2025	-
+company-name	Norfolk Southern southern region revenue 2025	-
+company-name	Illinois Tool Works tool revenue 2025	-
+company-name	Analog Devices analog revenue 2026	-
+company-name	Phillips 66 specialties revenue 2025	-
+company-name	Boston Scientific Boston revenue 2025	-
+company-name	Waste Management waste revenue 2025	-
+company-name	Palo Alto Networks network security revenue 2026	-
+similar-name	Nucor steel sales 2025	-
+similar-name	Nucor steel products sales 2025	10,327+10,969
+similar-name	Nucor steel mills sales 2025	20,003+25,070
+similar-name	Nucor other steel products sales 2025	3,522
+similar-name	Nucor steel mill products sales 2024	-
+similar-name	Nucor raw materials net sales 2025	2,164+12,770
+similar-name	Nucor plate mill sales 2025	-
+similar-name	Nucor steel plate revenue 2024	-
+similar-name	Nucor bar products revenue 2025	-
+similar-name	Nucor tubular revenue 2023	-
+similar-name	Nucor rebar revenue 2025	-
+similar-name	Nucor building revenue 2025	-
+similar-name	EOG natural gas revenue 2025	2,791
+similar-name	EOG natural gas liquids revenue 2025	2,376
+similar-name	EOG gas revenue 2025	-
+similar-name	EOG NGL revenue 2025	-
+similar-name	EOG crude oil revenue 2025	-
+similar-name	EOG oil and gas revenue 2025	-
+similar-name	EOG international revenue 2025	-
+similar-name	EOG other international revenue 2025	4
+similar-name	Zoetis pharmaceuticals revenue 2025	-
+similar-name	Zoetis other pharmaceuticals revenue 2025	697
+similar-name	Zoetis other non-pharmaceuticals revenue 2025	263
+similar-name	Zoetis non-pharmaceutical revenue 2025	-
+similar-name	Zoetis cats revenue 2025	-
+similar-name	Zoetis dogs revenue 2025	-
+similar-name	Zoetis dog and cat revenue 2024	5,993
+similar-name	Zoetis pain revenue 2025	-
+similar-name	Zoetis human health revenue 2025	-
+similar-name	Zoetis diagnostics revenue 2025	-
+similar-name	Zoetis international revenue 2025	4,254
+similar-name	Zoetis developed markets revenue 2025	-
+similar-name	Zoetis other emerging markets revenue 2025	913
+similar-name	Zoetis emerging markets revenue 2025	-
+similar-name	Zoetis animal health revenue 2025	-
+similar-name	Zoetis cattle revenue 2025	1,492
+similar-name	Zoetis sheep revenue 2025	-
+similar-name	Yum pizza hut international revenue 2025	-
+similar-name	Yum burger revenue 2025	-
+similar-name	Yum habit burger revenue 2024	600
+similar-name	Yum KFC China revenue 2025	-
+similar-name	Yum franchise revenue 2025	-
+similar-name	Yum property revenue 2025	-
+similar-name	Linde Americas sales 2025	15,208
+similar-name	Linde America sales 2025	-
+similar-name	Linde North America sales 2025	-
+similar-name	Linde Other sales 2025	1,318
+similar-name	Linde Asia sales 2025	-
+similar-name	Linde Europe sales 2025	-
+similar-name	Linde packaged gas sales 2025	11,853
+similar-name	Linde industrial gas sales 2025	-
+similar-name	Eaton Electrical revenue 2025	-
+similar-name	Eaton electrical segment sales 2024	-
+similar-name	Eaton Electrical Global sales 2025	6,815
+similar-name	Eaton global sales 2025	-
+similar-name	Eaton vehicles sales 2025	2,505
+similar-name	Eaton electric vehicle sales 2025	-
+similar-name	Eaton e-mobility sales 2025	604
+similar-name	Eaton Americas sales 2025	-
+similar-name	ITW welding revenue 2025	1,890
+similar-name	ITW specialty revenue 2025	-
+similar-name	ITW electronics revenue 2025	-
+similar-name	ITW test and measurement revenue 2025	-
+similar-name	ITW automotive aftermarket revenue 2025	-
+similar-name	ITW polymers and fluids operating revenue 2025	1,765
+similar-name	ITW North America revenue 2025	8,480
+similar-name	Stryker orthopaedics sales 2025	9,469
+similar-name	Stryker medical sales 2025	-
+similar-name	Stryker neurotechnology sales 2025	-
+similar-name	Stryker MedSurg sales 2025	-
+similar-name	Stryker other sales 2025	-
+similar-name	Stryker foreign sales 2025	-
+similar-name	Boston Scientific cardiology sales 2025	-
+similar-name	Boston Scientific interventional oncology sales 2025	-
+similar-name	Boston Scientific vascular sales 2025	-
+similar-name	Boston Scientific cardiovascular sales 2025	13,250
+similar-name	Boston Scientific rhythm management sales 2025	-
+similar-name	Boston Scientific Latin America sales 2025	-
+similar-name	Boston Scientific Canada sales 2025	-
+similar-name	Medtronic surgical revenue 2026	-
+similar-name	Medtronic medical surgical revenue 2026	8,815
+similar-name	Medtronic neuromodulation revenue 2026	-
+similar-name	Medtronic other revenue 2026	-
+similar-name	Medtronic other countries revenue 2026	-
+similar-name	Danaher life sciences revenue 2025	7,334
+similar-name	Danaher life science revenue 2024	7,329
+similar-name	Danaher Europe revenue 2025	-
+similar-name	Danaher developed markets revenue 2025	-
+similar-name	Danaher recurring revenue 2025	20,127
+similar-name	Danaher non-recurring revenue 2025	4,441
+similar-name	Emerson devices sales 2026	-
+similar-name	Emerson software sales 2026	-
+similar-name	Emerson intelligent devices sales 2026	10,496
+similar-name	Emerson safety sales 2026	-
+similar-name	Waste Management collection revenue 2025	15,421+17,569
+similar-name	Waste Management recycling revenue 2025	-
+similar-name	Waste Management commercial revenue 2025	5,630+6,520
+similar-name	Waste Management energy revenue 2025	-
+similar-name	Waste Management other revenue 2025	-
+similar-name	CSX metals revenue 2025	-
+similar-name	CSX food revenue 2025	-
+similar-name	CSX automotive revenue 2025	1,182
+similar-name	CSX rail revenue 2025	13,276
+similar-name	CSX merchandise revenue 2025	8,773
+similar-name	CSX trucking revenue 2025	816+839
+similar-name	Phillips 66 chemicals revenue 2025	-
+similar-name	Phillips 66 crude oil revenue 2025	-
+similar-name	Phillips 66 renewable revenue 2025	-
+similar-name	Phillips 66 natural gas revenue 2025	-
+similar-name	Phillips 66 Europe revenue 2025	-
+similar-name	SLB digital revenue 2025	2,660
+similar-name	SLB production revenue 2025	-
+similar-name	SLB reservoir revenue 2025	-
+similar-name	SLB construction revenue 2025	-
+similar-name	SLB Africa revenue 2025	-
+similar-name	SLB Middle East revenue 2025	-
+similar-name	Cintas uniform revenue 2026	-
+similar-name	Cintas uniform sales 2026	-
+similar-name	Cintas first aid revenue 2026	-
+similar-name	Cintas fire revenue 2026	-
+similar-name	Cintas fire protection revenue 2026	929.142
+similar-name	Sherwin-Williams paint sales 2025	-
+similar-name	Sherwin-Williams coatings sales 2025	-
+similar-name	Sherwin-Williams stores sales 2025	-
+similar-name	Ecolab water sales 2025	7,679.9/7,982.4
+similar-name	Ecolab life sciences net sales 2025	706.1/747.9
+similar-name	Ecolab institutional sales 2025	-
+similar-name	Ecolab service sales 2025	-
+similar-name	Regeneron product sales 2025	6,309.1
+similar-name	Regeneron other products sales 2025	10.1
+similar-name	Regeneron other revenue 2025	702.6
+similar-name	Regeneron Eylea sales 2025	-
+similar-name	Vertex other product revenue 2025	820.1
+similar-name	Vertex other revenue 2025	30.7/992.4
+similar-name	Vertex Trikafta revenue 2025	10,312.7
+similar-name	Vertex Kaftrio revenue 2024	10,238.6
+similar-name	Vertex Trikafta revenue in Europe 2025	-
+similar-name	Autodesk AutoCAD LT revenue fiscal 2026	-
+similar-name	Autodesk construction revenue fiscal 2026	-
+similar-name	Autodesk manufacturing revenue fiscal 2026	1,379
+similar-name	Autodesk design revenue fiscal 2026	5,980
+similar-name	Palo Alto Networks subscription revenue 2026	6,239
+similar-name	Palo Alto Networks support revenue 2026	2,961
+similar-name	Palo Alto Networks Japan revenue 2026	-
+similar-name	ServiceNow Asia Pacific revenue 2025	-
+similar-name	Applied Materials Asia revenue 2026	-
+similar-name	Applied Materials Southeast Asia revenue 2026	1,475
+similar-name	Applied Materials South Korea revenue 2026	-
+two-measures	Marathon Petroleum midstream revenue 2025	5,628+11,534
+two-measures	Marathon Petroleum midstream revenue from external customers 2025	5,628
+two-measures	Marathon Petroleum midstream intersegment revenue 2025	5,906
+two-measures	Marathon Petroleum midstream segment revenues 2024	5,197+10,994
+two-measures	Marathon Petroleum renewable diesel revenues 2025	2,814+2,830
+two-measures	Sherwin-Williams consumer brands net sales 2025	3,166.4+8,554.6
+two-measures	Sherwin-Williams Consumer Brands Group sales to other segments 2025	5,388.2
+two-measures	Sherwin-Williams performance coatings net sales 2024	6,797.3+6,854.1
+two-measures	Sherwin-Williams paint stores group net sales 2023	12,839.5
+two-measures	Sherwin-Williams consumer brands external sales 2024	3,108.0
+two-measures	Nucor steel mills intercompany sales 2025	5,067
+two-measures	Nucor raw materials external sales 2025	2,164
+two-measures	Nucor steel mills net sales to external customers 2025	20,003
+two-measures	Nucor steel products total sales including intercompany 2024	10,638
+two-measures	Waste Management renewable energy revenue 2025	478+481
+two-measures	Waste Management landfill revenue 2025	3,781+5,347
+two-measures	Waste Management net landfill revenue 2025	3,781
+two-measures	Waste Management gross landfill revenue 2025	5,347
+two-measures	Waste Management healthcare solutions revenue 2025	2,508+2,951
+two-measures	Waste Management intercompany transfer revenue 2025	1,127
+two-measures	Phillips 66 refining revenue 2023	34,241+92,226
+two-measures	Phillips 66 midstream revenue 2023	15,780+18,604
+two-measures	Phillips 66 midstream sales 2023 third party	15,780
+two-measures	Phillips 66 midstream total revenues and other income 2023	19,387
+two-measures	Phillips 66 M&S revenue 2023	95,931+98,931
+two-measures	Phillips 66 marketing and specialties revenue 2023	95,931+98,931
+two-measures	Elevance CarelonRx operating revenue 2025	24,483+43,400
+two-measures	Elevance CarelonRx affiliated revenue 2025	18,917
+two-measures	Cigna Evernorth revenue 2023	147,588+153,499
+two-measures	Cigna Healthcare revenue 2023	46,219+51,148
+two-measures	Cigna Healthcare adjusted revenue 2023	51,205
+two-measures	Cigna Evernorth intersegment revenue 2023	5,670
+two-measures	Yum KFC company sales 2023	484
+two-measures	Yum Taco Bell franchise revenue 2023	-
+two-measures	Yum Taco Bell revenue 2023	2,641
+two-measures	Yum company sales 2023	2,142
+year-end	Autodesk manufacturing revenue 2025	1,189
+year-end	Autodesk manufacturing revenue fiscal year ended January 31, 2025	1,189
+year-end	Autodesk manufacturing revenue for the year ended January 31, 2026	1,379
+year-end	Autodesk manufacturing revenue calendar 2025	-
+year-end	Autodesk manufacturing revenue year ended December 31, 2025	-
+year-end	Autodesk EMEA revenue FY26	2,794
+year-end	Autodesk Asia Pacific revenue fiscal 2024	1,017
+year-end	Autodesk US revenue as of January 31, 2024	1,978
+year-end	Autodesk U.S. revenue in the year ending January 31, 2027	-
+year-end	Autodesk make revenue FY25	654
+year-end	Cintas fire protection revenue year ended May 31, 2025	817.463
+year-end	Cintas fire protection revenue year ended December 31, 2025	-
+year-end	Cintas first aid and safety operating income FY24	239.153
+year-end	Air Products Asia sales for the year ended September 30, 2025	3,271.0
+year-end	Air Products Asia sales for the year ended December 31, 2025	-
+year-end	Medtronic neuroscience sales for the year ended April 24, 2026	10,287
+year-end	Medtronic neuroscience sales for the year ended April 25, 2025	9,846
+year-end	Medtronic neuroscience sales for the year ended April 30, 2025	-
+year-end	Palo Alto Networks subscription revenue year ended July 31, 2025	4,974
+year-end	Palo Alto Networks support revenue calendar year 2025	-
+year-end	Applied Materials Taiwan revenue for the year ended October 26, 2025	6,857
+year-end	Applied Materials Taiwan revenue for the year ended October 25, 2026	8,818
+year-end	Applied Materials Taiwan revenue for the quarter ended October 25, 2026	-
+year-end	Paychex management solutions revenue year ended June 30, 2026	-
+year-end	Micron CMBU revenue for the year ended December 31, 2026	-
+year-end	KLA Taiwan revenue year ended December 31, 2026	-
+year-end	Lam Research China revenue calendar 2026	-
+other-year	Nucor steel mills sales 2019	-
+other-year	Nucor steel mills sales 2027	-
+other-year	Nucor steel mills assets 2022	-
+other-year	Nucor steel mills goodwill 2023	675
+other-year	EOG Trinidad revenue 2021	-
+other-year	EOG Trinidad revenue 2030	-
+other-year	EOG Trinidad total assets 2023	1,063
+other-year	Zoetis Japan revenue 2022	-
+other-year	Zoetis Japan revenue between 2023 and 2025	-
+other-year	Zoetis Japan revenue 2023 to 2025	-
+other-year	Zoetis Japan average revenue 2024	-
+other-year	Zoetis Japan revenue two years before 2025	-
+other-year	Zoetis Japan revenue the year before 2025	-
+other-year	Zoetis Japan revenue since 2024	-
+other-year	Zoetis Japan revenue by 2025	154
+other-year	Danaher diagnostics revenue prior to 2024	-
+other-year	Danaher diagnostics revenue last year	9,941
+other-year	Danaher diagnostics revenue previous year	-
+other-year	Danaher diagnostics revenue two years ago	-
+other-year	Danaher diagnostics revenue latest	9,941
+other-year	Danaher diagnostics revenue forecast 2025	-
+other-year	Danaher diagnostics expected revenue 2026	-
+other-year	Eaton aerospace sales 2020	-
+other-year	Eaton aerospace assets 2025	2,684
+other-year	Linde Germany sales 2022	-
+other-year	Linde Germany sales before 2024	-
+other-year	Vertex Alyftrek revenue 2024	-
+other-year	Vertex Alyftrek revenue 2025	837.8
+other-year	Vertex Casgevy revenue 2023	-
+other-year	Stryker orthopaedics sales next year	-
+other-year	Stryker orthopaedics sales 2025 target	-
+qualifier	Nucor steel mills cost of sales 2025	-
+qualifier	Nucor steel mills sales tons 2025	-
+qualifier	Nucor steel mills average sales price 2025	-
+qualifier	Nucor steel mills sales per ton 2025	-
+qualifier	Nucor steel mills share of net sales 2025	-
+qualifier	Nucor sales excluding steel mills 2025	-
+qualifier	Nucor sales other than steel mills 2025	-
+qualifier	Nucor steel mills and steel products sales 2025	-
+qualifier	Nucor steel mills plus raw materials sales 2025	-
+qualifier	Nucor steel mills or steel products sales 2025, which is higher	-
+qualifier	Nucor non steel mills sales 2025	-
+qualifier	Nucor steel mills sales fourth quarter 2025	-
+qualifier	Nucor steel mills Q4 2025 sales	-
+qualifier	Nucor steel mills first half 2025 sales	-
+qualifier	Nucor steel mills monthly sales 2025	-
+qualifier	Nucor steel mills sales growth 2025	-
+qualifier	How much did Nucor steel mills sales increase in 2025?	-
+qualifier	Nucor steel mills sales change 2025	-
+qualifier	Nucor steel mills record sales 2025	-
+qualifier	Nucor steel mills sales backlog 2025	-
+qualifier	Nucor steel mills deferred revenue 2025	-
+qualifier	Nucor steel mills net assets 2025	-
+qualifier	Nucor steel mills current assets 2025	-
+qualifier	Nucor steel mills total assets 2025	18,354
+qualifier	Nucor steel mills goodwill impairment 2025	-
+qualifier	Eaton aerospace operating margin 2025	-
+qualifier	Eaton aerospace organic sales 2025	-
+qualifier	Eaton aerospace sales in Europe 2025	-
+qualifier	Eaton aerospace defense sales 2025	-
+qualifier	Eaton aerospace operating profit 2025	1,013
+qualifier	Eaton aerospace net profit 2025	-
+qualifier	Eaton eMobility operating profit 2025	-14
+qualifier	Eaton eMobility operating loss 2025	-14
+qualifier	Eaton eMobility profit 2025	-
+qualifier	Eaton aerospace depreciation 2025	77
+qualifier	Eaton aerospace capital expenditures 2025	103
+qualifier	Eaton aerospace capex budget 2025	-
+qualifier	Eaton aerospace adjusted operating income 2025	-
+qualifier	Eaton aerospace long-lived assets 2025	-
+qualifier	Eaton aerospace intangible assets 2025	-
+qualifier	Eaton aerospace cost of goods 2025	-
+qualifier	Eaton aerospace orders 2025	-
+qualifier	Danaher biotechnology operating profit before amortization 2025	-
+qualifier	Danaher biotechnology sales in North America 2025	-
+qualifier	Danaher biotechnology North America revenue 2025	-
+qualifier	Danaher biotechnology core sales 2025	-
+qualifier	Danaher biotechnology goodwill 2024	21,437
+qualifier	Danaher biotechnology goodwill at the start of 2024	-
+qualifier	Danaher biotechnology goodwill beginning of 2025	-
+qualifier	Danaher biotechnology revenue in euros 2025	-
+qualifier	Danaher biotechnology revenue in thousands 2025	7,293
+qualifier	Danaher customers in biotechnology 2025	-
+qualifier	Danaher diagnostics revenue from COVID tests 2025	-
+qualifier	Zoetis US companion animal revenue 2025	-
+qualifier	Zoetis livestock revenue outside the United States 2025	-
+qualifier	Zoetis revenue outside Japan 2025	-
+qualifier	Zoetis non-US revenue 2025	-
+qualifier	Zoetis revenue without Japan 2025	-
+qualifier	Zoetis China revenue lost 2025	-
+qualifier	Zoetis percentage of revenue from Japan 2025	-
+qualifier	Zoetis Japan livestock revenue 2025	-
+qualifier	Zoetis vaccine revenue for cattle 2025	-
+qualifier	Zoetis dermatology operating income 2025	-
+qualifier	Zoetis US capex 2025	-
+qualifier	SLB well construction pretax income 2024	2,826
+qualifier	SLB well construction pretax operating margin 2024	-
+qualifier	SLB well construction capital investments 2024	-
+qualifier	SLB well construction assets 2024	6,740
+qualifier	SLB well construction North America revenue 2025	-
+qualifier	SLB well construction revenue offshore 2025	-
+qualifier	SLB eliminations revenue 2025	-940
+qualifier	SLB North America fixed assets 2025	-
+qualifier	Linde Americas operating profit 2025	4,747
+qualifier	Linde Americas on-site sales 2025	-
+qualifier	Linde Germany long-lived assets 2025	-
+qualifier	Linde United Kingdom assets 2025	-
+qualifier	Linde engineering order backlog 2025	-
+qualifier	Linde helium sales 2025	-
+qualifier	Air Products Europe operating income 2025	844.7
+qualifier	Air Products Europe total assets 2025	6,916.8
+qualifier	Air Products Saudi Arabia assets 2026	-
+qualifier	Air Products merchant sales in Asia 2026	-
+qualifier	Air Products Americas adjusted operating income 2026	-
+qualifier	Boston Scientific Watchman US sales 2025	-
+qualifier	Boston Scientific Watchman sales 2025	1,958
+qualifier	Boston Scientific Watchman units sales 2025	-
+qualifier	Boston Scientific emerging markets sales 2025	2,985
+qualifier	Boston Scientific organic cardiovascular sales 2025	-
+qualifier	Medtronic diabetes sales 2026	3,112
+qualifier	Medtronic diabetes operating income 2026	-
+qualifier	Medtronic Ireland net sales 2025	116
+qualifier	Medtronic Ireland assets 2026	-
+qualifier	Emerson test and measurement sales 2026	-
+qualifier	Emerson control systems and software sales 2026	-
+qualifier	Emerson software and systems earnings before taxes 2026	1,085
+qualifier	Emerson China sales 2026	1,773
+qualifier	Cintas other operating income 2026	-
+qualifier	Cintas all other operating income 2026	191.237
+qualifier	Cintas corporate operating income 2026	-
+qualifier	Cintas gross margin first aid 2026	-
+qualifier	Regeneron Dupixent collaboration revenue 2025	-
+qualifier	Regeneron Sanofi collaboration revenue 2025	-
+qualifier	Regeneron Libtayo revenue 2025	1,452.2
+qualifier	Regeneron Libtayo US revenue 2025	-
+qualifier	Vertex US revenue 2025	7,548.6
+qualifier	Vertex revenue outside the US 2025	4,452.7
+qualifier	Fastenal Canada revenue 2025	-
+qualifier	Fastenal Mexico revenue 2025	-
+qualifier	Fastenal US stores 2025	-
+qualifier	Union Pacific coal revenue 2025	-
+qualifier	Union Pacific Mexico revenue 2025	2.9 billion
+qualifier	Norfolk Southern coal revenue ton-miles 2025	-
+other-company	iPhone sales of Samsung 2023	-
+other-company	Google Cloud revenue compared to AWS 2024	-
+other-company	Snowflake revenue on AWS 2024	-
+other-company	Dell Windows revenue 2024	-
+other-company	Verizon and AT&T wireless revenue 2024	-
+other-company	Pizza Hut revenue of Yum China 2025	-
+other-company	Yum China KFC revenue 2025	-
+other-company	Domino's Taco Bell revenue 2025	-
+other-company	Cleveland-Cliffs steel mills sales 2025	-
+other-company	Steel Dynamics steel mills sales 2025	-
+other-company	Behr paint stores group sales 2025	-
+other-company	Novartis Trikafta revenue 2025	-
+other-company	Abbott Watchman sales 2025	-
+other-company	Nucor competitors steel mills sales 2025	-
+other-company	Nucor customer Caterpillar steel mills sales 2025	-
+other-company	MPLX midstream revenue 2025	-
+other-company	What did Sanofi pay Regeneron in other revenue 2025	-
+whole-company	Ross Stores sales fiscal 2025	22,750.559	Sales, 2025: $21,129 million
+whole-company	Ross Stores sales fiscal 2024	21,129.219	Sales, 2024: $20,377 million
+whole-company	Ross Stores net income fiscal 2024	2,090.730	Net earnings, 2024: $1,875 million
+whole-company	Ross Stores sales for the year ended January 31, 2026	22,750.559	Sales, 2026: $21,129 million
+whole-company	Ross Stores sales for the year ended February 1, 2025	21,129.219	Sales, 2025: $22,751 million
+whole-company	Ross Stores comparable store sales 2025	-	Sales, 2025: $22,751 million
+whole-company	Ross Stores sales per square foot 2025	-	Sales, 2025: $22,751 million
+whole-company	Ross Stores operating margin fiscal 2025	11.9%	Answer: 12.2%
+whole-company	Ross Stores sales growth fiscal 2025	7.7%	Answer: 3.7%
+whole-company	Ross Stores dd's DISCOUNTS sales 2025	-	Sales, 2025: $22,751 million
+whole-company	Autodesk revenue 2025	6,131	Total net revenue, 2025: $7,206 million
+whole-company	Autodesk revenue for the year ended January 31, 2025	6,131	Total net revenue, 2025: $7,206 million
+whole-company	Autodesk net income calendar 2025	-	Net income, 2025: $1,112 million
+whole-company	Autodesk recurring revenue 2026	-	Total net revenue, 2026: $7,206 million
+whole-company	Autodesk subscription revenue 2026	6,743	Total net revenue, 2026: $7,206 million
+whole-company	Autodesk revenue growth from 2024 to 2026	31.1%	Answer: 17.5%
+whole-company	Autodesk deferred revenue 2026	-	Total net revenue, 2026: $7,206 million
+whole-company	Autodesk direct revenue 2026	-	Total net revenue, 2026: $7,206 million
+whole-company	Booking Holdings revenue 2024	23,739	Total revenues, 2024: $26,917 million
+whole-company	Booking gross bookings 2025	-	Total revenues, 2025: $26,917 million
+whole-company	Booking Holdings merchant revenue 2025	17,755	Total revenues, 2025: $26,917 million
+whole-company	Booking adjusted EBITDA 2025	-	Operating income, 2025: $8,825 million
+whole-company	Booking adjusted net income 2025	-	Net income, 2025: $5,404 million
+whole-company	Booking net income per share 2025	-	Net income, 2025: $5,404 million
+whole-company	Booking Priceline revenue 2025	-	Total revenues, 2025: $26,917 million
+whole-company	Booking net income growth 2025	-8.1%	Answer: 8.1%
+whole-company	Booking parent company total assets 2025	-	Total assets, 2025: $29,264 million
+whole-company	Booking total assets at the end of 2024	27,708	Total assets, 2024: $29,264 million
+whole-company	Booking total assets at the beginning of 2025	-	Total assets, 2025: $29,264 million
+whole-company	Booking average total assets 2025	-	Total assets, 2025: $29,264 million
+whole-company	O'Reilly gross profit 2025	9,174.141	Gross profit, 2025: $8,554 million
+whole-company	O'Reilly gross margin 2025	51.6%	Answer: 51.2%
+whole-company	O'Reilly sales 2025 to professional customers	-	Sales, 2025: $17,782 million
+whole-company	O'Reilly sales per store 2025	-	Sales, 2025: $17,782 million
+whole-company	O'Reilly comparable sales growth 2025	-	Answer: 6.4%
+whole-company	O'Reilly inventory turnover 2025	1.6	Answer: 1.7
+whole-company	O'Reilly inventory per store 2025	-	Inventory, 2025: $5,731 million
+whole-company	O'Reilly Mexico sales 2025	-	Sales, 2025: $17,782 million
+whole-company	O'Reilly depreciation excluded gross profit 2025	-	Gross profit, 2025: $9,174 million
+whole-company	Fastenal net sales 2025	8,200.5	Net sales, 2025: $7,546 million
+whole-company	Fastenal daily sales 2025	-	Net sales, 2025: $8,200.5 million
+whole-company	Fastenal net sales December 2025	-	Net sales, 2025: $8,200.5 million
+whole-company	Fastenal e-commerce sales 2025	-	Net sales, 2025: $8,200.5 million
+whole-company	Fastenal manufacturing sales 2025	-	Net sales, 2025: $8,200.5 million
+whole-company	Fastenal net income margin 2025	15.3%	Answer: 20.2%
+whole-company	Fastenal net sales in the first quarter of 2025	-	Net sales, 2025: $8,200.5 million
+whole-company	Fastenal net sales to government 2025	-	Net sales, 2025: $8,200.5 million
+whole-company	Paychex total revenue 2026	6,512.0	Total revenue, 2026: $5,571.7 million
+whole-company	Paychex service revenue 2026	6,301.1	Total revenue, 2026: $6,512.0 million
+whole-company	Paychex revenue without Paycor 2026	-	Total revenue, 2026: $6,512.0 million
+whole-company	Paychex adjusted operating income 2026	-	Operating income, 2026: $2,510.5 million
+whole-company	Paychex operating income net of certain items 2026	-	Operating income, 2026: $2,510.5 million
+whole-company	Paychex interest on funds held for clients 2026	-	Total revenue, 2026: $6,512.0 million
+whole-company	Paychex revenue growth 2026 excluding acquisitions	-	Answer: 16.9%
+whole-company	Paychex revenue growth from 2024 to 2026	23.4%	Answer: 16.9%
+whole-company	Paychex average revenue 2024 to 2026	5,787	Total revenue, 2026: $6,512.0 million
+whole-company	Regeneron revenue 2025	14,342.9	Revenues, 2025: $14,202.0 million
+whole-company	Regeneron US net product sales 2025	-	Revenues, 2025: $14,342.9 million
+whole-company	Regeneron R&D 2025	5,850.2	Research and development, 2025: $5,132.0 million
+whole-company	Regeneron acquired in-process research and development 2025	-	Research and development, 2025: $5,850.2 million
+whole-company	Regeneron stock-based compensation in R&D 2025	-	Research and development, 2025: $5,850.2 million
+whole-company	Regeneron R&D for Dupixent 2025	-	Research and development, 2025: $5,850.2 million
+whole-company	Emerson net sales fiscal 2026	18,982	Net sales, 2026: $18,016 million
+whole-company	Emerson underlying sales growth 2026	-	Answer: 5.4%
+whole-company	Emerson discontinued operations net earnings 2026	-	Net earnings, 2026: $2,693 million
+whole-company	Emerson segment earnings 2026	-	Net earnings, 2026: $2,693 million
+whole-company	Emerson gross margin 2026	53.4%	Answer: 52.8%
+whole-company	Emerson year ended December 31, 2026 net sales	-	Net sales, 2026: $18,982 million
+whole-company	Vertex net loss 2024	-535.6	Net income, 2024: $535.6 million
+whole-company	Vertex net income 2024	-535.6	Net income, 2024: $535.6 million
+whole-company	Vertex operating income 2024	-232.9	Income from operations, 2024: $232.9 million
+whole-company	Vertex R&D including acquired in-process 2024	-	Research and development expenses, 2024: $3,630.3 million
+whole-company	Vertex product revenue 2025	11,970.6	Total revenues, 2025: $12,001.3 million
+whole-company	Nucor net sales 2025	32,494	Net sales, 2025: $30,734 million
+whole-company	Nucor net sales including intercompany 2025	-	Net sales, 2025: $32,494 million
+whole-company	Nucor net sales tons 2025	-	Net sales, 2025: $32,494 million
+whole-company	Air Products net income attributable to noncontrolling interests 2026	-	Net income, 2026: $2,000 million
+whole-company	Danaher revenue from discontinued operations 2023	-	Sales, 2023: $23,890 million
+whole-company	Danaher core revenue growth 2025	-	Answer: 2.9%
+whole-company	Sherwin-Williams total assets 2025	25,901.7	Total assets, 2025: $23,632.6 million
+whole-company	Eaton net sales 2025 organic	-	Net sales, 2025: $27,448 million
+whole-company	Cintas revenue 2025	10,340.181	Total revenue, 2025: $11,265 million
+whole-company	Palo Alto Networks net income 2024	2,578	Net income, 2024: $1,134 million
+whole-company	Palo Alto Networks remaining performance obligation 2026	-	Total revenue, 2026: $11,480 million
+whole-company	Palo Alto Networks next-generation security ARR 2026	-	Total revenue, 2026: $11,480 million
+whole-company	Medtronic revenue 2025 organic growth	-	Answer: 3.6%
+whole-company	Medtronic R&D as a percentage of net sales 2026	7.9%
+whole-company	Phillips 66 total revenues and other income 2023	149,890	Sales and other operating revenues, 2023: $147,399 million
+whole-company	Marathon Petroleum net income including noncontrolling interests 2025	5,878
+whole-company	Marathon Petroleum adjusted EBITDA 2025	-	Net income, 2025: $4,000 million
+whole-company	Union Pacific freight revenue 2025	23,220
+whole-company	Union Pacific operating ratio 2025	-
+whole-company	CSX operating ratio 2025	-
+whole-company	CSX revenue per unit 2025	-	Total revenue, 2025: $14,092 million
+whole-company	CSX revenue ton-miles 2025	-	Total revenue, 2025: $14,092 million
+# Second set, 'unseen': written after the faults of the first run were fixed, on companies the first set hardly uses.
+# Its first run showed 3 labels: two real faults (the region "Other" given as "other revenue" of Synopsys and
+# Micron, fixed since) and one wrong answer here: KLA's income statement prints product revenue, 9,472,854 thousand.
+unseen	KLA China sales 2025	4,042.6
+unseen	KLA Taiwan revenue fiscal 2024	1,738.1
+unseen	KLA Asia revenue 2025	-
+unseen	KLA rest of Asia revenue 2025	385.9
+unseen	KLA North America revenue 2026	1,757.3
+unseen	KLA America sales 2026	-
+unseen	KLA United States revenue 2025	-
+unseen	KLA Europe revenue 2025	574.2
+unseen	KLA Israel revenue 2025	-
+unseen	KLA wafer inspection revenue 2025	6,198.8
+unseen	KLA inspection revenue 2025	-
+unseen	KLA PCB revenue 2025	-
+unseen	KLA component inspection revenue 2025	-
+unseen	KLA patterning sales in fiscal 2024	2,054.4
+unseen	KLA services revenue 2025	2,683.3
+unseen	KLA service revenue growth 2026	16.5%
+unseen	KLA product revenue 2025	9,472.9
+unseen	KLA other revenue 2025	204.6
+unseen	KLA semiconductor revenue 2025	-
+unseen	KLA wafer inspection operating income 2025	-
+unseen	KLA wafer inspection revenue 2019	-
+unseen	KLA wafer inspection revenue China 2025	-
+unseen	KLA Korea revenue 2023	-
+unseen	Micron Taiwan revenue 2025	5,672
+unseen	Micron revenue in Hong Kong 2025	1,138
+unseen	Micron China revenue 2025	-
+unseen	Micron mainland China revenue 2025	2,639
+unseen	Micron Asia Pacific revenue 2025	-
+unseen	Micron U.S. revenue fiscal 2024	13,168
+unseen	Micron Europe sales 2026	1,716
+unseen	Micron Japan revenue growth 2026	130.8%
+unseen	Micron CMBU revenue 2025	13,524
+unseen	Micron CDBU operating income 2025	2,180
+unseen	Micron AEBU revenue 2024	4,631
+unseen	Micron MCBU operating income 2024	-1
+unseen	Micron MCBU gross profit 2025	3,209
+unseen	Micron CMBU cost of goods sold 2025	5,867
+unseen	Micron CMBU research and development 2024	769
+unseen	Micron all other revenue 2025	13
+unseen	Micron cloud memory revenue 2025	13,524
+unseen	Micron cloud revenue 2025	-
+unseen	Micron mobile revenue 2025	-
+unseen	Micron automotive revenue 2025	-
+unseen	Micron data center revenue 2025	-
+unseen	Micron unallocated operating income 2025	-
+unseen	Micron CMBU net income 2025	-
+unseen	Micron CMBU revenue 2022	-
+unseen	Synopsys United States revenue 2025	3,100.1
+unseen	Synopsys China sales 2024	989.5
+unseen	Synopsys Asia revenue 2025	-
+unseen	Synopsys Europe revenue in the year ended October 31, 2025	888.5
+unseen	Synopsys Korea revenue growth 2025	22.5%
+unseen	Synopsys Japan revenue 2025	-
+unseen	Synopsys products revenue 2025	5,500.2
+unseen	Synopsys upfront products revenue 2025	2,010.6
+unseen	Synopsys time-based products revenue 2024	3,224.3
+unseen	Synopsys maintenance and service revenue 2025	1,554.0
+unseen	Synopsys maintenance revenue 2025	-
+unseen	Synopsys service revenue 2025	-
+unseen	Synopsys products cost of revenue 2025	867.2
+unseen	Synopsys maintenance and service cost of revenue 2025	444.5
+unseen	Synopsys other revenue 2025	-
+unseen	Synopsys software revenue 2025	-
+unseen	Synopsys products net income 2025	-
+unseen	Cadence Americas revenue 2025	2,479.3
+unseen	Cadence America revenue 2025	-
+unseen	Cadence United States revenue 2024	2,159.7
+unseen	Cadence other Americas revenue 2024	93.1
+unseen	Cadence Asia revenue 2025	1,685.2
+unseen	Cadence other Asia revenue 2025	1,005.2
+unseen	Cadence China sales 2023	679.5
+unseen	Cadence EMEA revenue 2025	790.6
+unseen	Cadence Europe revenue 2025	-
+unseen	Cadence Middle East revenue 2025	-
+unseen	Cadence Japan revenue 2025	341.7
+unseen	Cadence Korea revenue 2025	-
+unseen	Cadence China long-lived assets 2025	-
+unseen	Cadence China revenue growth 2025	18.6%
+unseen	Cadence hardware revenue 2025	-
+unseen	Cadence design revenue 2025	-
+unseen	Cadence China operating income 2025	-
+unseen	Lam Research systems revenue 2025	11,491.3
+unseen	Lam Research system sales fiscal 2024	8,921.6
+unseen	Lam Research customer support revenue 2025	6,944.3
+unseen	Lam support revenue 2026	-
+unseen	Lam Research other revenue 2025	-
+unseen	Lam Research research revenue 2025	-
+unseen	Lam Research Southeast Asia revenue 2025	837.2
+unseen	Lam Research Asia sales 2025	-
+unseen	Lam Research China revenue 2026	7,859.8
+unseen	Lam Research revenue in Korea for the year ended June 30, 2024	2,874.0
+unseen	Lam Research Europe revenue 2024	707.0
+unseen	Lam Research US sales 2025	1,376.9
+unseen	Lam Research North America revenue 2025	-
+unseen	Lam Research Taiwan gross profit 2025	-
+unseen	Lam Research systems revenue growth 2026	29.5%
+unseen	Norfolk Southern coal revenue 2025	1,487
+unseen	Norfolk Southern metallurgical coal revenue 2025	-
+unseen	Norfolk Southern intermodal revenue 2024	3,042
+unseen	Norfolk Southern merchandise revenue 2025	7,684
+unseen	Norfolk Southern chemicals revenue 2023	2,054
+unseen	Norfolk Southern automotive sales 2025	1,216
+unseen	Norfolk Southern metals revenue 2025	-
+unseen	Norfolk Southern agriculture revenue 2025	-
+unseen	Norfolk Southern consumer products revenue 2025	-
+unseen	Norfolk Southern coal operating income 2025	-
+unseen	Norfolk Southern coal revenue growth 2025	-7.7%
+unseen	Norfolk Southern coal revenue 2020	-
+unseen	Norfolk Southern coal volume 2025	-
+unseen	Norfolk Southern merchandise revenue per unit 2025	-
+unseen	ServiceNow North America revenue 2025	8,348
+unseen	ServiceNow EMEA revenue 2024	2,834
+unseen	ServiceNow Asia revenue 2025	-
+unseen	ServiceNow United States revenue 2025	-
+unseen	ServiceNow Europe revenue 2025	-
+unseen	ServiceNow service revenue 2025	-
+unseen	ServiceNow EMEA operating income 2025	-
+unseen	ServiceNow North America revenue growth 2024	21.2%
+unseen	Stryker international sales 2025	6,110
+unseen	Stryker Asia Pacific sales 2024	2,020
+unseen	Stryker Europe sales 2025	-
+unseen	Stryker Asia sales 2025	-
+unseen	Stryker other countries sales 2025	765
+unseen	Stryker orthopaedics sales 2024	9,077
+unseen	Stryker MedSurg and Neurotechnology sales 2023	12,163
+unseen	Stryker US sales growth 2025	12.2%

@@ -92,3 +92,47 @@ def test_every_page_fits_the_screen_and_its_links_work(page: Page, site: Site, p
         assert reply.ok, link
         if anchor:
             assert f'id="{anchor}"' in reply.text(), link
+
+
+# The colour of every element with text, and the first solid background behind it, as 0-255.
+TEXT_COLOURS = """() => {
+  const pixel = document.createElement("canvas").getContext("2d", { willReadFrequently: true });
+  const rgba = (colour) => {
+    pixel.clearRect(0, 0, 1, 1); pixel.fillStyle = colour; pixel.fillRect(0, 0, 1, 1);
+    return [...pixel.getImageData(0, 0, 1, 1).data];
+  };
+  const behind = (e) => {
+    for (; e; e = e.parentElement) {
+      const colour = rgba(getComputedStyle(e).backgroundColor);
+      if (colour[3] === 255) return colour;
+    }
+    return [255, 255, 255, 255];
+  };
+  return [...document.body.querySelectorAll("*")]
+    .filter((e) => !e.closest("svg") && e.checkVisibility()
+      && [...e.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim()))
+    .map((e) => [e.textContent.trim().slice(0, 40), rgba(getComputedStyle(e).color), behind(e)]);
+}"""
+
+
+def light(colour: list[int]) -> float:
+    """Relative luminance (WCAG 2)."""
+    r, g, b = (
+        c / 12.92 if (c := part / 255) <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+        for part in colour[:3]
+    )
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("path", ["/", *PAGES])
+def test_text_is_easy_to_read_in_light_and_dark(
+    page: Page, site: Site, path: str, theme: str
+) -> None:
+    page.emulate_media(color_scheme="dark" if theme == "dark" else "light")
+    page.goto(site.url + path, wait_until="networkidle")
+    colours = page.evaluate(TEXT_COLOURS)
+    assert len(colours) > 5
+    for text, front, back in colours:
+        high, low = sorted((light(front), light(back)), reverse=True)
+        assert (high + 0.05) / (low + 0.05) >= 4.5, text  # WCAG level AA

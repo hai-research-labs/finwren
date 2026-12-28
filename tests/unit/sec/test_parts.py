@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -10,7 +12,8 @@ import pytest
 from finsight.llm import FakeLLM
 from finsight.schemas import AskRequest, AskResponse
 from finsight.sec.edgar import EdgarError, FilingRef
-from finsight.sec.parts import PartFigure, PartsLookup, find, read
+from finsight.sec.inline import TaggedFact
+from finsight.sec.parts import Kind, PartFigure, PartsLookup, find, part_figures, read
 from finsight.sec.series import SeriesLookup
 from finsight.service import AnswerService
 
@@ -36,7 +39,8 @@ LABELS = {
 }
 MEASURES = {SALES: "Net sales", "us-gaap:Revenues": "Total revenues"}
 # (kind, member, tag, million dollars, the segment's own measure)
-ROWS = [
+Row = tuple[str, str, str, int, bool]
+ROWS: list[Row] = [
     ("segment", "Mills", SALES, 20_003, False),
     ("segment", "Mills", "us-gaap:OperatingIncomeLoss", 2_100, True),
     ("segment", "Products", SALES, 9_500, False),
@@ -54,20 +58,23 @@ ROWS = [
 ]
 
 
-def report(year: int, scale: int = 1) -> str:
+def report(year: int, scale: int = 1, rows: Sequence[Row] = ROWS) -> str:
+    """A 10-K that gives each figure for three years; the earlier ones are 1 or 2 million more."""
     contexts, figures = [], []
-    for i, (kind, member, tag, value, own) in enumerate(ROWS):
-        contexts.append(
-            f'<xbrli:context id="c{i}"><xbrli:entity><xbrli:segment><xbrldi:explicitMember '
-            f'dimension="{AXES[kind]}">x:{member}</xbrldi:explicitMember>{OWN if own else ""}'
-            f"</xbrli:segment></xbrli:entity><xbrli:period><xbrli:startDate>{year}-01-01"
-            f"</xbrli:startDate><xbrli:endDate>{year}-12-31</xbrli:endDate></xbrli:period>"
-            "</xbrli:context>"
-        )
-        figures.append(
-            f'<ix:nonFraction name="{tag}" contextRef="c{i}" unitRef="usd" scale="6"'
-            f"{' sign="-"' if value < 0 else ''}>{abs(value) * scale:,}</ix:nonFraction>"
-        )
+    for i, (kind, member, tag, value, own) in enumerate(rows):
+        for back in range(3):
+            contexts.append(
+                f'<xbrli:context id="c{i}-{back}"><xbrli:entity><xbrli:segment>'
+                f'<xbrldi:explicitMember dimension="{AXES[kind]}">x:{member}'
+                f"</xbrldi:explicitMember>{OWN if own else ''}</xbrli:segment></xbrli:entity>"
+                f"<xbrli:period><xbrli:startDate>{year - back}-01-01</xbrli:startDate>"
+                f"<xbrli:endDate>{year - back}-12-31</xbrli:endDate></xbrli:period></xbrli:context>"
+            )
+            amount = abs(value) * scale + back
+            figures.append(
+                f'<ix:nonFraction name="{tag}" contextRef="c{i}-{back}" unitRef="usd" scale="6"'
+                f"{' sign="-"' if value < 0 else ''}>{amount:,}</ix:nonFraction>"
+            )
     unit = '<xbrli:unit id="usd"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>'
     return f"<html>{''.join(contexts)}{unit}{''.join(figures)}</html>"
 
@@ -170,8 +177,101 @@ def test_a_word_shared_with_the_companys_name_is_not_lost() -> None:
 
 def test_two_measures_of_one_segment_are_told_apart() -> None:
     result = ask("Nucor club sales 2025")  # as "Walmart U.S. net sales", found on staging
-    assert 'FY2025: $480 million ("Net sales" in the report, before eliminations)' in result.answer
-    assert '$490 million ("Total revenues" in the report, before eliminations)' in result.answer
+    assert 'FY2025: $480 million ("Net sales" in the report)' in result.answer
+    assert '$490 million ("Total revenues" in the report)' in result.answer
+
+
+def test_the_figure_of_another_year_in_the_same_report_is_not_shown() -> None:
+    """Each report gives three years; only the year asked for may be called SEC verified."""
+    answer = ask("Nucor steel mills revenue 2025").answer
+    assert "$20,003 million" in answer
+    assert "20,004" not in answer and "20,005" not in answer
+
+
+def fact(member: str, value: float, row: str = "", tag: str = SALES) -> TaggedFact:
+    part = ((AXES["segment"], f"x:{member}"),)
+    return TaggedFact(tag, value * 1e6, "USD", date(2025, 1, 1), date(2025, 12, 31), part, row)
+
+
+def figures_of(facts: Sequence[TaggedFact], words: dict[str, str]) -> list[tuple[str, float]]:
+    names = {f"x:{k}": v for k, v in words.items()}
+    return [(f.part, f.value / 1e6) for f in part_figures(facts, names, 2025)]
+
+
+def test_a_row_tagged_as_another_part_is_left_out() -> None:
+    """Zoetis's report for 2025 tags the row "Horses" as dogs and cats, and the other way round."""
+    words = {"Pets": "Dogs and Cats", "Horses": "Horses", "Other": "Other Animals"}
+    rows = [
+        fact("Pets", 285, "Horses"),
+        fact("Horses", 5_993, "Dogs and Cats (a)"),
+        fact("Other", 40, "All others"),  # printed in other words, which contradicts nothing
+        fact("Pets", 5_993, "Dogs & Cats"),
+        fact("Horses", 285),
+    ]
+    assert figures_of(rows, words) == [
+        ("Other Animals", 40.0),
+        ("Dogs and Cats", 5_993.0),
+        ("Horses", 285.0),
+    ]
+
+
+def test_a_dash_in_the_table_is_not_a_figure() -> None:
+    words = {"New": "New Drug"}
+    assert figures_of([fact("New", 0)], words) == []
+
+
+def test_a_companys_own_tag_for_sales_counts_as_revenue() -> None:
+    """Nucor files a segment's "Total sales" under a tag of its own."""
+    words = {"Mills": "Steel Mills", "TotalSales": "Total sales", "Costs": "Cost of sales"}
+    rows = [fact("Mills", 25_000, tag="x:TotalSales"), fact("Mills", 900, tag="x:Costs")]
+    assert figures_of(rows, words) == [("Steel Mills", 25_000.0)]
+
+
+@pytest.mark.parametrize(
+    ("question", "parts", "values", "choices"),
+    [
+        # Two parts begin with the word, so neither is meant for sure.
+        ("electrical", ["Electrical Americas", "Electrical Global"], [], [0, 1]),
+        ("electrical global", ["Electrical Americas", "Electrical Global"], [2.0], []),
+        ("trucking", ["Trucking Operating Segment", "Rail"], [1.0], []),
+        ("america", ["Americas", "EMEA"], None, []),
+        ("americas", ["Americas", "EMEA"], [1.0], []),
+        ("autocad lt", ["AutoCAD and AutoCAD LT", "Fusion"], [], [0]),
+        ("services", ["Applied Global Services", "Systems"], [], [0]),
+    ],
+)
+def test_a_similar_name_is_not_taken_for_the_part(
+    question: str, parts: list[str], values: list[float] | None, choices: list[int]
+) -> None:
+    figures = [
+        PartFigure("revenue", part, part, "segment", 2025, "2025-12-31", value, False)
+        for value, part in enumerate(parts, 1)
+    ]
+    reading = read(f"Nucor {question} revenue 2025", "NUE", COMPANIES)
+    hit = find(reading, figures, 2025, COMPANIES) if reading else None
+    assert (hit and [f.value for f in hit.figures]) == values
+    assert (hit.parts if hit else ()) == tuple(parts[i] for i in choices)
+
+
+@pytest.mark.parametrize(
+    ("question", "kind", "found"),
+    [
+        ("Nucor other revenue 2025", "region", False),  # the last row of a table of countries
+        ("Nucor other region revenue 2025", "region", True),
+        ("Nucor other revenue 2025", "product", True),
+        ("Nucor other operating income 2025", "segment", False),  # a line of the statements
+        ("Nucor other segment operating income 2025", "segment", True),
+    ],
+)
+def test_other_is_a_part_only_when_the_question_says_so(
+    question: str, kind: Kind, found: bool
+) -> None:
+    item = "operating_income" if "operating" in question else "revenue"
+    reading = read(question, "NUE", COMPANIES)
+    assert reading is not None
+    figure = PartFigure(item, "Other", "Other", kind, 2025, "2025-12-31", 7.0, True)
+    hit = find(reading, [figure], 2025, COMPANIES)
+    assert bool(hit and hit.figures) == found
 
 
 def test_a_loss_has_its_sign_before_the_dollar() -> None:

@@ -9,6 +9,38 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-28 · Trap questions for "SEC verified" found nine kinds of wrong figure
+
+**Found by.** 629 questions written to mislead ([data.md](data.md#test-sets-for-a1)), after an audit had found such labels one by one.
+**Symptom and cause.**
+
+| Question | Shown as SEC verified | Cause |
+|---|---|---|
+| Zoetis dog and cat revenue 2024 | $285 million instead of $5,993 million | The company's own report tags the row "Horses" as dogs and cats, and the other way round |
+| Eaton electrical segment sales | Electrical Global only | A shorter name took the first part it fitted, although Electrical Americas fits as well |
+| CSX trucking revenue | one of two printed figures | "Trucking Operating Segment" was not seen as the same name |
+| Linde America sales | Americas | "Americas" was shortened to "America" |
+| AutoCAD LT revenue | AutoCAD and AutoCAD LT together | A word said twice counted once |
+| Cintas other operating income | the segment "All Other" | "Other" was taken for a part, but it is a line of the statements |
+| Synopsys other revenue | the last row of the table of countries | the same, with a region |
+| Vertex Alyftrek revenue 2024 | $0 | The report prints a dash |
+| Nucor steel mills sales | one of two printed figures | "Total sales" is filed under a tag of Nucor's own, which was not read |
+
+**Fix.** `sec/inline.py` keeps the first words of a figure's table row. `sec/parts.py` leaves a figure out when its row names another part than its tag, reads the company's own
+tags for sales, and asks back when a short name fits several parts. Where the report has two names for two figures, the answer gives these names (issue #135).
+**Tests.** `test_a_row_tagged_as_another_part_is_left_out`, `test_a_similar_name_is_not_taken_for_the_part`, `test_other_is_a_part_only_when_the_question_says_so` and others in
+`tests/unit/sec/test_parts.py`; `scripts/eval_traps.py` asks all questions.
+**Lesson.** A tag is what the company says about a figure, and it can be wrong. It has to agree with the printed row before the app calls it verified.
+**Also.** Two gaps that an audit found by breaking the code on purpose: no test noticed when a figure of another year in the same report was shown, or when the page left out the words
+that tell two figures apart. Both have a test now. Running all tests at once also failed, because the browser stayed open during the async tests; it now closes first.
+
+## 2026-12-28 · One set of colours for every page
+
+**Change.** The pages use Midnight Navy, one blue for light and one for dark mode, white and black. Every other shade is mixed from these in `site.css`. Green and amber are gone, so
+"SEC verified" is now a filled label with a tick and the other labels are outlined, which also works for people who do not see colours well.
+**Found by the new test.** Blue text on the marked menu entry had a contrast of 4.1 to 1 in dark mode, below the 4.5 that WCAG asks for. The background is darker now.
+**Tests.** `test_the_pages_use_only_the_three_colours`, `test_text_is_easy_to_read_in_light_and_dark`, `test_the_label_is_ticked_only_when_the_sec_agrees`.
+
 ## 2026-12-26 · "New chat" seemed to be gone, and no test could have told
 
 **Found by.** The owner, on staging.

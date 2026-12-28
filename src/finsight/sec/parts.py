@@ -69,6 +69,12 @@ ITEMS: dict[str, tuple[str, frozenset[str]]] = {
 }
 BALANCES = frozenset({"total_assets", "goodwill"})
 _ITEM_OF = {tag: item for item, (_, tags) in ITEMS.items() for tag in tags}
+# A second measure of revenue under a tag of the company's own: Nucor's "Total sales" of a
+# segment, with the sales to its other segments.
+_OWN_REVENUE = re.compile(
+    r"(?:(?:total|net|gross|external|segment|operating|non[- ]investment) )*(?:sales|revenues?)",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -103,11 +109,15 @@ def part_figures(
     """The full-year figures and year-end balances of each part in one report. `words` are
     the company's names for its tags (finsight.sec.inline.labels)."""
     years = year_names((f.end for f in facts if 350 <= f.days <= 380), fiscal_year)
+    used = {member for fact in facts for axis, member in fact.members if axis in AXES}
+    named = {_plain(words[member]): member for member in used if member in words}
     out: dict[PartFigure, None] = {}
     for fact in facts:
-        item = _ITEM_OF.get(fact.tag.split(":")[-1])
+        item = _item(fact.tag, words)
         full = fact.start is None or 350 <= fact.days <= 380
         if item is None or fact.unit != "USD" or not full or fact.end not in years:
+            continue
+        if not fact.value:  # a dash in the table: nothing to show as a figure
             continue
         # "Operating segments" says that the figure is a segment's own, before corporate items.
         members = [
@@ -118,6 +128,10 @@ def part_figures(
         if len(members) != 1 or members[0][0] not in AXES:
             continue
         axis, member = members[0]
+        printed = named.get(_plain(fact.row), member)
+        if printed != member and _plain(words.get(member, "")) != _plain(fact.row):
+            log.warning("the row %r is tagged as %s; left out", fact.row, member)
+            continue
         # A company may use its words for the US in a table on pensions: "U.S. Plans".
         label = "United States" if member == "country:US" else words.get(member, "")
         if len(label) < 3:
@@ -136,6 +150,19 @@ def part_figures(
             )
         ] = None
     return list(out)
+
+
+def _item(tag: str, words: Mapping[str, str]) -> str | None:
+    prefix, _, name = tag.rpartition(":")
+    if prefix not in ("us-gaap", "srt") and _OWN_REVENUE.fullmatch(words.get(tag, "")):
+        return "revenue"
+    return _ITEM_OF.get(name)
+
+
+def _plain(name: str) -> str:
+    """A printed name for comparison: "Dogs and Cats (a)" -> "dogs and cats"."""
+    name = re.sub(r"\(\w{1,2}\)\s*$", "", name.lower()).replace("&", " and ")
+    return " ".join(re.findall(r"[^\W_]+", name))
 
 
 def _part_name(label: str, kind: Kind) -> str:
@@ -173,8 +200,9 @@ _AROUND_TEXT = """
 _AROUND = frozenset(_AROUND_TEXT.split())
 # What a short name may leave out: "KFC" is the "KFC Global Division". Not "Neurotechnology"
 # for "MedSurg and Neurotechnology", which is a larger part of the company.
-_LEFT_OUT_TEXT = "global group division segment business unit operation net"
+_LEFT_OUT_TEXT = "global group division segment business unit operating operation net"
 _LEFT_OUT = frozenset(_LEFT_OUT_TEXT.split())
+_VAGUE = frozenset({"service", "product", "other"})  # "services" is not "Global Services"
 # Several ways to write one place.
 _PLACES: tuple[tuple[str, str], ...] = (
     (r"\b(?i:u\.\s?s\.(?:\s?a\.)?)|\bUS\b|\bUSA\b", " unitedstates "),
@@ -211,15 +239,28 @@ def _one_way(text: str) -> str:
 
 def _stem(word: str) -> str:
     word = re.sub(r"'s?$", "", word)
+    if word == "americas":  # two continents; "America" is a country
+        return word
     return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith("ss") else word
 
 
 def _name_words(part: str, ticker: str, companies: Mapping[str, str]) -> frozenset[str]:
     """ "Google Cloud" of Alphabet -> {"cloud"}: without the company, as in a question."""
-    found = {_stem(w) for w in words_left(_one_way(part), ticker, companies)}
+    found = _said(words_left(_one_way(part), ticker, companies))
     if not found:  # the name is the company's own, or made of filler words only
-        found = {_stem(w) for w in _TOKEN.findall(_one_way(part).lower())}
+        found = _said(_TOKEN.findall(_one_way(part).lower()))
     return frozenset(found)
+
+
+def _said(words: Iterable[str]) -> set[str]:
+    """The words by their stem. One said twice counts twice: "AutoCAD LT" is not the product
+    family "AutoCAD and AutoCAD LT"."""
+    seen: Counter[str] = Counter()
+    out = set()
+    for word in map(_stem, words):
+        seen[word] += 1
+        out.add(word if seen[word] == 1 else f"{word} {seen[word]}")
+    return out
 
 
 @dataclass(frozen=True)
@@ -237,7 +278,7 @@ class Reading:
     shared: str | None = None
 
 
-_READER = 2  # raise it when `part_figures` finds other figures, so that kept files are renewed
+_READER = 3  # raise it when `part_figures` finds other figures, so that kept files are renewed
 _MOST_WORDS = 10  # more words than this do not name a part
 
 
@@ -290,6 +331,9 @@ def find(
         for f in here:
             if f.part not in names:
                 names[f.part] = _name_words(f.part, reading.ticker, companies)
+        # "other operating income" is a line of the statements, not the part "Other".
+        if item != "revenue" and {_stem(w) for w in rest} == {"other"}:
+            continue
         found = _match(rest, here, names, reading.shared)
         if found:
             return Found(item, year, *found)
@@ -303,19 +347,22 @@ def _match(
     shared: str | None = None,
 ) -> tuple[tuple[PartFigure, ...], tuple[str, ...]] | None:
     kinds = {_KIND_WORDS[w] for w in rest if w in _KIND_WORDS}
-    said = {_stem(w) for w in rest if w not in _AROUND and w not in WITHOUT_MEANING}
-    asked = {_stem(w) for w in rest if w not in _AROUND and w not in _KIND_WORDS}
+    said = _said(w for w in rest if w not in _AROUND and w not in WITHOUT_MEANING)
+    asked = _said(w for w in rest if w not in _AROUND and w not in _KIND_WORDS)
     if not said:  # filler words only: a part can still be called "Business Group"
-        said = asked = {_stem(w) for w in rest}
+        said = asked = _said(rest)
     fitting = [f for f in figures if names[f.part] in (said, asked)]
-    if not fitting and asked:
-        fitting = [
-            f for f in figures if asked < names[f.part] and names[f.part] - asked <= _LEFT_OUT
-        ]
+    if not fitting and asked and not asked <= _VAGUE:
+        longer = [f for f in figures if asked < names[f.part]]
+        # "Electrical" is not "Electrical Global" where "Electrical Americas" exists too.
+        if all(names[f.part] - asked <= _LEFT_OUT for f in longer):
+            fitting = longer
     if shared:  # "CVS Health Services": the part "Services", or "Health Services"
         fitting += [f for f in figures if names[f.part] == asked | {shared} and shared not in asked]
     if kinds:  # "Health Services segment" is not the product line "Services"
         fitting = [f for f in fitting if f.kind in kinds]
+    elif asked == {"other"}:  # the row "Other" of a table of countries is not "other revenue"
+        fitting = [f for f in fitting if f.kind != "region"]
     if len({names[f.part] for f in fitting}) != 1:
         wider = fitting or [f for f in figures if asked and asked < names[f.part]]
         parts = tuple(dict.fromkeys(f.part for f in wider))
@@ -463,10 +510,14 @@ def parts_info(found: Found, company: str, ref: FilingRef) -> SeriesInfo:
     url = filing_url(ref.cik, ref.accession)
     item = ITEMS[found.item][0]
     ways = Counter((f.kind, f.own_measure) for f in found.figures)
+    # Different words for two figures say more than how they are tagged.
+    names = Counter(kind for kind, _ in {(f.kind, f.named) for f in found.figures if f.named})
 
     def note(f: PartFigure) -> str:
         way = "before eliminations" if f.own_measure else f"its part of the company's total {item}"
-        if ways[f.kind, f.own_measure] > 1 and f.named:
+        if names[f.kind] > 1 and f.named:
+            way = f'"{f.named}" in the report'
+        elif ways[f.kind, f.own_measure] > 1 and f.named:
             way = f'"{f.named}" in the report, {way}'
         return f"{_KIND_NAMES[f.kind]}, {way}" if len(kinds) > 1 else way
 
