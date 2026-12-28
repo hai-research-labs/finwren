@@ -55,6 +55,10 @@ def test_each_figure_has_its_value_unit_period_and_part() -> None:
     ]  # the repeated figure once, and none for a context that does not exist
 
 
+def test_a_figure_keeps_the_first_words_of_its_table_row() -> None:
+    assert [fact.row for fact in read_facts(REPORT)] == ["Net sales", "Net sales", "", "", ""]
+
+
 def test_days_of_a_period() -> None:
     facts = read_facts(REPORT)
     assert facts[0].days == 365

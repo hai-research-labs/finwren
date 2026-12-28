@@ -135,6 +135,15 @@ def test_several_years_come_as_a_table_with_links_to_the_reports(page: Page) -> 
     expect(page.locator(".check.verified")).to_be_visible()
 
 
+def test_two_figures_for_one_name_say_what_each_one_is(page: Page) -> None:
+    ask(page, "Apple Americas segment revenue 2023")
+    rows = page.locator(".series tr")
+    expect(rows).to_have_count(3)
+    for row, value, words in ((1, "170,000", "Total revenues"), (2, "162,560", "Net sales")):
+        expect(rows.nth(row)).to_contain_text(value)
+        expect(rows.nth(row).locator(".which")).to_contain_text(f'"{words}" in the report')
+
+
 def test_a_wrong_figure_is_withheld(page: Page) -> None:
     ask(page, "Apple made up net sales in fiscal 2023")
     assert "999,999" not in last(page)
