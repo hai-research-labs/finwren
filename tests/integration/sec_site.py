@@ -55,7 +55,7 @@ def report(ticker: str, year: int) -> str:
         f'<ix:nonFraction name="{SALES_TAG}" contextRef="p{y}" unitRef="usd" scale="6">'
         f"{value:,}</ix:nonFraction> "
         for y, value in IPHONE.items()
-        if y <= year
+        if y <= year  # the report of 2023 gives 2022 too, as real ones do
     )
     unit = '<xbrli:unit id="usd"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>'
     parts = f"<div>{contexts}{unit}</div><p>iPhone sales {tagged}</p>" if ticker == "AAPL" else ""

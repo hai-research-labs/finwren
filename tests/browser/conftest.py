@@ -10,7 +10,7 @@ import os
 import re
 import threading
 import time
-from collections.abc import Callable, Iterator, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from importlib.util import find_spec
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
@@ -24,6 +24,8 @@ from finsight.llm import FakeLLM
 from finsight.prompts import Message
 from finsight.rag.live import LoadStatus
 from finsight.schemas import Filters
+from finsight.sec.edgar import FilingRef
+from finsight.sec.parts import Found, PartFigure, Reading, find
 from finsight.sec.series import SeriesLookup
 from finsight.service import Passage
 
@@ -101,6 +103,24 @@ class Sec:
         return {"cik": cik, "facts": {"us-gaap": {"Revenues": {"units": {"USD": rows}}}}}
 
 
+class Parts:
+    """Apple's Americas segment of 2023, which the report gives in two ways."""
+
+    figures = tuple(
+        PartFigure("revenue", "Americas", "Americas", "segment", 2023, "2023-09-30", v, True, name)
+        for v, name in ((162_560e6, "Net sales"), (170_000e6, "Total revenues"))
+    )
+
+    def find(
+        self, reading: Reading, companies: Mapping[str, str]
+    ) -> tuple[Found, FilingRef] | None:
+        ref = FilingRef(
+            "AAPL", "Apple Inc.", 320193, "0000320193-23-000106", "a.htm", "", 2023, "2023-11-03"
+        )
+        hit = find(reading, self.figures, 2023, companies)
+        return (hit, ref) if hit and reading.year == 2023 else None
+
+
 class Model:
     """Answers with a figure of the passage. `wait` holds every answer back until it is set."""
 
@@ -151,7 +171,7 @@ class Site:
             lambda: dict(library.names),
             lambda: {ticker: years for ticker, (_, years) in library.catalog().items()},
         )
-        app.state.service.parts = None
+        app.state.service.parts = Parts()
         self.url = f"http://127.0.0.1:{self.server.servers[0].sockets[0].getsockname()[1]}"
 
     def close(self) -> None:
@@ -167,7 +187,7 @@ def site() -> Iterator[Site]:
     running.close()
 
 
-@pytest.fixture(scope="session")
+@pytest.fixture(scope="package")  # an open browser would stop the async tests that follow
 def browser() -> Iterator[Browser]:
     from playwright.sync_api import sync_playwright
 

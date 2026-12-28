@@ -18,7 +18,7 @@ from __future__ import annotations
 import html as markup
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 from typing import Any
 
@@ -39,6 +39,9 @@ class TaggedFact:
     start: date | None  # None: a balance on the day `end`
     end: date
     members: tuple[tuple[str, str], ...]  # (axis, member), sorted; empty for the whole company
+    # The first words of the table row the figure stands in. A company can tag the row "Horses"
+    # as dogs and cats (Zoetis did for 2025), so the two are compared.
+    row: str = field(default="", compare=False)
 
     @property
     def days(self) -> int:
@@ -112,6 +115,14 @@ def _value(tag: Tag) -> float | None:
     return -value if tag.get("sign") == "-" else value
 
 
+def _row(tag: Tag) -> str:
+    """What the reader sees at the start of the figure's table row; "" outside a table."""
+    row = tag.find_parent("tr")
+    cells = (cell.get_text(" ", strip=True) for cell in row.find_all(["td", "th"])) if row else ()
+    first = next((text for text in cells if re.search(r"\w", text)), "")
+    return re.sub(r"\s+", " ", first)
+
+
 def read_facts(html: str) -> list[TaggedFact]:
     """Every tagged number of the report, each once although a report prints many of them twice."""
     soup = BeautifulSoup(html, "html.parser")
@@ -123,11 +134,16 @@ def read_facts(html: str) -> list[TaggedFact]:
         if context is None or value is None:
             continue
         unit = units.get(str(tag.get("unitref")), "")
-        facts[
-            TaggedFact(
-                str(tag.get("name")), value, unit, context.start, context.end, context.members
-            )
-        ] = None
+        fact = TaggedFact(
+            str(tag.get("name")),
+            value,
+            unit,
+            context.start,
+            context.end,
+            context.members,
+            _row(tag),
+        )
+        facts.setdefault(fact)
     return list(facts)
 
 
