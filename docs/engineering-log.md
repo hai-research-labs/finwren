@@ -34,6 +34,13 @@ tags for sales, and asks back when a short name fits several parts. Where the re
 **Also.** Two gaps that an audit found by breaking the code on purpose: no test noticed when a figure of another year in the same report was shown, or when the page left out the words
 that tell two figures apart. Both have a test now. Running all tests at once also failed, because the browser stayed open during the async tests; it now closes first.
 
+## 2026-12-28 · One set of colours for every page
+
+**Change.** The pages use Midnight Navy, one blue for light and one for dark mode, white and black. Every other shade is mixed from these in `site.css`. Green and amber are gone, so
+"SEC verified" is now a filled label with a tick and the other labels are outlined, which also works for people who do not see colours well.
+**Found by the new test.** Blue text on the marked menu entry had a contrast of 4.1 to 1 in dark mode, below the 4.5 that WCAG asks for. The background is darker now.
+**Tests.** `test_the_pages_use_only_the_three_colours`, `test_text_is_easy_to_read_in_light_and_dark`, `test_the_label_is_ticked_only_when_the_sec_agrees`.
+
 ## 2026-12-26 · "New chat" seemed to be gone, and no test could have told
 
 **Found by.** The owner, on staging.

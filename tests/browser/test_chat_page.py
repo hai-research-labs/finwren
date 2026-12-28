@@ -144,6 +144,25 @@ def test_two_figures_for_one_name_say_what_each_one_is(page: Page) -> None:
         expect(rows.nth(row).locator(".which")).to_contain_text(f'"{words}" in the report')
 
 
+def test_the_label_is_ticked_only_when_the_sec_agrees(page: Page) -> None:
+    """The labels have no colour of their own, so the sign and the fill must tell them apart."""
+
+    def look(label: str) -> tuple[str, str]:
+        mark = page.locator(f"{label} b").last
+        script = (
+            "(e) => [getComputedStyle(e, '::before').content, getComputedStyle(e).backgroundColor]"
+        )
+        sign, fill = mark.evaluate(script)
+        return sign, fill
+
+    ask(page, SALES)
+    sign, fill = look(".check.verified")
+    assert "\u2713" in sign and fill != "rgba(0, 0, 0, 0)"
+    ask(page, "What share of Apple's net sales was spent on research in fiscal 2023?")
+    sign, fill = look(".check:not(.verified)")
+    assert "\u2713" not in sign and fill == "rgba(0, 0, 0, 0)"
+
+
 def test_a_wrong_figure_is_withheld(page: Page) -> None:
     ask(page, "Apple made up net sales in fiscal 2023")
     assert "999,999" not in last(page)
