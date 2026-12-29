@@ -220,3 +220,10 @@ def test_two_releases_never_run_together(server: Server) -> None:
         holder.communicate("\n")
     server.run()
     assert server.serving()[0] == "bbb"
+
+
+def test_the_model_server_keeps_no_old_prompts_in_memory() -> None:
+    """Its default is up to 8 GB, more than the server has: it was stopped for lack of memory."""
+    services = (SCRIPT.parent / "compose.yml").read_text("utf-8").split("\n  llama:\n")[1]
+    command = services.split("command:")[1].split("healthcheck:")[0]
+    assert "--cache-ram 0" in command

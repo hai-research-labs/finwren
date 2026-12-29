@@ -28,6 +28,24 @@ the answers that the rule lets through: it stops 3 more of 35 wrong answers and 
 `test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why`.
 **Lesson.** A rule tested only on the answers it was written with looks better than it is. The second test, on figures nobody had looked at, found the faults.
 
+## 2026-12-28 · The model server used all memory and was stopped
+
+**Found by.** An audit that asked staging many questions: for about two minutes every question that needs the model got "The model is unavailable". Live shares the model server.
+**Cause.** The kernel log shows "Out of memory: Killed process (llama-server)" with 5.4 GB in use; after the restart it used 2 GB. llama.cpp keeps old prompts in memory
+(`--cache-ram`), by default up to 8 GB, and the whole server has 7.8 GB. Each new question adds one.
+**Fix.** `--cache-ram 0` in `deploy/hai-lab/compose.yml`. The start of a prompt that equals the one before is still reused, and the app keeps the answers to repeated questions itself.
+**Limits.** The server gets the new `compose.yml` with the next live release. Until then the memory can fill up again; Docker then restarts the model server by itself.
+**Test.** `test_the_model_server_keeps_no_old_prompts_in_memory`. After the release, the memory in use has to stay level during the user tests.
+**Lesson.** A default of a program is chosen for other machines. Memory after many questions has to be measured, not only after the start.
+
+## 2026-12-28 · A region and a segment with one name did not say which is net sales
+
+**Found by.** An audit of staging after the fix of issue #135.
+**Symptom.** "Walmart US net sales 2024" lists $532,076 million for the region and $441,817 million for the segment, without the report's names for them ("Net sales", "Total revenues").
+**Cause.** The names were shown only when two figures of the same kind had different ones. Here one is a region and the other a segment.
+**Fix.** `sec/parts.py` shows the report's names whenever they differ between any of the figures.
+**Tests.** `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them`.
+
 ## 2026-12-28 · Trap questions for "SEC verified" found nine kinds of wrong figure
 
 **Found by.** 629 questions written to mislead ([data.md](data.md#test-sets-for-a1)), after an audit had found such labels one by one.

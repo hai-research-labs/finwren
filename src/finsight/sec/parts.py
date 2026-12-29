@@ -511,11 +511,11 @@ def parts_info(found: Found, company: str, ref: FilingRef) -> SeriesInfo:
     item = ITEMS[found.item][0]
     ways = Counter((f.kind, f.own_measure) for f in found.figures)
     # Different words for two figures say more than how they are tagged.
-    names = Counter(kind for kind, _ in {(f.kind, f.named) for f in found.figures if f.named})
+    names = {f.named for f in found.figures if f.named}
 
     def note(f: PartFigure) -> str:
         way = "before eliminations" if f.own_measure else f"its part of the company's total {item}"
-        if names[f.kind] > 1 and f.named:
+        if len(names) > 1 and f.named:
             way = f'"{f.named}" in the report'
         elif ways[f.kind, f.own_measure] > 1 and f.named:
             way = f'"{f.named}" in the report, {way}'

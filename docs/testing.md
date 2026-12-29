@@ -65,7 +65,7 @@ Training data, test sets, scoring and delivery. Visitors never meet it, so it ha
 | Test sets and scoring | `evals/breakdown.py` `evals/comparison.py` `evals/diagnosis.py` `evals/heldout.py` `evals/judge.py` `evals/scoring.py` `evals/search.py` `evals/traps.py` | `unit/evals/test_breakdown.py` `unit/evals/test_build_breakdown.py` `unit/evals/test_comparison.py` `unit/evals/test_diagnosis.py` `unit/evals/test_heldout.py` `unit/evals/test_judge.py` `unit/evals/test_scoring.py` `unit/evals/test_search.py` `unit/evals/test_traps.py` |
 | No test data in the training data | `evals/leakage.py` | `unit/evals/test_leakage.py` |
 | Published experiments | `evals/experiments.py` | `unit/evals/test_experiments.py` |
-| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
+| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
 
 ## Closed issues
 
@@ -94,6 +94,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #117 | Growth over several years went to the model | `test_growth_over_several_years_asks_which_growth_is_meant` |
 | #118 | Revenue of a product or region was often withheld | `test_a_part_is_answered_from_the_reports_tags` |
 | #126 | A fiscal year had another name than the company gives it | `test_a_year_ending_in_january_has_the_companys_own_name` |
+| #135 | Two figures for one part did not say which is net sales | `test_two_measures_of_one_segment_are_told_apart` `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them` |
 
 ## Not tested automatically
 
