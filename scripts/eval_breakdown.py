@@ -8,7 +8,8 @@
 
 The questions (scripts/build_breakdown.py development) are answered from the reports they were
 made from, with the search, the checks and the SEC data of the live site. The first run
-builds a search index of the reports in data/library/breakdown/, which takes some minutes.
+builds a search index of the reports in data/library/breakdown/, which takes some minutes. After
+a change to how reports are split into passages, --rebuild is needed to measure the change.
 A run that stopped goes on where it was when it is started again with the same name.
 
 Writes data/eval/<run>/predictions.jsonl, summary.json and failures.md, in which every failure
@@ -99,7 +100,7 @@ def build_index() -> None:
     chunks: list[Chunk] = []
     for ticker in reports.filings:
         ref = reports.find_10k(ticker)
-        chunks += filing_chunks(ref, html_to_text(reports.fetch_html(ref)))
+        chunks += filing_chunks(ref, html_to_text(reports.fetch_html(ref), mark_tables=True))
     print(f"building the search index: {len(chunks):,} passages of {len(reports.filings)} reports")
     HybridIndex.build(chunks, FastEmbedder()).save(INDEX_DIR)
 
@@ -184,12 +185,15 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run-name", required=True)
     parser.add_argument("--limit", type=int, default=None, help="only the first N questions")
+    parser.add_argument(
+        "--rebuild", action="store_true", help="build the search index again with the code of today"
+    )
     args = parser.parse_args()
 
     settings = get_settings().model_copy(update={"library_dir": INDEX_DIR, "qdrant_url": ""})
     if "@" not in settings.sec_edgar_user_agent:
         sys.exit("Set FINSIGHT_SEC_EDGAR_USER_AGENT: the live site uses SEC data too.")
-    if not (INDEX_DIR / "meta.json").exists():
+    if args.rebuild or not (INDEX_DIR / "meta.json").exists():
         build_index()
     questions = [
         Question(**{**row, "answers": tuple(row["answers"])})

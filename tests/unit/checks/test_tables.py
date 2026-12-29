@@ -191,3 +191,10 @@ def test_long_input_is_read_quickly() -> None:
     start = time.perf_counter()
     fault("Domestic store count, 2024: 6,447", STORES * 2_000 + " " * 50_000 + "1," * 50_000)
     assert time.perf_counter() - start < 5
+
+
+def test_a_long_label_with_figures_is_a_row_and_not_a_sentence() -> None:
+    label = "Gains on mark-to-market financial commodity and derivative contracts, net of all taxes"
+    found = rows(f"Year ended | 2025* | 2024*\n{label} | 13 | 204\nOther, net | 72 | 100")
+    assert [r.years for r in found] == [(2025, 2024)] * 2
+    assert found[1].values == ("72", "100")

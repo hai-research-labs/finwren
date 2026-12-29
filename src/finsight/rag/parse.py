@@ -7,9 +7,10 @@ numbers -> Item 8), and the section name in a citation helps the user verify.
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 
-from bs4 import BeautifulSoup
+from bs4 import BeautifulSoup, Tag
 
 SECTION_TITLES = {
     "1": "Business",
@@ -43,8 +44,21 @@ _ITEM = re.compile(
 )
 
 
-def html_to_text(html: str) -> str:
-    """Visible text with paragraph breaks. Drops scripts, styles and hidden XBRL headers."""
+# Lines that html_to_text puts around a table of figures, and the character it puts before a
+# row of column names. chunk_text reads them and leaves them out.
+TABLE_START, TABLE_END, COLUMN_NAMES = "\ue000", "\ue001", "\ue002"
+_CELL_WORDS = 40  # a longer cell holds text, not a label or a figure
+_NUMBER_CELL = re.compile(r"[-($\s]*\d[\d,]*(?:\.\d+)?[)%\s]*")
+_YEAR = r"(?:19|20)\d{2}"
+_NAME_CELL = re.compile(rf"(?:FY\s?)?{_YEAR}|\(?\w\)|\d(?:st|nd|rd|th).*", re.IGNORECASE)
+
+
+def html_to_text(html: str, mark_tables: bool = False) -> str:
+    """Visible text with paragraph breaks. Drops scripts, styles and hidden XBRL headers.
+
+    With mark_tables, a row of a table is always one line, and the marks above
+    tell chunk_text where a table begins and ends and which rows name its columns. The
+    training data was made without that."""
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "head", "title", "meta"]):
         tag.decompose()
@@ -52,6 +66,11 @@ def html_to_text(html: str) -> str:
         tag.decompose()
     for tag in soup.find_all(re.compile(r"^ix:header$", re.IGNORECASE)):
         tag.decompose()
+
+    if mark_tables:
+        for table in soup.find_all("table"):
+            if not table.find("table"):  # an outer table only arranges the page
+                _mark(soup, table)
 
     # Block elements end a paragraph; table cells are separated by " | ".
     for cell in soup.find_all(["td", "th"]):
@@ -72,6 +91,43 @@ def html_to_text(html: str) -> str:
         elif out and out[-1] != "":
             out.append("")
     return "\n".join(out).strip()
+
+
+def _mark(soup: BeautifulSoup, table: Tag) -> None:
+    """Put each row on one line, and mark the table when it is one of figures."""
+    lines: list[tuple[Tag, list[str]]] = []
+    for row in table.find_all("tr"):
+        texts = []
+        for cell in row.find_all(["td", "th"]):
+            for block in cell.find_all(["p", "div", "br", "li"]):
+                block.insert_after(" ")
+            text = " ".join(cell.get_text().replace("\u200b", "").split())
+            if len(text.split()) > _CELL_WORDS:
+                continue
+            cell.clear()
+            cell.append(text)
+            if text:
+                texts.append(text)
+        lines.append((row, texts))
+    with_figures = [_has_figures(texts) for _, texts in lines]
+    if sum(with_figures) < 2:
+        return
+    first = with_figures.index(True)
+    for i, (row, texts) in enumerate(lines):
+        # Later rows of years start a second part of the table with columns of its own.
+        if texts and (i < first or (not with_figures[i] and _names_years(texts))):
+            row.insert(0, soup.new_string(COLUMN_NAMES))
+    table.insert_before(soup.new_string(f"\n{TABLE_START}\n"))
+    table.insert_after(soup.new_string(f"\n{TABLE_END}\n"))
+
+
+def _has_figures(cells: Sequence[str]) -> bool:
+    """A row of the table's body: something else than a year stands beside its label."""
+    return any(_NUMBER_CELL.fullmatch(c) and not _NAME_CELL.fullmatch(c) for c in cells[1:])
+
+
+def _names_years(cells: Sequence[str]) -> bool:
+    return any(re.search(rf"\b{_YEAR}$", c) and len(c.split()) <= 8 for c in cells)
 
 
 @dataclass(frozen=True)
@@ -156,15 +212,16 @@ def chunk_text(
     max_words is cut into windows with overlap, so no sentence is lost at a boundary.
 
     With table_headers, a financial statement starts a new chunk, and a chunk that
-    continues a statement's table repeats its title and year row. Otherwise the line
-    "Revenues | 307,394 | 350,018" can end up in the previous statement's chunk, and
-    rows in a continuation chunk have no years to tell their columns apart."""
+    continues a table begins with the table's title and column names. Otherwise the line
+    "Revenues | 307,394 | 350,018" has no years to tell its columns apart. Text from
+    html_to_text(mark_tables=True) says where each table begins and ends. Without those
+    marks only the financial statements are known, by their titles."""
     paragraphs = [p.strip() for p in re.split(r"\n\s*\n|\n", text) if p.strip()]
+    marked = TABLE_START in paragraphs
+    header = _MarkedHeader() if marked else _StatementHeader()
     chunks: list[str] = []
     current: list[str] = []
     count = 0
-    header: list[str] = []  # title and column lines of the statement being read
-    collecting = False
 
     def flush() -> None:
         nonlocal current, count
@@ -172,39 +229,106 @@ def chunk_text(
             chunks.append("\n".join(current))
         current, count = [], 0
 
-    for para in paragraphs:
-        words = para.split()
-        if table_headers and is_statement_title(para):
-            if current != header:  # a list of statement titles stays in one chunk
-                flush()
-            header, collecting = [para], True
-            current.append(para)
-            count += len(words)
+    for line in paragraphs:
+        if line in (TABLE_START, TABLE_END):
+            header.read(line)
             continue
-        if len(words) > max_words:
+        para = line.replace(COLUMN_NAMES, "").strip(" |")
+        words = para.split()
+        if not words:
+            continue
+        # A list of statement titles stays in one chunk.
+        if table_headers and is_statement_title(para) and current != header.lines:
             flush()
-            header, collecting = [], False
+        elif len(words) > max_words:
+            flush()
+            header.read(line)
             step = max_words - overlap_words
             for start in range(0, len(words), step):
                 chunks.append(" ".join(words[start : start + max_words]))
                 if start + max_words >= len(words):
                     break
             continue
-        # A chunk holding only a statement's header never stands alone.
-        if count + len(words) > max_words and current != header:
+        # A chunk holding only a table's header never stands alone.
+        elif count + len(words) > max_words and (not table_headers or current != header.lines):
             flush()
-            if header and not collecting and "|" in para:
-                current = list(header)
-                count = sum(len(h.split()) for h in header)
+            if table_headers and header.complete and "|" in para:
+                above = header.above(line)
+                if len(words) <= max_words // 2:  # a cell full of text is no row of figures
+                    current, count = above, _words(above)
         current.append(para)
         count += len(words)
-        if collecting:
-            header.append(para)
-            if _YEAR_ROW.search(para):
-                collecting = False
-            elif len(header) >= _MAX_HEADER_LINES:  # no year row: a contents list, not a table
-                header, collecting = [], False
-        if para.lower().startswith("see accompanying notes"):
-            header, collecting = [], False
+        header.read(line)
     flush()
     return chunks
+
+
+class _StatementHeader:
+    """The title and column lines of the financial statement being read, found by its title."""
+
+    def __init__(self) -> None:
+        self.lines: list[str] = []
+        self.complete = False
+
+    def above(self, line: str) -> list[str]:
+        """What a chunk that starts with this line of the table repeats."""
+        return list(self.lines)
+
+    def read(self, line: str) -> None:
+        if is_statement_title(line):
+            self.lines, self.complete = [line], False
+        elif len(line.split()) > 300 or line.lower().startswith("see accompanying notes"):
+            self.lines, self.complete = [], False
+        elif self.lines and not self.complete:
+            self.lines.append(line)
+            if _YEAR_ROW.search(line):
+                self.complete = True
+            elif len(self.lines) >= _MAX_HEADER_LINES:  # a contents list, not a table
+                self.lines = []
+
+
+class _MarkedHeader:
+    """The same for every table, from the marks of html_to_text."""
+
+    def __init__(self) -> None:
+        self.title: list[str] = []  # the short lines right above the table
+        self.columns: list[str] = []
+        self.complete = False  # inside a table
+        self._body = False
+
+    @property
+    def lines(self) -> list[str]:
+        return self.title + self.columns
+
+    def above(self, line: str) -> list[str]:
+        return list(self.title) if line.startswith(COLUMN_NAMES) else self.lines
+
+    def read(self, line: str) -> None:
+        if line == TABLE_START:
+            self.columns, self.complete, self._body = [], True, False
+        elif line == TABLE_END:
+            self.title, self.columns, self.complete = [], [], False
+        elif line.startswith(COLUMN_NAMES):
+            if self._body:  # a second part of the table, with columns of its own
+                self.columns, self._body = [], False
+            self.columns.append(line.removeprefix(COLUMN_NAMES).strip(" |"))
+            while _words(self.columns) > _MAX_HEADER_WORDS:
+                del self.columns[0]
+        elif self.complete:
+            self._body = True
+        elif _PAGE_LINE.fullmatch(line):
+            pass
+        elif is_statement_title(line):
+            self.title = [line]
+        elif len(line.split()) > _MAX_TITLE_WORDS:
+            self.title = []
+        else:
+            self.title = [*self.title, line][-_MAX_TITLE_LINES:]
+
+
+_PAGE_LINE = re.compile(r"(?:F-)?\d{1,3}|table of contents|\u200b*", re.IGNORECASE)
+_MAX_TITLE_LINES, _MAX_TITLE_WORDS, _MAX_HEADER_WORDS = 3, 14, 60
+
+
+def _words(lines: Sequence[str]) -> int:
+    return sum(len(line.split()) for line in lines)

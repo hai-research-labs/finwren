@@ -40,7 +40,7 @@ def financebench_targets() -> list[tuple[str, int]]:
 
 
 def filing_chunks(ref: FilingRef, html: str, max_words: int) -> list[Chunk]:
-    text = html_to_text(html)
+    text = html_to_text(html, mark_tables=True)
     (LIBRARY_DIR / "text").mkdir(parents=True, exist_ok=True)
     (LIBRARY_DIR / "text" / f"{ref.ticker}_{ref.fiscal_year}.txt").write_text(text, "utf-8")
     return text_chunks(ref, text, max_words)

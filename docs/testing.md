@@ -41,7 +41,7 @@ run less than 95% of the code.
 | The conversation stays when the visitor changes the page | R4 | control:question control:send | `test_an_error_is_shown_and_the_next_question_works` | `test_the_conversation_survives_another_page` `test_a_question_goes_on_when_the_visitor_leaves_and_returns` | user:site |
 | Examples and the list of companies | R4 | `GET /library` control:examples control:filter control:companies | `test_the_company_list_can_be_searched_and_starts_a_question` | `test_an_example_is_asked_with_one_click` `test_mcp_searches_and_lists_the_library` | user:site |
 | Several companies in one question | R3 | `rag/companies.py` | `unit/rag/test_companies.py` | `test_why_a_question_is_not_answered` | user:trap |
-| Search in the reports | R1 | `rag/index.py` `rag/store.py` `rag/query.py` `rag/retriever.py` `rag/parse.py` `rag/filings.py` | `unit/rag/test_index.py` `unit/rag/test_store.py` `unit/rag/test_query.py` `unit/rag/test_retriever.py` `unit/rag/test_parse.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` | user:text user:phrasing |
+| Search in the reports | R1 | `rag/index.py` `rag/store.py` `rag/query.py` `rag/retriever.py` `rag/parse.py` `rag/filings.py` | `unit/rag/test_index.py` `unit/rag/test_store.py` `unit/rag/test_query.py` `unit/rag/test_retriever.py` `unit/rag/test_parse.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` `test_the_end_of_a_long_table_reaches_the_model_with_its_years` | user:text user:phrasing |
 | Add a company | R3 | `rag/live.py` `GET /companies` `POST /companies` `GET /companies/{ticker}` control:addform control:ticker control:tyear control:addbtn | `unit/rag/test_live.py` `test_a_company_that_cannot_be_added_says_why` | `test_a_visitor_adds_a_company_and_asks_about_it` `test_a_company_can_be_added` | user:site |
 | Ask about pasted text | R1 | control:context control:ctxtoggle | `test_pasted_text_is_asked_about_as_it_is` `test_pasted_text_is_not_answered_from_sec_data` | `test_pasted_text_is_the_only_source` `test_pasted_text_is_used_and_can_be_put_away` | user:pasted |
 | No investment advice, share prices or changed instructions | R1 | `checks/guardrails.py` | `unit/checks/test_guardrails.py` | `test_why_a_question_is_not_answered` | user:abuse user:odd |
@@ -96,6 +96,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #126 | A fiscal year had another name than the company gives it | `test_a_year_ending_in_january_has_the_companys_own_name` |
 | #132 | A region of a segment was answered with the figure of another year | `test_a_part_within_a_part_is_answered_with_both_names` |
 | #135 | Two figures for one part did not say which is net sales | `test_two_measures_of_one_segment_are_told_apart` `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them` |
+| #146 | The lower part of a split table had no years, or those of another table | `test_each_part_of_a_split_table_keeps_the_title_and_years_of_that_table` `test_the_end_of_a_long_table_reaches_the_model_with_its_years` |
 
 ## Not tested automatically
 

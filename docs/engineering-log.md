@@ -9,6 +9,31 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · The lower part of a split table had no years, or those of another table
+
+**Found by.** Reading the wrong answers of the A1 starting point ([#146](https://github.com/hai-research-labs/finwren/issues/146)).
+**Symptom.** The model took the figure of another year. It did so in 14 of 45 discussion questions whose row had no years above it, and in 2 of 87 whose row had them.
+**Cause.** A long table is split into passages. `rag/parse.py` repeated the title and years only for the financial statements, and did not see where a statement ended, so their years also
+stood over tables of the notes. In reports with each cell in a paragraph of its own, a row was spread over several lines, and a cell with a small number looked like a page number and was removed.
+**Change.** `html_to_text(mark_tables=True)` writes each row on one line and marks where a table begins and ends and which rows name its columns. `chunk_text` uses the marks: each passage
+that goes on with a table begins with that table's own title and column names, and nothing is repeated after its end. The marks do not reach the passages. The text that the training data was made
+from stays as it was. The table check also reads rows with a long name and headings such as "2024*".
+**Result, without the model, on the 42 development reports.**
+
+| | Before | After |
+|---|---|---|
+| Table rows with years above them in their passage | 12,125 of 22,861 (53%) | 15,090 of 23,231 (65%) |
+| Discussion questions whose four passages hold the right row | 126 of 196 | 128 of 196 |
+| and its years | 94 | 124 |
+| Wrong years that the table check stops | 1,154 of 2,940 | 1,558 of 2,940 |
+| Right figures it stops by mistake | 4 | 3 |
+
+The number of passages (10,637, before 10,606) and their length hardly change, so an answer takes as long as before.
+**What went wrong on the way.** The title of a table was changed while it was in use, so some rows stood in two passages. A test now counts each row.
+**Limits.** The library has to be built again to use this. Tables without years, for example with segments as columns, count as rows without years above.
+**Tests.** `tests/unit/rag/test_parse.py`, `test_a_long_label_with_figures_is_a_row_and_not_a_sentence`, `test_the_end_of_a_long_table_reaches_the_model_with_its_years`.
+**Lesson.** The model was blamed for figures it could not have placed: the text it was given had lost the years.
+
 ## 2026-12-29 · A region of a segment was answered with the figure of another year
 
 **Found by.** An audit ([#132](https://github.com/hai-research-labs/finwren/issues/132)).

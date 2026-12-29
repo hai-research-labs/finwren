@@ -40,7 +40,7 @@ class Claim:
 _VALUE = re.compile(r"(?!\(\$?000)\(?-?\$?\s*\(?-?(\d[\d,]*(?:\.\d+)?)\)?\s*%?\)?")
 _EMPTY = re.compile(r"\$? ?(?:[\u2014\u2013-]+|n/?[am]) ?%?", re.IGNORECASE)
 _NO_VALUE = re.compile(r"[\s\u200b$%()\u2014\u2013-]*|pts|n/?[am]|bps", re.IGNORECASE)
-_YEAR_CELL = re.compile(r"(?:fiscal |FY ?)?((?:19|20)\d{2})(?: ?\([a-z\d]\))?", re.IGNORECASE)
+_YEAR_CELL = re.compile(r"(?:fiscal |FY ?)?((?:19|20)\d{2})(?: ?\([a-z\d]\)|\*)?", re.IGNORECASE)
 _DATE_CELL = re.compile(r"[A-Z][a-z]{2,8}\.? \d{1,2}, ?((?:19|20)\d{2})")
 _ENDS_IN_DATE = re.compile(r"[A-Z][a-z]{2,8}\.? \d{1,2}, ?((?:19|20)\d{2})$")
 # "June 28,\n2026 | June 29,\n2025": the line breaks inside each date of a heading.
@@ -130,7 +130,7 @@ def rows(passage: str) -> list[Row]:
             values += _cells(cells)  # or the cells of the label on the line above
             continue
         close()
-        if (len(named) > 1 and not numbers) or len(line) > 90:
+        if not numbers and (len(named) > 1 or len(line) > 90):
             years = ()  # names of other columns, or a sentence: a new table begins
         label = named[0]
         if len(cells) > 1:

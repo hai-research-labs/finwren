@@ -325,7 +325,7 @@ class CompanyLoader:
             )
             html = edgar.fetch_html(ref)
             self._set(key, "reading", "Splitting the report into sections and passages")
-            chunks = filing_chunks(ref, html_to_text(html), self.max_words)
+            chunks = filing_chunks(ref, html_to_text(html, mark_tables=True), self.max_words)
             if not chunks:
                 raise EdgarError("the filing has no readable text")
             chunks = _limit(chunks, self.max_chunks)

@@ -171,8 +171,9 @@ made-up answer, once with its own year and once with the year beside it.
 |---|---|---|
 | Development questions, answers of the released model | 0 of 186 | 12 of 47 |
 | Tagged figures, `--seed 4` | 4 of 2,940 | 1,154 of 2,940 |
+| The same figures on 2026-12-29, with the column names on each part of a table | 3 of 2,940 | 1,558 of 2,940 |
 
-The rule was corrected on earlier draws from the same reports, so other reports may show somewhat more mistakes. The wrong answers of the second row are made up; the model's own
+The rule was corrected on earlier draws from the same reports, so other reports may show somewhat more mistakes. The wrong answers of the last two rows are made up; the model's own
 mistakes are often of another kind, such as a segment's figure for the whole company, and the rule does not see those.
 
 **Rules for the one run of the final test**

@@ -204,16 +204,47 @@ def test_a_report_is_downloaded_once_also_across_a_restart(start: Start, sec: Se
     assert sec.reports_read() == 1
 
 
-def test_a_visitor_adds_a_company_and_asks_about_it(start: Start, settings: Settings) -> None:
-    client = start()
-    assert client.get("/companies").json() == {"enabled": True}
-    assert ask(client, "Tesla total net sales in fiscal 2024")["reason"] == "no_sources"
+def add_tesla(client: TestClient) -> None:
     client.post("/companies", json={"ticker": "tsla"}).raise_for_status()
     end = time.monotonic() + 20
     while (state := client.get("/companies/TSLA").json())["state"] not in {"ready", "failed"}:
         assert time.monotonic() < end, state
         time.sleep(0.05)
     assert state["state"] == "ready" and state["fiscal_year"] == 2024
+
+
+@pytest.mark.parametrize(("figure", "shown"), [("57,240", True), ("57,230", False)])
+def test_the_end_of_a_long_table_reaches_the_model_with_its_years(
+    start: Start, figure: str, shown: bool
+) -> None:
+    """The passage starts far below the line "2024 | 2023". Without that line the model has to
+    guess the column, and the check of the table lets the other year through."""
+    label = "Cars built in plant number 57"
+    prompts: list[str] = []
+
+    def model(messages: Sequence[Message]) -> str:
+        prompts.append(messages[-1]["content"])
+        for number, text in re.findall(
+            r"\[Source (\d+)\]\n(.*?)(?=\n\n|\Z)", prompts[-1], re.DOTALL
+        ):
+            if label in text:
+                return f"{label}, 2024: {figure} [Source {number}]"
+        return "Insufficient verified data in the provided sources."
+
+    client = start(model)
+    add_tesla(client)
+    result = ask(client, f"How many {label.lower()} did Tesla report in fiscal 2024?")
+    passage = next(p for p in prompts[-1].split("\n\n") if f"{label} |" in p)
+    assert "Cars by plant\n2024 | 2023\n" in passage and "plant number 1 |" not in passage
+    assert (figure in result["answer"]) is shown, result["answer"]
+    assert result["refused"] is not shown
+
+
+def test_a_visitor_adds_a_company_and_asks_about_it(start: Start, settings: Settings) -> None:
+    client = start()
+    assert client.get("/companies").json() == {"enabled": True}
+    assert ask(client, "Tesla total net sales in fiscal 2024")["reason"] == "no_sources"
+    add_tesla(client)
     assert "TSLA" in {c["ticker"] for c in client.get("/library").json()}
     result = ask(client, "Tesla total net sales in fiscal 2024")
     assert "$97,690 million" in result["answer"] and result["verification"] == "sec_verified"

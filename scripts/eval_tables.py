@@ -43,7 +43,7 @@ def check(ticker: str, seed: int) -> list[tuple[Outcome, Outcome]]:
     reports = StoredReports()
     html = reports.fetch_html(reports.find_10k(ticker))
     year = int(reports.filings[ticker]["fiscal_year"]) - (ticker in NAMED_AFTER_START)
-    sections = split_sections(html_to_text(html))
+    sections = split_sections(html_to_text(html, mark_tables=True))
     passages = [p for s in sections for p in chunk_text(s.text, table_headers=True)]
     facts = read_facts(html)
     names = year_names((f.end for f in facts if 350 <= f.days <= 380), year)
