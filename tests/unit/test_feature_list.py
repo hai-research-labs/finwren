@@ -122,3 +122,11 @@ def test_every_reason_is_reached_and_explained() -> None:
 def test_every_group_of_user_tests_belongs_to_a_feature() -> None:
     named = {word for row in FEATURES for word in row[5].split()}
     assert {f"user:{case.group}" for case in user_tests.CASES} - named == set()
+
+
+def test_every_step_of_an_answer_has_a_name_on_the_page() -> None:
+    steps = set(re.findall(r'\.step\(\s*"([^"]+)"', (SOURCE / "service.py").read_text("utf-8")))
+    page = (STATIC / "index.html").read_text("utf-8")
+    names = page.split("const STEP_NAMES = {")[1].split("};")[0]
+    assert len(steps) > 10
+    assert steps - set(re.findall(r'"([^"]+)":', names)) == set()
