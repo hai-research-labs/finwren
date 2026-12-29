@@ -171,6 +171,7 @@ def test_a_row_is_one_line_and_loses_no_word() -> None:
     )
     text = html_to_text(html, mark_tables=True)
     assert "Days sales outstanding | 49 | 46" in text
+    assert html_to_text(html.replace("<td>", "\n    <td>"), mark_tables=True) == text
     plain = html_to_text(html)
     marks = str.maketrans("", "", f"{TABLE_START}{TABLE_END}{COLUMN_NAMES}|\u200b \n")
     assert text.translate(marks) == plain.translate(marks)

@@ -22,14 +22,17 @@ from stays as it was. The table check also reads rows with a long name and headi
 
 | | Before | After |
 |---|---|---|
-| Table rows with years above them in their passage | 12,125 of 22,861 (53%) | 15,090 of 23,231 (65%) |
+| Table rows with years above them in their passage | 12,125 of 22,861 (53%) | 15,291 of 23,710 (64%) |
 | Discussion questions whose four passages hold the right row | 126 of 196 | 128 of 196 |
-| and its years | 94 | 124 |
-| Wrong years that the table check stops | 1,154 of 2,940 | 1,558 of 2,940 |
+| and its years | 94 | 125 |
+| Wrong years that the table check stops | 1,154 of 2,940 | 1,572 of 2,940 |
 | Right figures it stops by mistake | 4 | 3 |
 
-The number of passages (10,637, before 10,606) and their length hardly change, so an answer takes as long as before.
-**What went wrong on the way.** The title of a table was changed while it was in use, so some rows stood in two passages. A test now counts each row.
+The number of passages (10,680, before 10,606) and their length hardly change, so an answer takes as long as before.
+**Result with the model** (development questions, laptop, once with the old passages and once with the new ones, before the correction for Paychex below): of the 196 discussion questions 109 were
+right, before 97, and 9 wrong figures were shown, before 14. 23 questions became right and 11 no longer were, so part of the gain can be chance.
+**What went wrong on the way.** The title of a table was changed while it was in use, so some rows stood in two passages. A test now counts each row. The file of Paychex has line breaks
+between the cells of a row, which the first version left in, so its rows were still spread over several lines. That was seen only while reading answers for #128.
 **Limits.** The library has to be built again to use this. Tables without years, for example with segments as columns, count as rows without years above.
 **Tests.** `tests/unit/rag/test_parse.py`, `test_a_long_label_with_figures_is_a_row_and_not_a_sentence`, `test_the_end_of_a_long_table_reaches_the_model_with_its_years`.
 **Lesson.** The model was blamed for figures it could not have placed: the text it was given had lost the years.

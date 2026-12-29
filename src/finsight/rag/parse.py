@@ -98,6 +98,8 @@ def _mark(soup: BeautifulSoup, table: Tag) -> None:
     lines: list[tuple[Tag, list[str]]] = []
     for row in table.find_all("tr"):
         texts = []
+        for between in row.find_all(string=True, recursive=False):
+            between.replace_with(" ")  # line breaks of the file between the cells
         for cell in row.find_all(["td", "th"]):
             for block in cell.find_all(["p", "div", "br", "li"]):
                 block.insert_after(" ")
