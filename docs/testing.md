@@ -65,7 +65,7 @@ Training data, test sets, scoring and delivery. Visitors never meet it, so it ha
 | Test sets and scoring | `evals/breakdown.py` `evals/comparison.py` `evals/diagnosis.py` `evals/heldout.py` `evals/judge.py` `evals/scoring.py` `evals/search.py` `evals/traps.py` | `unit/evals/test_breakdown.py` `unit/evals/test_build_breakdown.py` `unit/evals/test_comparison.py` `unit/evals/test_diagnosis.py` `unit/evals/test_heldout.py` `unit/evals/test_judge.py` `unit/evals/test_scoring.py` `unit/evals/test_search.py` `unit/evals/test_traps.py` |
 | No test data in the training data | `evals/leakage.py` | `unit/evals/test_leakage.py` |
 | Published experiments | `evals/experiments.py` | `unit/evals/test_experiments.py` |
-| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
+| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
 
 ## Closed issues
 

@@ -31,6 +31,8 @@ services:
     # llama.cpp's official server. It selects the fastest CPU kernels when it
     # starts (AVX-512/AMX on the EC2 Xeon, AVX2 on GitHub's runners). Pinned to
     # one llama.cpp build; the model is downloaded once into the volume.
+    # --cache-ram 0: by default it keeps up to 8 GB of old prompts in memory, all that the
+    # server has. The app keeps the answers to repeated questions itself.
     image: ghcr.io/ggml-org/llama.cpp:server-b13597
     restart: unless-stopped
     logging: *logging
@@ -46,6 +48,7 @@ services:
       --ctx-size 8192 --parallel 1
       --threads ${LLAMA_THREADS:-2}
       --batch-size 2048 --ubatch-size 2048 --flash-attn on
+      --cache-ram 0
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
       interval: 10s
