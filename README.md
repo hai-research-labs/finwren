@@ -183,6 +183,7 @@ image and the published model and index keep that name.
 | `training/` | fine-tuning and export |
 | `deploy/hai-lab/` | Compose file, Caddy configuration and release script of the server |
 | `docs/product.md` | the customer, the problem with its evidence, and the requirement each feature serves |
+| `docs/huggingface/` | the pages of the model and the two datasets on Hugging Face |
 | `docs/engineering-log.md` | every problem found, its cause, the fix and the measurement |
 
 ## Limits

@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · The pages on Hugging Face would have been overwritten
+
+**Found by.** Preparing the library for its next upload.
+**Symptom.** The page of the dataset was rewritten on Hugging Face on 2026-12-28, but `publish_index.py` still held the old short text and uploads it with every new library. The same held for the
+page of the experiments. The page also states how many passages and reports the library holds, which changes with every build.
+**Cause.** The text was kept in two places.
+**Change.** The pages of the model and the two datasets are in `docs/huggingface/`, and the scripts read them there. `publish_index.py` fills in the counts from the index, uploads the page and the index
+in one commit, writes that commit into the Dockerfile, and stops when the index is incomplete.
+**Limits.** The page of the model is uploaded by hand.
+**Tests.** `tests/unit/test_huggingface.py`. One of them checks that the prompt on the page of the model is the one that the app sends.
+
 ## 2026-12-29 · The source passage was cut off before the figure
 
 **Found by.** A question in the browser: Ross Stores spent $297 million on distribution, but the source passage under the answer did not show this number.
