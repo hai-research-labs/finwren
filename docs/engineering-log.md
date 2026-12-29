@@ -28,6 +28,14 @@ the answers that the rule lets through: it stops 3 more of 35 wrong answers and 
 `test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why`.
 **Lesson.** A rule tested only on the answers it was written with looks better than it is. The second test, on figures nobody had looked at, found the faults.
 
+## 2026-12-28 · A region and a segment with one name did not say which is net sales
+
+**Found by.** An audit of staging after the fix of issue #135.
+**Symptom.** "Walmart US net sales 2024" lists $532,076 million for the region and $441,817 million for the segment, without the report's names for them ("Net sales", "Total revenues").
+**Cause.** The names were shown only when two figures of the same kind had different ones. Here one is a region and the other a segment.
+**Fix.** `sec/parts.py` shows the report's names whenever they differ between any of the figures.
+**Tests.** `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them`.
+
 ## 2026-12-28 · Trap questions for "SEC verified" found nine kinds of wrong figure
 
 **Found by.** 629 questions written to mislead ([data.md](data.md#test-sets-for-a1)), after an audit had found such labels one by one.

@@ -94,6 +94,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #117 | Growth over several years went to the model | `test_growth_over_several_years_asks_which_growth_is_meant` |
 | #118 | Revenue of a product or region was often withheld | `test_a_part_is_answered_from_the_reports_tags` |
 | #126 | A fiscal year had another name than the company gives it | `test_a_year_ending_in_january_has_the_companys_own_name` |
+| #135 | Two figures for one part did not say which is net sales | `test_two_measures_of_one_segment_are_told_apart` `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them` |
 
 ## Not tested automatically
 

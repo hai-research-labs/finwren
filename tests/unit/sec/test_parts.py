@@ -13,7 +13,16 @@ from finsight.llm import FakeLLM
 from finsight.schemas import AskRequest, AskResponse
 from finsight.sec.edgar import EdgarError, FilingRef
 from finsight.sec.inline import TaggedFact
-from finsight.sec.parts import Kind, PartFigure, PartsLookup, find, part_figures, read
+from finsight.sec.parts import (
+    Found,
+    Kind,
+    PartFigure,
+    PartsLookup,
+    find,
+    part_figures,
+    parts_info,
+    read,
+)
 from finsight.sec.series import SeriesLookup
 from finsight.service import AnswerService
 
@@ -179,6 +188,43 @@ def test_two_measures_of_one_segment_are_told_apart() -> None:
     result = ask("Nucor club sales 2025")  # as "Walmart U.S. net sales", found on staging
     assert 'FY2025: $480 million ("Net sales" in the report)' in result.answer
     assert '$490 million ("Total revenues" in the report)' in result.answer
+
+
+@pytest.mark.parametrize(
+    ("second", "notes"),
+    [
+        (
+            "Net sales",
+            [
+                'as a region, "Total revenues" in the report',
+                'as a segment, "Net sales" in the report',
+            ],
+        ),
+        # One name for both: only the way they are given tells them apart.
+        (
+            "Total revenues",
+            [
+                "as a region, its part of the company's total revenue",
+                "as a segment, its part of the company's total revenue",
+            ],
+        ),
+    ],
+)
+def test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them(
+    second: str, notes: list[str]
+) -> None:
+    """Issue #135: "Walmart US net sales 2024" did not say which figure is net sales."""
+
+    def figure(kind: Kind, value: float, named: str) -> PartFigure:
+        return PartFigure("revenue", "U.S.", "U.S.", kind, 2024, "2024-01-31", value, False, named)
+
+    figures = (figure("region", 532e9, "Total revenues"), figure("segment", 441e9, second))
+    info = parts_info(
+        Found("revenue", 2024, figures),
+        "Walmart",
+        FilingRef("WMT", "Walmart", 1, "1-1", "", "", 2024),
+    )
+    assert [p.note for p in info.points] == notes
 
 
 def test_the_figure_of_another_year_in_the_same_report_is_not_shown() -> None:
