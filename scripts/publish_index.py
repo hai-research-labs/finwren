@@ -1,13 +1,15 @@
 """Publish the built 10-K library index as a versioned Hugging Face dataset.
 
-The index (chunks + embeddings, ~63 MB) is derived data, so it is not in git.
+The index (chunks + embeddings, ~66 MB) is derived data, so it is not in git.
 The Docker build downloads it from this dataset, pinned to a commit, which
 makes every image reproducible from git alone.
 
     $env:HF_TOKEN = Read-Host "HF token" -MaskInput
     python scripts/publish_index.py --repo yogasuhas/finsight-10k-index
 
-Prints the dataset commit to pin as INDEX_REVISION in the Dockerfile.
+Uploads the index together with its page, docs/huggingface/index.md, whose counts are
+taken from the index. Then writes the new dataset commit into the Dockerfile
+(INDEX_REVISION). Needs only huggingface_hub, so that it also runs in a plain container.
 """
 
 from __future__ import annotations
@@ -15,24 +17,42 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 
-from huggingface_hub import HfApi
+from huggingface_hub import CommitOperationAdd, HfApi
 
-INDEX_DIR = Path(__file__).resolve().parents[1] / "data" / "library" / "index"
+ROOT = Path(__file__).resolve().parents[1]
+INDEX_DIR = ROOT / "data" / "library" / "index"
+PAGE = ROOT / "docs" / "huggingface" / "index.md"
+DOCKERFILE = ROOT / "Dockerfile"
+FILES = ("chunks.jsonl", "embeddings.npy", "meta.json")
 
-CARD = """---
-license: other
-pretty_name: finWren 10-K retrieval index
-tags: [finance, sec, 10-k, retrieval]
----
 
-Chunks of SEC 10-K filings (public EDGAR documents) with BAAI/bge-small-en-v1.5
-embeddings, built by `scripts/build_library.py` in
-https://github.com/hai-research-labs/finwren. Used by its Docker image.
+def page(text: str, chunks: list[dict[str, object]]) -> str:
+    """The page with the counts of this index in it."""
+    years = sorted({str(c["fiscal_year"]) for c in chunks})
+    counts = {
+        "passages": f"{len(chunks):,}",
+        "reports": str(len({(c["ticker"], c["fiscal_year"]) for c in chunks})),
+        "companies": str(len({c["ticker"] for c in chunks})),
+        "years": f"{years[0]} to {years[-1]}",
+    }
+    for name, value in counts.items():
+        text = text.replace("{{" + name + "}}", value)
+    return text
 
-Files: `chunks.jsonl` (text + filing metadata), `embeddings.npy`, `meta.json`.
-"""
+
+def pin(dockerfile: Path, revision: str) -> None:
+    """Write the dataset commit into the Dockerfile and leave all else as it is."""
+    text, n = re.subn(
+        rb"(?m)^ARG INDEX_REVISION=\w+",
+        b"ARG INDEX_REVISION=" + revision.encode(),
+        dockerfile.read_bytes(),
+    )
+    if n != 1:
+        raise SystemExit(f"{dockerfile}: expected one INDEX_REVISION, found {n}")
+    dockerfile.write_bytes(text)
 
 
 def main() -> None:
@@ -41,28 +61,29 @@ def main() -> None:
     parser.add_argument("--index-dir", type=Path, default=INDEX_DIR)
     args = parser.parse_args()
 
-    meta = args.index_dir / "meta.json"
-    if not meta.exists():
-        raise SystemExit(f"No index at {args.index_dir}: run scripts/build_library.py first")
-    n_chunks = sum(1 for _ in (args.index_dir / "chunks.jsonl").open(encoding="utf-8"))
+    if missing := [name for name in FILES if not (args.index_dir / name).exists()]:
+        raise SystemExit(f"{args.index_dir} lacks {missing}: run scripts/build_library.py first")
+    with (args.index_dir / "chunks.jsonl").open(encoding="utf-8") as lines:
+        chunks = [json.loads(line) for line in lines]
+    if json.loads((args.index_dir / "meta.json").read_text("utf-8"))["chunks"] != len(chunks):
+        raise SystemExit(f"{args.index_dir} is incomplete: run scripts/build_library.py again")
 
     api = HfApi(token=os.environ.get("HF_TOKEN"))
     api.create_repo(args.repo, repo_type="dataset", exist_ok=True)
-    api.upload_file(
-        path_or_fileobj=CARD.encode(),
-        path_in_repo="README.md",
+    files: dict[str, bytes | str] = {name: str(args.index_dir / name) for name in FILES}
+    files["README.md"] = page(PAGE.read_text("utf-8"), chunks).encode()
+    commit = api.create_commit(
         repo_id=args.repo,
         repo_type="dataset",
+        operations=[
+            CommitOperationAdd(path_in_repo=name, path_or_fileobj=content)
+            for name, content in files.items()
+        ],
+        commit_message=f"Index: {len(chunks)} chunks",
     )
-    info = api.upload_folder(
-        folder_path=str(args.index_dir),
-        repo_id=args.repo,
-        repo_type="dataset",
-        allow_patterns=["chunks.jsonl", "embeddings.npy", "meta.json"],
-        commit_message=f"Index: {n_chunks} chunks",
-    )
-    print(json.dumps({"repo": args.repo, "chunks": n_chunks, "revision": info.oid}))
-    print(f"Pin it in the Dockerfile:  ARG INDEX_REVISION={info.oid}")
+    pin(DOCKERFILE, commit.oid)
+    print(json.dumps({"repo": args.repo, "chunks": len(chunks), "revision": commit.oid}))
+    print(f"Written to the Dockerfile:  ARG INDEX_REVISION={commit.oid}")
 
 
 if __name__ == "__main__":

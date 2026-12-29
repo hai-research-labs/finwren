@@ -9,6 +9,154 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · Parts of the cash flow statement stood under the wrong group
+
+**Found by.** FinanceBench with the rebuilt library: 18 of 51 number questions right, 21 with the old library (3 lost, none won, which can be chance).
+**Symptom.** For Adobe's operating cash flow ratio the search returned three parts of the cash flow statement and no balance sheet.
+**Cause.** The change for #146 repeats every line above the first figures on each part of a split table. That included the name of the first group of rows, so "Cash flows from operating activities:"
+also stood above the investing and financing rows, and "Current assets:" above the liabilities. This is wrong for a reader, and it gave those parts words of the question that they do not deserve.
+**Change.** Only the lines that name the columns are repeated: rows with several cells, years, dates and units such as "(In millions)".
+**Result, without the model.** Of the 196 discussion questions on the development reports, 132 get the right row (128 before) and 129 also its years (125 before). For FinanceBench the page with the
+answer is among the four passages for 57% of the 112 questions, with the old library for 55%.
+**Result with the model** (`rag-qdrant-before`, `rag-qdrant-fixed`): 21 of 51 number questions right with the old library, 19 with the new one, 2 lost and none won (p = 0.50). Read one by one: Adobe's ratio of 2017 is
+declined, but the site calculates it from SEC data. 3M's net property is shown as $-7,397 million, because the model takes the net figure for the gross one and subtracts the depreciation again; no check stops that yet. American Water
+Works' dividends are found now ($0.389 billion; the reference says $0.40, so it does not count), and a wrong margin for Netflix is no longer shown. Of the 61 text questions 15 are answered, before 19; the six answers that disappeared
+were wrong or mixed up two years, and one new answer is right. The new library is used.
+The 502 development questions were not asked again after this correction; only the search was measured.
+**Tried and dropped.** Longer passages (the sign between two cells not counted as a word): no more right rows in the development questions, and 17% more text for the model to read.
+**Tests.** `test_the_name_of_a_group_of_rows_is_not_repeated_over_other_groups`, `test_a_table_without_columns_of_its_own_repeats_no_group`.
+**Lesson.** The new passages had been measured on management discussion questions only. The statements are where most questions of visitors go, and need their own measurement.
+
+## 2026-12-29 · A measurement used another search than the site
+
+**Found by.** Measuring the rebuilt library with FinanceBench: 14 of 51 number questions right, with the old library too, where 21 are published.
+**Symptom.** Questions answered right before were declined, such as Best Buy's inventories of 2019.
+**Cause.** Without `FINSIGHT_QDRANT_URL`, `scripts/evaluate.py` searches in memory. The site and the published score use Qdrant, which ranks passages differently: for Best Buy, Microsoft and Netflix
+the search in memory does not find the balance sheet or the row that the question needs. The summary of a run named the library, but not the search. The code of 2026-12-24 finds the same figures as today for these questions,
+so no later change was the cause.
+**Change.** A run now records the search it used (`index.store`), and says so when it is not the one of the site. The commands in the README set it.
+**Limits.** The A1 development questions (`scripts/eval_breakdown.py`) are always searched in memory, so their scores compare changes with each other and are not the scores of the site.
+**Tests.** `test_a_run_names_the_search_it_used`.
+
+## 2026-12-29 · The pages on Hugging Face would have been overwritten
+
+**Found by.** Preparing the library for its next upload.
+**Symptom.** The page of the dataset was rewritten on Hugging Face on 2026-12-28, but `publish_index.py` still held the old short text and uploads it with every new library. The same held for the
+page of the experiments. The page also states how many passages and reports the library holds, which changes with every build.
+**Cause.** The text was kept in two places.
+**Change.** The pages of the model and the two datasets are in `docs/huggingface/`, and the scripts read them there. `publish_index.py` fills in the counts from the index, uploads the page and the index
+in one commit, writes that commit into the Dockerfile, and stops when the index is incomplete.
+**Limits.** The page of the model is uploaded by hand.
+**Tests.** `tests/unit/test_huggingface.py`. One of them checks that the prompt on the page of the model is the one that the app sends.
+
+## 2026-12-29 · The source passage was cut off before the figure
+
+**Found by.** A question in the browser: Ross Stores spent $297 million on distribution, but the source passage under the answer did not show this number.
+**Symptom.** "Show the source passage" ended after 400 characters with "...". The figure stood at character 1,116, in a table below the text. Rows were shown as raw text, "Distribution and transportation | $ | 297 | $ | 260".
+**Cause.** `service.py` cut each cited passage to its first 400 characters, a limit from the time when only pasted text was read. The page highlighted figures only for calculations.
+**Change.** The whole passage is sent, to the page and over MCP. Only pasted text of more than 4,000 characters is cut, around the figure. The page shows rows as a table, highlights the figure in the row that has the words
+of the answer, and scrolls to it. The years stay above their columns.
+**Limits.** When a report puts a line between the heading of a table and its rows, the page shows two tables, whose columns may not line up.
+**Tests.** `test_the_source_shows_the_row_of_the_figure_as_a_table` in three screen sizes, and three tests in `test_service.py`.
+**Lesson.** The tests used passages of one or two sentences, so nothing was ever cut. The test passage is now as long as a real one.
+
+## 2026-12-29 · Right figures of a part of a company were withheld
+
+**Found by.** The first run of the A1 development questions ([#127](https://github.com/hai-research-labs/finwren/issues/127)).
+**Symptom.** "Distribution and transportation, capital expenditures: $297 million" is right for Ross Stores, but the answer was withheld, because the company reported $819 million to the SEC.
+**Cause.** The comparison with SEC data looked for the name of an item anywhere in the label, so a part, or a figure by the company's own definition ("Net capital expenditures"), was compared
+with the total of the company. In a second group the model wrote a printed "$573.1 million" as "$573,100 thousand", whose digits are not in the report. A third case was a label printed over
+two lines ("Railway", then "operating ratio"), which the table check took for another row.
+**Change.** `sec/xbrl_check.py` compares a figure only when every word of its label belongs to the total of the company or to its name. When the question asks for a segment or an adjusted
+figure, a looked-up figure is not compared either. `checks/units.py` (`in_printed_scale`) writes the same amount as the report prints it before the checks. `checks/tables.py` joins a label over two lines.
+**Result.** Applied to the saved answers of the last development run, 10 of its 18 withheld answers are now shown, and the 10 are right. One more answer affected (CSX, 2024) gives the figure of
+another year and is still withheld, now by the table check. In about 12,800 saved answers of all earlier runs the comparison lets through 22 different figures more, none of which is a total
+with a plain label.
+**Limits.** A wrong figure of a part is no longer stopped by chance: "Operating income, Global Life Sciences: $670.5 million" for Ecolab, right is $91.8 million, was withheld before. Today
+such questions are answered from the tags of the report, without the model.
+**Tests.** `test_xbrl_check.py`, `test_units.py`, `test_tables.py` and `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it`.
+
+## 2026-12-29 · The spelling correction changed correct words
+
+**Found by.** A test in the browser: "Asset value of retirement solutions participants' funds" was not found for Paychex.
+**Symptom.** The question was read as "assets value of ...", and the search then missed the table. "Factory stores" became "factors stores", and "product line" became "product linde", after the company Linde.
+**Cause.** Every word that is not in a short list was compared with the finance terms and the names of companies, and a correct word can be very close to one of them.
+**Change.** `rag/normalize.py` leaves the singular and plural of a term alone, and a list of correct words found by running the rule over the 12,840 different words of 42 reports. `sec/asked.py` now
+reads items in the singular ("total asset") itself, which the correction did before.
+**Result.** 71 of those words were changed before, 4 rare ones are now ("annul" is still read as "annual"). Of the 13 development questions that were changed, the search now finds the right row for three more and loses one.
+**Tests.** `test_normalize.py`, `test_asked.py`, `test_a_correct_word_of_the_question_is_not_changed`, and a question on Boeing in `scripts/user_tests.py`.
+**Lesson.** The rule had been tested with misspelt words and a few ordinary questions, not with the words that the reports use.
+
+## 2026-12-29 · Days, customers and prices per ton were shown as millions of dollars
+
+**Found by.** Reading the answers of the A1 starting point ([#128](https://github.com/hai-research-labs/finwren/issues/128)).
+**Symptom.** "Rental car days: $88 million" (they are days), "depletion expense per ton: $6.36 million" (it is $6.36), "revenue ton-miles: $409.7 million" (billions of ton-miles). Paychex's
+retirement funds were given as $66.0 million; the table is in billions.
+**Cause.** The model learned to write amounts of money and adds "$" and "million" to other figures. The number check compares only the digits, and the scoring did too, so these answers counted as right.
+**Change.** `checks/units.py` (`as_printed`) reads the row of the figure and the heading of its table after all other checks. An amount for one share, ton or barrel loses "million". A count loses
+"$" and gets the unit of its row or heading, also when the heading leaves it out ("except store count"). An amount of money gets the unit of the heading. When the passage has no heading, a
+count is shown without a unit and with a note. A figure whose row is not found stays as it was, and so do the inputs of a calculation.
+**Result.** On the 502 development questions it changes 17 answers of the last run, all for the better, read one by one. A wider test in `scripts/eval_tables.py` writes tagged amounts of 42 reports
+with their own unit and with another one:
+
+| Fresh draw, `--seed 6` | Shown with the right unit |
+|---|---|
+| Dollars, right unit written | 4,344 of 4,345 |
+| Dollars, wrong unit written | 3,194 of 4,345 (before 0) |
+| Amounts for one share, right unit written | 47 of 47 |
+| Amounts for one share, wrong unit written | 72 of 94 (before 0) |
+
+**What went wrong on the way.** The first version was written from the 17 answers and took the dollar sign from real amounts in the wider test: "Repurchase of ordinary shares", "Direct customers" in
+a table of sales, "Common stock, shares authorized". Each has a test now.
+**Limits.** A quarter of the wrong units stay, mostly where the passage does not hold the heading. A unit that is missing in the answer is not added to an amount of money. The one right unit
+lost is "net earnings for diluted earnings per share", which is read as an amount for one share.
+**Tests.** `tests/unit/checks/test_units.py`, `test_a_count_is_shown_without_the_dollars_the_model_made_up`, and a question on Nike in `scripts/user_tests.py`.
+**Lesson.** The scoring accepted the right digits with a wrong unit, so the fault never showed in a score.
+
+## 2026-12-29 · The lower part of a split table had no years, or those of another table
+
+**Found by.** Reading the wrong answers of the A1 starting point ([#146](https://github.com/hai-research-labs/finwren/issues/146)).
+**Symptom.** The model took the figure of another year. It did so in 14 of 45 discussion questions whose row had no years above it, and in 2 of 87 whose row had them.
+**Cause.** A long table is split into passages. `rag/parse.py` repeated the title and years only for the financial statements, and did not see where a statement ended, so their years also
+stood over tables of the notes. In reports with each cell in a paragraph of its own, a row was spread over several lines, and a cell with a small number looked like a page number and was removed.
+**Change.** `html_to_text(mark_tables=True)` writes each row on one line and marks where a table begins and ends and which rows name its columns. `chunk_text` uses the marks: each passage
+that goes on with a table begins with that table's own title and column names, and nothing is repeated after its end. The marks do not reach the passages. The text that the training data was made
+from stays as it was. The table check also reads rows with a long name and headings such as "2024*".
+**Result, without the model, on the 42 development reports.**
+
+| | Before | After |
+|---|---|---|
+| Table rows with years above them in their passage | 12,125 of 22,861 (53%) | 15,291 of 23,710 (64%) |
+| Discussion questions whose four passages hold the right row | 126 of 196 | 128 of 196 |
+| and its years | 94 | 125 |
+| Wrong years that the table check stops | 1,154 of 2,940 | 1,572 of 2,940 |
+| Right figures it stops by mistake | 4 | 3 |
+
+The number of passages (10,680, before 10,606) and their length hardly change, so an answer takes as long as before.
+**Result with the model** (development questions, laptop, once with the old passages and once with the new ones, before the correction for Paychex below): of the 196 discussion questions 109 were
+right, before 97, and 9 wrong figures were shown, before 14. 23 questions became right and 11 no longer were, so part of the gain can be chance.
+**What went wrong on the way.** The title of a table was changed while it was in use, so some rows stood in two passages. A test now counts each row. The file of Paychex has line breaks
+between the cells of a row, which the first version left in, so its rows were still spread over several lines. That was seen only while reading answers for #128.
+**Limits.** The library has to be built again to use this. Tables without years, for example with segments as columns, count as rows without years above.
+**Tests.** `tests/unit/rag/test_parse.py`, `test_a_long_label_with_figures_is_a_row_and_not_a_sentence`, `test_the_end_of_a_long_table_reaches_the_model_with_its_years`.
+**Lesson.** The model was blamed for figures it could not have placed: the text it was given had lost the years.
+
+## 2026-12-29 · A region of a segment was answered with the figure of another year
+
+**Found by.** An audit ([#132](https://github.com/hai-research-labs/finwren/issues/132)).
+**Symptom.** "What was Nike's revenue in Greater China in fiscal 2022?" was answered with $8,290 million, which is fiscal 2021. The right figure is $7,547 million.
+**Cause.** Nike tags its regions as parts of the segment "NIKE Brand", next to Converse. `sec/parts.py` read only figures with one part in their tag, so the question went to the model,
+which took the wrong column. 13 of the 42 development reports have revenue figures of such a part within a part.
+**Change.** `sec/parts.py` reads figures with two parts and names both: "Greater China revenue (within NIKE Brand)", "Footwear revenue, Greater China (within NIKE Brand)". The segment can be
+left out of the question when only one fits. A region is never left out: "Nike footwear revenue" does not get the figure of one region. When several places fit, the app asks which one is meant.
+**What went wrong on the way.** Emerson tags a larger part as a product and a smaller one as the segment, so the two names stood the wrong way round. The larger part is now
+the one with a figure of its own. "SLB digital" took the row "Digital Operations"; now every word of the part must be asked for.
+**Result.** 0 wrong labels in 662 trap questions ([data.md](data.md#test-sets-for-a1)); ten that had no verified answer before now have the right one.
+**Limits.** Some of these figures are still left to the search and the model: regions of Emerson and SLB, "international" where a report says "Non-US", and a product whose label the
+company misspelt.
+**Tests.** `tests/unit/sec/test_parts.py`, the group `part-in-part` in [`label-traps.tsv`](label-traps.tsv), and five questions on Nike in `scripts/user_tests.py`.
+**Lesson.** The test questions held no figure of this kind, so a full score on them said nothing about it.
+
 ## 2026-12-28 · A figure of the neighbouring column or row passed as the answer
 
 **Found by.** Reading the wrong answers of the A1 starting point ([data.md](data.md#test-sets-for-a1)).

@@ -26,8 +26,8 @@ run less than 95% of the code.
 
 | Feature | Serves | Code | Edge cases | Whole app | As a visitor |
 |---|---|---|---|---|---|
-| Ask about a figure, with its source | R1 | `service.py` `schemas.py` `prompts.py` `llm.py` `POST /ask` `POST /ask/stream` | `unit/test_service.py` `unit/test_llm.py` `unit/test_prompts.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` `test_an_answer_shows_its_check_its_source_and_how_it_was_made` | user:phrasing user:figure |
-| Numbers that are not in the source are never shown | R1 | `checks/guardrails.py` `checks/units.py` | `unit/checks/test_guardrails.py` `unit/checks/test_units.py` | `test_an_answer_that_fails_a_check_is_withheld` `test_a_wrong_figure_is_withheld` | user:trap |
+| Ask about a figure, with its source | R1 | `service.py` `schemas.py` `prompts.py` `llm.py` `POST /ask` `POST /ask/stream` | `unit/test_service.py` `unit/test_llm.py` `unit/test_prompts.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` `test_an_answer_shows_its_check_its_source_and_how_it_was_made` `test_the_source_shows_the_row_of_the_figure_as_a_table` | user:phrasing user:figure |
+| Numbers that are not in the source are never shown, and have the unit of the source | R1 | `checks/guardrails.py` `checks/units.py` | `unit/checks/test_guardrails.py` `unit/checks/test_units.py` | `test_a_count_is_shown_without_the_dollars_the_model_made_up` `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it` `test_an_answer_that_fails_a_check_is_withheld` `test_a_wrong_figure_is_withheld` | user:trap |
 | Figures of another year or row of a table | R1 | `checks/tables.py` | `unit/checks/test_tables.py` | `test_a_figure_from_another_column_or_row_of_the_table_is_withheld` `test_the_right_cell_of_the_table_is_shown` `test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why` | user:trap |
 | Calculator | R1 | `checks/calculator.py` | `unit/checks/test_calculator.py` | `test_a_calculation_shows_its_inputs_and_marks_them_in_the_source` | user:calculation |
 | Comparison with the SEC's data, and the three labels | R1 | `sec/xbrl_check.py` `sec/totals.py` `sec/facts.py` `sec/asked.py` `sec/edgar.py` | `unit/sec/test_xbrl_check.py` `unit/sec/test_totals.py` `unit/sec/test_asked.py` `unit/sec/test_edgar.py` | `test_answers_go_on_when_the_sec_is_down_and_say_so` `test_a_wrong_figure_of_the_model_is_never_shown_as_the_answer` | user:phrasing user:trap |
@@ -35,13 +35,13 @@ run less than 95% of the code.
 | Tables over several years | R1, R3 | `sec/series.py` | `unit/sec/test_series.py` | `test_filed_figures_need_no_model` `test_several_years_come_as_a_table_with_links_to_the_reports` | user:calculation |
 | Ratios, growth and averages from SEC data | R1, R3 | `sec/formulas.py` `sec/ratios.py` | `unit/sec/test_formulas.py` `unit/sec/test_ratios.py` | `test_filed_figures_need_no_model` | user:ratio |
 | Segments, products and regions from the report's tags | R1 | `sec/parts.py` `sec/inline.py` | `unit/sec/test_parts.py` `unit/sec/test_inline.py` | `test_filed_figures_need_no_model` `test_a_report_is_downloaded_once_also_across_a_restart` `test_two_figures_for_one_name_say_what_each_one_is` | user:part |
-| Misspelt words, and choices when a question is unclear | R4 | `rag/normalize.py` | `unit/rag/test_normalize.py` | `test_why_a_question_is_not_answered` `test_a_choice_is_asked_with_one_click` | user:misspelt user:odd |
+| Misspelt words, and choices when a question is unclear | R4 | `rag/normalize.py` | `unit/rag/test_normalize.py` | `test_a_correct_word_of_the_question_is_not_changed` `test_why_a_question_is_not_answered` `test_a_choice_is_asked_with_one_click` | user:misspelt user:odd |
 | Follow-up questions | R4 | `rag/followup.py` | `unit/rag/test_followup.py` | `test_a_conversation` `test_a_follow_up_uses_the_question_before` | user:follow-up |
 | New chat | R4 | control:newchat | `test_an_empty_chat_offers_examples_and_shows_new_chat` `test_new_chat_works_while_an_answer_is_written` | `test_new_chat_clears_the_conversation` `test_new_chat_stays_in_view_in_a_long_conversation` | user:site |
 | The conversation stays when the visitor changes the page | R4 | control:question control:send | `test_an_error_is_shown_and_the_next_question_works` | `test_the_conversation_survives_another_page` `test_a_question_goes_on_when_the_visitor_leaves_and_returns` | user:site |
 | Examples and the list of companies | R4 | `GET /library` control:examples control:filter control:companies | `test_the_company_list_can_be_searched_and_starts_a_question` | `test_an_example_is_asked_with_one_click` `test_mcp_searches_and_lists_the_library` | user:site |
 | Several companies in one question | R3 | `rag/companies.py` | `unit/rag/test_companies.py` | `test_why_a_question_is_not_answered` | user:trap |
-| Search in the reports | R1 | `rag/index.py` `rag/store.py` `rag/query.py` `rag/retriever.py` `rag/parse.py` `rag/filings.py` | `unit/rag/test_index.py` `unit/rag/test_store.py` `unit/rag/test_query.py` `unit/rag/test_retriever.py` `unit/rag/test_parse.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` | user:text user:phrasing |
+| Search in the reports | R1 | `rag/index.py` `rag/store.py` `rag/query.py` `rag/retriever.py` `rag/parse.py` `rag/filings.py` | `unit/rag/test_index.py` `unit/rag/test_store.py` `unit/rag/test_query.py` `unit/rag/test_retriever.py` `unit/rag/test_parse.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` `test_the_end_of_a_long_table_reaches_the_model_with_its_years` | user:text user:phrasing |
 | Add a company | R3 | `rag/live.py` `GET /companies` `POST /companies` `GET /companies/{ticker}` control:addform control:ticker control:tyear control:addbtn | `unit/rag/test_live.py` `test_a_company_that_cannot_be_added_says_why` | `test_a_visitor_adds_a_company_and_asks_about_it` `test_a_company_can_be_added` | user:site |
 | Ask about pasted text | R1 | control:context control:ctxtoggle | `test_pasted_text_is_asked_about_as_it_is` `test_pasted_text_is_not_answered_from_sec_data` | `test_pasted_text_is_the_only_source` `test_pasted_text_is_used_and_can_be_put_away` | user:pasted |
 | No investment advice, share prices or changed instructions | R1 | `checks/guardrails.py` | `unit/checks/test_guardrails.py` | `test_why_a_question_is_not_answered` | user:abuse user:odd |
@@ -65,6 +65,7 @@ Training data, test sets, scoring and delivery. Visitors never meet it, so it ha
 | Test sets and scoring | `evals/breakdown.py` `evals/comparison.py` `evals/diagnosis.py` `evals/heldout.py` `evals/judge.py` `evals/scoring.py` `evals/search.py` `evals/traps.py` | `unit/evals/test_breakdown.py` `unit/evals/test_build_breakdown.py` `unit/evals/test_comparison.py` `unit/evals/test_diagnosis.py` `unit/evals/test_heldout.py` `unit/evals/test_judge.py` `unit/evals/test_scoring.py` `unit/evals/test_search.py` `unit/evals/test_traps.py` |
 | No test data in the training data | `evals/leakage.py` | `unit/evals/test_leakage.py` |
 | Published experiments | `evals/experiments.py` | `unit/evals/test_experiments.py` |
+| Hugging Face: pages, and publishing the library | `scripts/publish_index.py` `scripts/build_experiments.py` | `unit/test_huggingface.py` |
 | Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
 
 ## Closed issues
@@ -94,7 +95,11 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #117 | Growth over several years went to the model | `test_growth_over_several_years_asks_which_growth_is_meant` |
 | #118 | Revenue of a product or region was often withheld | `test_a_part_is_answered_from_the_reports_tags` |
 | #126 | A fiscal year had another name than the company gives it | `test_a_year_ending_in_january_has_the_companys_own_name` |
+| #127 | Right figures of a part of a company were withheld | `test_a_part_or_a_definition_of_the_company_is_not_compared_with_the_total` `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it` |
+| #128 | Counts and prices were shown as millions of dollars | `test_the_unit_is_the_one_of_the_row_and_its_heading` `test_a_count_is_shown_without_the_dollars_the_model_made_up` |
+| #132 | A region of a segment was answered with the figure of another year | `test_a_part_within_a_part_is_answered_with_both_names` |
 | #135 | Two figures for one part did not say which is net sales | `test_two_measures_of_one_segment_are_told_apart` `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them` |
+| #146 | The lower part of a split table had no years, or those of another table | `test_each_part_of_a_split_table_keeps_the_title_and_years_of_that_table` `test_the_end_of_a_long_table_reaches_the_model_with_its_years` |
 
 ## Not tested automatically
 

@@ -9,6 +9,10 @@ its figures, so this works for each company and year whose report is tagged.
 A question is read strictly, as in finsight.sec.asked: every word must belong to the item
 ("operating income"), to the part ("Steel Mills") or to neither meaningfully ("segment").
 "iPhone cost of sales" leaves "cost", so it is not recognized and the report is searched.
+
+Some figures are tagged only for a part within a part: Nike's Greater China lies within "NIKE
+Brand", without Converse. The answer names the larger part too. A region is never left out:
+sales of a product in the United States are not the sales of the product.
 """
 
 from __future__ import annotations
@@ -20,7 +24,7 @@ import threading
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
@@ -43,6 +47,8 @@ AXES: dict[str, Kind] = {
     "srt:ProductOrServiceAxis": "product",
     "srt:StatementGeographicalAxis": "region",
 }
+# A part of a segment, always tagged beside it: Greater China, within NIKE Brand.
+_SUBSEGMENT = "us-gaap:SubsegmentsAxis"
 _CONSOLIDATION = re.compile(r":ConsolidationItemsAxis$")
 
 _PRETAX = "IncomeLossFromContinuingOperationsBeforeIncomeTaxes"
@@ -93,6 +99,18 @@ class PartFigure:
     # The company's words for the item: Walmart gives "Net sales" and "Total revenues" of a
     # segment. Left out of comparisons: one value under two names is one figure.
     named: str = field(default="", compare=False)
+    within: str = ""  # the segment that the part belongs to, where the figure is tagged so
+    across: str = ""  # a second part that limits the figure: "United States"
+
+    @property
+    def nested(self) -> bool:
+        return bool(self.within or self.across)
+
+    def title(self, item: str) -> str:
+        """ "Greater China revenue (within NIKE Brand)", "Instruments revenue, United States"."""
+        across = f", {self.across}" if self.across else ""
+        within = f" (within {self.within})" if self.within else ""
+        return f"{self.part} {item}{across}{within}"
 
 
 def year_names(ends: Iterable[date], fiscal_year: int) -> dict[date, int]:
@@ -109,7 +127,12 @@ def part_figures(
     """The full-year figures and year-end balances of each part in one report. `words` are
     the company's names for its tags (finsight.sec.inline.labels)."""
     years = year_names((f.end for f in facts if 350 <= f.days <= 380), fiscal_year)
-    used = {member for fact in facts for axis, member in fact.members if axis in AXES}
+    used = {
+        member
+        for fact in facts
+        for axis, member in fact.members
+        if axis in AXES or axis == _SUBSEGMENT
+    }
     named = {_plain(words[member]): member for member in used if member in words}
     out: dict[PartFigure, None] = {}
     for fact in facts:
@@ -125,31 +148,84 @@ def part_figures(
             for axis, member in fact.members
             if not (_CONSOLIDATION.search(axis) and member.endswith(":OperatingSegmentsMember"))
         ]
-        if len(members) != 1 or members[0][0] not in AXES:
+        place = _place(members)
+        if place is None:
             continue
-        axis, member = members[0]
-        printed = named.get(_plain(fact.row), member)
-        if printed != member and _plain(words.get(member, "")) != _plain(fact.row):
-            log.warning("the row %r is tagged as %s; left out", fact.row, member)
+        printed = named.get(_plain(fact.row))
+        tagged = [member for _, member in members]
+        same = any(_plain(words.get(member, "")) == _plain(fact.row) for member in tagged)
+        if printed and printed not in tagged and not same:
+            log.warning("the row %r is tagged as %s; left out", fact.row, tagged)
             continue
         # A company may use its words for the US in a table on pensions: "U.S. Plans".
-        label = "United States" if member == "country:US" else words.get(member, "")
-        if len(label) < 3:
+        names = [
+            "United States" if member == "country:US" else words.get(member, "") if member else ""
+            for _, member in place
+        ]
+        if any(m and not _is_name(name) for (_, m), name in zip(place, names, strict=True)):
             continue
+        kind = AXES.get(place[0][0], "segment")
         out[
             PartFigure(
                 item=item,
-                part=_part_name(label, AXES[axis]),
-                label=label,
-                kind=AXES[axis],
+                part=_part_name(names[0], kind),
+                label=names[0],
+                kind=kind,
                 year=years[fact.end],
                 period_end=fact.end.isoformat(),
                 value=fact.value,
-                own_measure=len(fact.members) > 1,
+                own_measure=len(fact.members) > len(members),
                 named=words.get(fact.tag, ""),
+                within="" if _ONE_SEGMENT.search(names[1]) else _part_name(names[1], "segment"),
+                across=_part_name(names[2], AXES.get(place[2][0], "segment")),
             )
         ] = None
-    return list(out)
+    return _larger_part_last(out)
+
+
+def _is_name(label: str) -> bool:
+    """Not a missing name, and not one that was never put into words: "Franchise Segment Member"."""
+    return len(label) >= 3 and not label.endswith("Member")
+
+
+def _larger_part_last(figures: Iterable[PartFigure]) -> list[PartFigure]:
+    """Emerson tags "Sensors" as the segment and "Intelligent Devices" as the product, although
+    Sensors lies within it. Only the larger one has a figure of its own there."""
+    figures = list(figures)
+    own = {(f.item, f.year, f.part) for f in figures if not f.nested}
+    out = []
+    for f in figures:
+        smaller, larger = (f.item, f.year, f.within), (f.item, f.year, f.part)
+        if f.within and larger in own and smaller not in own:
+            f = replace(f, part=f.within, label=f.within, kind="segment", within=f.part)
+        out.append(f)
+    return out
+
+
+_Member = tuple[str, str]  # axis and member
+_NOBODY: _Member = ("", "")
+# The name of the one segment of a company that has no others: Union Pacific.
+_ONE_SEGMENT = re.compile(r"^(?:single |one )?(?:reportable|operating) segment", re.IGNORECASE)
+
+
+def _place(members: Sequence[_Member]) -> tuple[_Member, _Member, _Member] | None:
+    """The part that a figure is for, the segment that it lies within, and a second part that
+    limits it. None for any other breakdown, such as sales channels or acquisitions."""
+    by_axis = dict(members)
+    if not members or len(by_axis) != len(members):
+        return None
+    if len(members) == 1:
+        return (members[0], _NOBODY, _NOBODY) if members[0][0] in AXES else None
+    if not by_axis.keys() <= {*AXES, _SUBSEGMENT}:
+        return None
+    segment, product, region = ((axis, by_axis.get(axis, "")) for axis in AXES)
+    division = (_SUBSEGMENT, by_axis.get(_SUBSEGMENT, ""))
+    # From the smallest part to the largest. A region limits what stands before it.
+    parts = [m for m in (product, division, segment, region) if m[1]]
+    first, *rest = parts
+    within = segment if segment in rest else _NOBODY
+    across = [m for m in rest if m != segment]
+    return (first, within, across[0] if across else _NOBODY) if len(across) <= 1 else None
 
 
 def _item(tag: str, words: Mapping[str, str]) -> str | None:
@@ -278,7 +354,7 @@ class Reading:
     shared: str | None = None
 
 
-_READER = 3  # raise it when `part_figures` finds other figures, so that kept files are renewed
+_READER = 4  # raise it when `part_figures` finds other figures, so that kept files are renewed
 _MOST_WORDS = 10  # more words than this do not name a part
 
 
@@ -334,10 +410,45 @@ def find(
         # "other operating income" is a line of the statements, not the part "Other".
         if item != "revenue" and {_stem(w) for w in rest} == {"other"}:
             continue
-        found = _match(rest, here, names, reading.shared)
-        if found:
+        alone = _match(rest, [f for f in here if not f.nested], names, reading.shared)
+        if alone and alone[0]:
+            return Found(item, year, *alone)
+        nested = _match_nested(rest, [f for f in here if f.nested], reading.ticker, companies)
+        if found := nested or alone:
             return Found(item, year, *found)
     return None
+
+
+def _match_nested(
+    rest: Sequence[str],
+    figures: Sequence[PartFigure],
+    ticker: str,
+    companies: Mapping[str, str],
+) -> tuple[tuple[PartFigure, ...], tuple[str, ...]] | None:
+    """The same for figures of a part within a part. The question has to name the part and what
+    limits it; the segment can be left out when the part lies within one segment only."""
+    said = _said(w for w in rest if w not in _AROUND and w not in WITHOUT_MEANING)
+    asked = _said(w for w in rest if w not in _AROUND and w not in _KIND_WORDS)
+    if asked <= _VAGUE or said <= _VAGUE:
+        return None
+
+    def fits(f: PartFigure, *more: str) -> bool:
+        words = _name_words(" ".join((f.part, *more)), ticker, companies)
+        # "Digital" is not "Digital Operations", but the segment's name may lose such a word.
+        own = _name_words(f.part, ticker, companies)
+        return words == said or (own <= asked <= words and words - asked <= _LEFT_OUT)
+
+    fitting = [f for f in figures if fits(f, f.across, f.within)]
+    if not fitting:
+        fitting = [f for f in figures if f.within and fits(f, f.across)]
+    places = list(dict.fromkeys((f.part, f.across, f.within) for f in fitting))
+    if not places:  # "China" can mean "Greater China": the reader has to choose
+        wider = [f for f in figures if asked < _name_words(f.part, ticker, companies)]
+        places = list(dict.fromkeys((f.part, "", f.within) for f in wider if not f.across))
+        return ((), tuple(" ".join(filter(None, p)) for p in places)) if places else None
+    if len(places) > 1:
+        return (), tuple(" ".join(filter(None, place)) for place in places)
+    return _different(fitting), ()
 
 
 def _match(
@@ -524,7 +635,7 @@ def parts_info(found: Found, company: str, ref: FilingRef) -> SeriesInfo:
     return SeriesInfo(
         ticker=ref.ticker,
         company=company,
-        metric=f"{found.figures[0].part} {item}",
+        metric=found.figures[0].title(item),
         points=[
             SeriesPoint(
                 fiscal_year=f.year,

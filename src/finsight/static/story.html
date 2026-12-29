@@ -301,6 +301,7 @@
       <tr><td>Less text for the model to read</td><td>Three passages: 15 &rarr; 13 of 51 (can be chance). Shortened passages: 19 &rarr; 13, 6 and 5</td><td>Not used</td></tr>
       <tr><td>Search settings</td><td>All figures found, with all kept changes together: 787 &rarr; 1,022 of 1,431</td><td>Used</td></tr>
       <tr><td>Search versions with the model&rsquo;s answers</td><td>FinanceBench: 18 &rarr; 24 &rarr; 21 of 51</td><td>Third version, for everyday wording</td></tr>
+      <tr><td>Long tables keep their years in every passage</td><td>Management discussion: 97 &rarr; 109 of 196. FinanceBench: 21 &rarr; 19 of 51 (can be chance)</td><td>Used</td></tr>
       <tr><td>One question typed in six ways</td><td>326 &rarr; 364 of 522</td><td>Used</td></tr>
     </table>
   </div>
@@ -384,7 +385,7 @@
     </div>
     <figcaption>Loss (the model's error on its training task, logarithmic scale) for the released model: 1,365 examples, two passes, 2 hours 14 minutes. A low loss does not show that the answers are right: the first Llama fine-tune also lowered its loss, and then answered far fewer questions.</figcaption>
   </figure>
-  <p><b>What this does not show.</b> The same 623 questions also chose the starting model and the answer format, so 429 may be slightly too good. Questions for which the passages hold only a part of the figures were left out. The right passage was given in these tests. With its own search the system answers 21 of 51 FinanceBench questions, so finding the passage is the weaker part. The questions ask for figures, not for explanations, and each model was trained once, so the effect of chance in training is not known.</p>
+  <p><b>What this does not show.</b> The same 623 questions also chose the starting model and the answer format, so 429 may be slightly too good. Questions for which the passages hold only a part of the figures were left out. The right passage was given in these tests. With its own search the system answers 19 of 51 FinanceBench questions, so finding the passage is the weaker part. The questions ask for figures, not for explanations, and each model was trained once, so the effect of chance in training is not known.</p>
   <p><b>Lesson.</b> Compare base models on the real task before the first fine-tune, and build a test that is large enough to tell two models apart.</p>
 
   <h2 id="tools">Tools and libraries, by step</h2>

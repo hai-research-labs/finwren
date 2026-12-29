@@ -191,3 +191,34 @@ def test_long_input_is_read_quickly() -> None:
     start = time.perf_counter()
     fault("Domestic store count, 2024: 6,447", STORES * 2_000 + " " * 50_000 + "1," * 50_000)
     assert time.perf_counter() - start < 5
+
+
+def test_a_long_label_with_figures_is_a_row_and_not_a_sentence() -> None:
+    label = "Gains on mark-to-market financial commodity and derivative contracts, net of all taxes"
+    found = rows(f"Year ended | 2025* | 2024*\n{label} | 13 | 204\nOther, net | 72 | 100")
+    assert [r.years for r in found] == [(2025, 2024)] * 2
+    assert found[1].values == ("72", "100")
+
+
+def test_a_label_over_two_lines_is_one_row() -> None:
+    passage = "($ in millions)\nRailway\noperating ratio | 66.4 | 3.6 | 65.8\n(percent)"
+    assert [r.label for r in rows(passage)] == ["Railway operating ratio"]
+    assert fault("Railway operating ratio (percent), 2025: 65.8%", passage) is None
+    assert fault("Railway operating income, 2025: 65.8%", f"{passage}\n{passage}") is None
+
+
+@pytest.mark.parametrize("above", ["Assets | 5 | 4", "Railway:\nTotal | 1 | 2", "A" * 61])
+def test_other_lines_above_do_not_belong_to_the_label(above: str) -> None:
+    assert rows(f"{above}\noperating ratio | 66.4 | 65.8")[-1].label == "operating ratio"
+
+
+def test_percent_in_brackets_is_not_part_of_the_name() -> None:
+    """Norfolk Southern prints the row of 2023 in one line and that of 2024 in two."""
+    passage = (
+        "Railway\noperating ratio | 66.4 | 65.8\nRailway operating ratio (percent) | 76.5 | 67.4"
+    )
+    assert fault("Railway operating ratio (percent), 2025: 65.8%", passage) is None
+    assert (
+        fault("Railway operating income, 2025: 65.8%", f"{passage}\nRailway operating income | 1")
+        == "row"
+    )

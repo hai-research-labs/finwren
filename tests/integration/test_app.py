@@ -28,10 +28,12 @@ def ask(client: TestClient, question: str, **more: Any) -> dict[str, Any]:
     return result
 
 
-def from_the_table(messages: Sequence[Message], item: str, figure: int) -> str:
-    """An answer of the model that cites the table of stores, wherever the search ranks it."""
+def from_the_table(
+    messages: Sequence[Message], item: str, figure: int | str, table: str = "Store count |"
+) -> str:
+    """An answer of the model that cites the table, wherever the search ranks it."""
     prompt = messages[-1]["content"]
-    number = re.findall(r"\[Source (\d+)\]", prompt[: prompt.index("Store count |")])[-1]
+    number = re.findall(r"\[Source (\d+)\]", prompt[: prompt.index(table)])[-1]
     return f"{item}, 2023: {figure} [Source {number}]"
 
 
@@ -88,6 +90,42 @@ def test_a_figure_from_another_column_or_row_of_the_table_is_withheld(
     step = next(s for s in result["trace"]["steps"] if s["name"] == "table check")
     assert step["ok"] is False
     assert by_mcp(client, "ask_10k", question=STORES)["reason"] == "wrong_cell"
+
+
+def test_a_count_is_shown_without_the_dollars_the_model_made_up(start: Start) -> None:
+    def model(messages: Sequence[Message]) -> str:
+        return from_the_table(messages, "Retail stores in China", 54).replace("54", "$54 million")
+
+    client = start(model)
+    for answer in (
+        ask(client, STORES)["answer"],
+        by_mcp(client, "ask_10k", question=STORES)["answer"],
+    ):
+        assert "54 [Source" in answer and "$" not in answer and "million" not in answer
+
+
+def test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it(start: Start) -> None:
+    question = "What was the net income of Apple's retail stores in fiscal 2023?"
+    row = "Net income of the retail stores"
+
+    def model(figure: str) -> TestClient:
+        return start(lambda messages: from_the_table(messages, row, figure, "$ in millions |"))
+
+    client = model("$1,250,500 thousand")  # the report: 1,250.5 million
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert "$1,250.5 million" in result["answer"]
+        assert not result["refused"] and result["verification"] == "in_source"
+        assert "| 1,250.5 |" in result["citations"][0]["text"]
+    assert ask(model("$1,100.4 million"), question)["reason"] == "wrong_cell"  # that is 2022
+    total = start(lambda messages: from_the_table(messages, "Net income", "$1,250.5 million"))
+    assert "1,250.5" not in ask(total, "What was Apple's net income in fiscal 2023?")["answer"]
+
+
+def test_a_correct_word_of_the_question_is_not_changed(start: Start) -> None:
+    client = start()
+    assert ask(client, "Asset value of Apple's factory stores in 2023")["interpreted"] is None
+    assert "revenue" in ask(client, "Apple's revnue in 2023")["interpreted"]
+    assert "383,285" in ask(client, "Apple net sale 2023")["answer"]  # still read as net sales
 
 
 def test_the_right_cell_of_the_table_is_shown(start: Start) -> None:
@@ -204,16 +242,47 @@ def test_a_report_is_downloaded_once_also_across_a_restart(start: Start, sec: Se
     assert sec.reports_read() == 1
 
 
-def test_a_visitor_adds_a_company_and_asks_about_it(start: Start, settings: Settings) -> None:
-    client = start()
-    assert client.get("/companies").json() == {"enabled": True}
-    assert ask(client, "Tesla total net sales in fiscal 2024")["reason"] == "no_sources"
+def add_tesla(client: TestClient) -> None:
     client.post("/companies", json={"ticker": "tsla"}).raise_for_status()
     end = time.monotonic() + 20
     while (state := client.get("/companies/TSLA").json())["state"] not in {"ready", "failed"}:
         assert time.monotonic() < end, state
         time.sleep(0.05)
     assert state["state"] == "ready" and state["fiscal_year"] == 2024
+
+
+@pytest.mark.parametrize(("figure", "shown"), [("57,240", True), ("57,230", False)])
+def test_the_end_of_a_long_table_reaches_the_model_with_its_years(
+    start: Start, figure: str, shown: bool
+) -> None:
+    """The passage starts far below the line "2024 | 2023". Without that line the model has to
+    guess the column, and the check of the table lets the other year through."""
+    label = "Cars built in plant number 57"
+    prompts: list[str] = []
+
+    def model(messages: Sequence[Message]) -> str:
+        prompts.append(messages[-1]["content"])
+        for number, text in re.findall(
+            r"\[Source (\d+)\]\n(.*?)(?=\n\n|\Z)", prompts[-1], re.DOTALL
+        ):
+            if label in text:
+                return f"{label}, 2024: {figure} [Source {number}]"
+        return "Insufficient verified data in the provided sources."
+
+    client = start(model)
+    add_tesla(client)
+    result = ask(client, f"How many {label.lower()} did Tesla report in fiscal 2024?")
+    passage = next(p for p in prompts[-1].split("\n\n") if f"{label} |" in p)
+    assert "Cars by plant\n2024 | 2023\n" in passage and "plant number 1 |" not in passage
+    assert (figure in result["answer"]) is shown, result["answer"]
+    assert result["refused"] is not shown
+
+
+def test_a_visitor_adds_a_company_and_asks_about_it(start: Start, settings: Settings) -> None:
+    client = start()
+    assert client.get("/companies").json() == {"enabled": True}
+    assert ask(client, "Tesla total net sales in fiscal 2024")["reason"] == "no_sources"
+    add_tesla(client)
     assert "TSLA" in {c["ticker"] for c in client.get("/library").json()}
     result = ask(client, "Tesla total net sales in fiscal 2024")
     assert "$97,690 million" in result["answer"] and result["verification"] == "sec_verified"

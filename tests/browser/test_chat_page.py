@@ -111,6 +111,7 @@ def test_an_answer_shows_its_check_its_source_and_how_it_was_made(page: Page) ->
     expect(page.locator(".check")).to_contain_text(re.compile("SEC verified"))
     page.get_by_text("Show the source passage").click()
     expect(page.locator(".sources .src")).to_contain_text("Total net sales were $383,285 million")
+    expect(page.locator(".sources mark")).to_have_text("383,285")
     page.get_by_text(re.compile("How this answer was made")).click()
     expect(page.locator(".trace ol")).to_contain_text("Language model")
     assert "undefined" not in last(page)
@@ -122,6 +123,34 @@ def test_a_calculation_shows_its_inputs_and_marks_them_in_the_source(page: Page)
     expect(page.locator(".calc tr")).to_have_count(3)
     page.get_by_text("Show the source passage").click()
     assert set(page.locator(".sources mark").all_inner_texts()) == {"29,915", "383,285"}
+
+
+def test_the_source_shows_the_row_of_the_figure_as_a_table(page: Page) -> None:
+    """The passage was once cut after 400 characters, before the figure that it proves."""
+    ask(page, "What did Apple spend on distribution and transportation in fiscal 2023?")
+    page.get_by_text("Show the source passage").click()
+    mark = page.locator(".sources mark")
+    expect(mark).to_have_count(1)  # not the 297 of the new stores in 2021
+    expect(mark).to_have_text("297")
+    expect(mark).to_be_in_viewport()
+    rows = page.locator(".sources tr").evaluate_all(
+        "rows => rows.map(r => [...r.cells].map(c => c.textContent))"
+    )
+    assert rows == [
+        ["($ millions)", "2023", "2022", "2021"],
+        ["Distribution and transportation", "$297", "$260", "$306"],
+        ["New stores", "232", "193", "297"],
+        ["Change", "(5%)", "2%", "\u2014%"],
+        ["", "", "2023", "2022"],
+        ["Total capital expenditures", "", "$819", "$720"],
+    ]
+    # The years stay above their columns in a long table.
+    expect(page.locator(".sources tr.years")).to_have_count(2)
+    # A wide table scrolls inside its box, never the page.
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    page.reload()
+    page.get_by_text("Show the source passage").click()
+    expect(page.locator(".sources mark")).to_be_in_viewport()
 
 
 def test_several_years_come_as_a_table_with_links_to_the_reports(page: Page) -> None:

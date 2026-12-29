@@ -146,7 +146,7 @@ A second rule came later: a year that ends in January is now named as the compan
 questions on companies that name it otherwise are not scored for either version, and their number is reported.
 
 **Trap questions for the label "SEC verified".** The label promises that a figure is the one asked for, so a wrong figure under it is the worst fault this
-app can have. [`label-traps.tsv`](label-traps.tsv) holds 629 questions written to provoke it, on the reports of the 42 development companies: a part named like its
+app can have. [`label-traps.tsv`](label-traps.tsv) holds 662 questions written to provoke it, on the reports of the 42 development companies: a part named like its
 company, two parts with similar names, a measure that is given twice, a year that ends in January, another year, a word that changes what is asked, a company outside
 the library. The right figures were typed from the printed tables, not taken from the tags that the app reads. Where the app would ask the language model, it gets a
 wrong answer that is written beside the question. `scripts/eval_traps.py` asks them all, without a network or a model.
@@ -158,10 +158,11 @@ The pass mark was written before the first run: **no question may show a wrong f
 | First set, before any fix | 503 | 18, some of them mistakes in the list of right figures |
 | Second set, on companies the first set hardly uses, written after those fixes and before its first run | 126 | 3: two faults of the app, one mistake in the list |
 | Both, after all fixes | 629 | 0 |
+| With parts within a part (2026-12-29), after the fixes | 662 | 0 |
 
 The corrected right figures are named at the top of the file, each with its place in the report. The second row is the fairest number: 2 of 126 new questions still found a
 fault. The last row says only that known faults are gone. The questions and the fixes have the same author, so it does not show that no other fault exists. Of
-the 629 answers, 156 were right and SEC verified; the others came without the label, as a question back or a refusal.
+the 662 answers, 194 were right and SEC verified; the others came without the label, as a question back or a refusal.
 
 **Year and row of a figure.** `scripts/eval_tables.py` measures the check in `checks/tables.py`. It draws 70 tagged figures from each of the 42 development reports and writes each into a
 made-up answer, once with its own year and once with the year beside it.
@@ -170,8 +171,11 @@ made-up answer, once with its own year and once with the year beside it.
 |---|---|---|
 | Development questions, answers of the released model | 0 of 186 | 12 of 47 |
 | Tagged figures, `--seed 4` | 4 of 2,940 | 1,154 of 2,940 |
+| The same figures on 2026-12-29, with the column names on each part of a table | 3 of 2,940 | 1,572 of 2,940 |
 
-The rule was corrected on earlier draws from the same reports, so other reports may show somewhat more mistakes. The wrong answers of the second row are made up; the model's own
+The same script tests the rule for units (`checks/units.py`): of 4,345 dollar amounts with their right unit it changed 1, and of 4,345 with a wrong one it corrected 3,194 (`--seed 6`).
+
+The rule for year and row was corrected on earlier draws from the same reports, so other reports may show somewhat more mistakes. The wrong answers of the last two rows are made up; the model's own
 mistakes are often of another kind, such as a segment's figure for the whole company, and the rule does not see those.
 
 **Rules for the one run of the final test**

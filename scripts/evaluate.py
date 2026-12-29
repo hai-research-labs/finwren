@@ -8,7 +8,8 @@ Mode "oracle" (default): the gold evidence passages are given as sources. This
 isolates the model (can it answer and cite from the right text?) from retrieval.
 Mode "rag": no sources are given; the 10-K library is searched exactly as in the
 app (needs `scripts/build_library.py --financebench` first). This is the
-end-to-end score a user would see.
+end-to-end score a user would see, when it searches with Qdrant like the site:
+FINSIGHT_QDRANT_URL is the address of a server, or a folder (no server needed).
 The same AnswerService as the API is used, with output guardrails reporting
 instead of blocking, so raw answers can be scored.
 
@@ -96,6 +97,8 @@ def main() -> None:
     if not args.all_doc_types:
         examples = [e for e in examples if e.doc_type == "10k"]
     examples = examples[: args.limit] if args.limit else examples
+    if args.mode == "rag" and not settings.qdrant_url:
+        print("Search in memory, not Qdrant as on the site: set FINSIGHT_QDRANT_URL to compare.")
     print(f"Evaluating {llm.name} ({args.mode}) on {len(examples)} questions -> {out_dir}")
 
     scored: list[Scored] = []
@@ -159,7 +162,9 @@ def main() -> None:
         if latencies
         else None,
         "decoding": DecodingParams.from_settings(settings).__dict__,
-        "index": index_fingerprint(settings.library_dir) if args.mode == "rag" else None,
+        "index": index_fingerprint(settings.library_dir, settings.qdrant_url)
+        if args.mode == "rag"
+        else None,
         # The gate: number_match on "number" answers (see finsight.evals.scoring).
         "by_answer_kind": by_group([replace(s, group=answer_kind(gold[s.id])) for s in scored]),
         "by_question_type": by_group(scored),

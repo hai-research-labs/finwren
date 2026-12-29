@@ -51,7 +51,7 @@ from finsight.evals.search import (
 )
 from finsight.paths import DATA_DIR
 from finsight.rag.index import FastEmbedder
-from finsight.rag.parse import html_to_text
+from finsight.rag.parse import TABLE_START, html_to_text
 from finsight.sec.edgar import EdgarClient, EdgarError
 from finsight.sec.facts import select_facts
 
@@ -76,7 +76,7 @@ def download(work_dir: Path) -> None:
             (work_dir / "facts" / f"{ticker}.json").write_text(
                 json.dumps(client.company_facts(ref.cik)), "utf-8"
             )
-            text = html_to_text(client.fetch_html(ref))
+            text = html_to_text(client.fetch_html(ref), mark_tables=True)
         except EdgarError as e:
             print(f"skip {ticker}: {e}")
             continue
@@ -120,6 +120,8 @@ def main() -> None:
         configs = [BASELINE, *[c for c in configs if c.name != BASELINE.name]]
     filings, questions = load(WORK_DIR, args.limit)
     print(f"{len(filings)} filings, {len(questions)} questions")
+    if not all(TABLE_START in f.text for f in filings):
+        print("The texts lack the marks of tables: run --download to measure what is live now.")
 
     run = args.run_name or f"search-{time.strftime('%Y%m%d-%H%M')}"
     out_dir = DATA_DIR / "eval" / "search" / run

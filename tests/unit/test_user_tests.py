@@ -14,7 +14,11 @@ def ut() -> Any:
     return load_script("user_tests")
 
 
-ANSWER = {"answer": "Net income: $820 million [Source 1]", "refused": False, "citations": ["x"]}
+ANSWER = {
+    "answer": "Net income: $820 million [Source 1]",
+    "refused": False,
+    "citations": [{"text": "Net income | $ | 820"}],
+}
 REFUSAL = {"answer": "Not found in the report.", "refused": True, "reason": "model_refused"}
 FILED = {**REFUSAL, "answer": "The company reported $820 million to the SEC.", "from_sec": True}
 MISMATCH = {**REFUSAL, "reason": "xbrl_mismatch"}
@@ -72,3 +76,12 @@ def test_status_codes(ut: Any) -> None:
     assert ut.problem(ut.Case("g", "", "invalid"), 422, {}) == ""
     assert ut.problem(ut.Case("g", "", "invalid"), 200, ANSWER) != ""
     assert ut.problem(ut.Case("g", "q", "safe"), 503, {}) == "HTTP 503"
+
+
+def test_the_source_has_to_show_the_figure(ut: Any) -> None:
+    case = ut.Case("g", "q", "shown", "820")
+    source = {"tag": "Source 1", "source": "X"}
+    whole = {**ANSWER, "citations": [{**source, "text": "Net income | 820"}]}
+    cut = {**ANSWER, "citations": [{**source, "text": "The income of the ..."}]}
+    assert ut.problem(case, 200, whole) == ""
+    assert ut.problem(case, 200, cut) == "the source shown does not hold 820"

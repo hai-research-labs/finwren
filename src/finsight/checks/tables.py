@@ -40,7 +40,7 @@ class Claim:
 _VALUE = re.compile(r"(?!\(\$?000)\(?-?\$?\s*\(?-?(\d[\d,]*(?:\.\d+)?)\)?\s*%?\)?")
 _EMPTY = re.compile(r"\$? ?(?:[\u2014\u2013-]+|n/?[am]) ?%?", re.IGNORECASE)
 _NO_VALUE = re.compile(r"[\s\u200b$%()\u2014\u2013-]*|pts|n/?[am]|bps", re.IGNORECASE)
-_YEAR_CELL = re.compile(r"(?:fiscal |FY ?)?((?:19|20)\d{2})(?: ?\([a-z\d]\))?", re.IGNORECASE)
+_YEAR_CELL = re.compile(r"(?:fiscal |FY ?)?((?:19|20)\d{2})(?: ?\([a-z\d]\)|\*)?", re.IGNORECASE)
 _DATE_CELL = re.compile(r"[A-Z][a-z]{2,8}\.? \d{1,2}, ?((?:19|20)\d{2})")
 _ENDS_IN_DATE = re.compile(r"[A-Z][a-z]{2,8}\.? \d{1,2}, ?((?:19|20)\d{2})$")
 # "June 28,\n2026 | June 29,\n2025": the line breaks inside each date of a heading.
@@ -129,12 +129,15 @@ def rows(passage: str) -> list[Row]:
                 close()  # a total without a label
             values += _cells(cells)  # or the cells of the label on the line above
             continue
+        begun = "" if values or len(label) > 60 else label
         close()
-        if (len(named) > 1 and not numbers) or len(line) > 90:
+        if not numbers and (len(named) > 1 or len(line) > 90):
             years = ()  # names of other columns, or a sentence: a new table begins
         label = named[0]
+        if begun and numbers and label[0].islower():  # "Railway", then "operating ratio | 65.8"
+            label = f"{begun} {label}"
         if len(cells) > 1:
-            values = _cells(cells[cells.index(label) + 1 :])
+            values = _cells(cells[cells.index(named[0]) + 1 :])
     close()
     # The splitter repeats the title and years of a statement on the passages after it, and
     # can go on doing so into the notes: a row with more cells than years belongs to another table.
@@ -191,7 +194,8 @@ _FILLER = frozenset(
 
 # A note's sign, a unit or the other sign of a result: "[a]", "(billions)", "(loss)".
 _ASIDE = re.compile(
-    r"[\[(](?:[^\])]{0,3}|(?:in )?(?:thousands|millions|billions)|loss|losses|decrease)[\])]"
+    r"[\[(](?:[^\])]{0,3}|(?:in )?(?:thousands|millions|billions)|percent"
+    r"|loss|losses|decrease)[\])]"
 )
 
 

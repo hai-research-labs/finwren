@@ -54,9 +54,9 @@ All test companies are absent from the training data.
 | Multi-step calculations (83 of the 530): correct | **61**; untrained model 13 with a plain prompt, 48 with the show-your-work prompt and calculator |
 | Search, 1,431 questions on 42 companies: all numbers of the answer in the 4 passages found | **71.4%** formal, **81.8%** casual wording (first search design 54.9% and 39.8%) |
 | 87 facts, each asked in six wordings, end to end: correct of 522 | **364** (326 before the latest search change) |
-| FinanceBench, 51 number questions, end to end with search: correct | **21** (24 before the latest search change, 18 with the first search design; 33 with the right page given) |
-| Same: answers shown after every check that are correct | **19 of 24** (79%), with 27 of the 51 questions declined or withheld; 12 of the 24 are labelled SEC verified |
-| FinanceBench, 61 descriptive questions: answers shown / supported by the passages (local judge) | **20** / 0.71; agreement with the reference answer 0.18 |
+| FinanceBench, 51 number questions, end to end with search: correct | **19** (21 with the library before 2026-12-29, 24 before the latest search change, 18 with the first search design; 33 with the right page given) |
+| Same: answers shown after every check that are correct | **19 of 26** (73%), with 25 of the 51 questions declined or withheld; 11 of the 26 are labelled SEC verified |
+| FinanceBench, 61 descriptive questions: answers shown / supported by the passages (local judge) | **15** now; judged with the library before 2026-12-29: 20 / 0.71, agreement with the reference answer 0.18 |
 | Time per answer on the 2-vCPU server | about 21 s |
 
 - The fine-tune's gain is significant against the released model with the same prompt (365, McNemar's
@@ -65,9 +65,12 @@ All test companies are absent from the training data.
   difference (p = 0.85). That does not prove that they are equal.
 - The latest search change helps the wording test and lost three FinanceBench questions
   (p = 0.25). It was kept because the larger search test improved.
-- FinanceBench is scored strictly. Three of the five shown answers scored wrong differ from the
+- The library of 2026-12-29 keeps the years on every part of a long table. In the A1 development questions
+  109 of 196 about management discussion were right with this change, 97 before. On FinanceBench it lost two number
+  questions and won none (p = 0.50). The search and wording tests above were not repeated with it.
+- FinanceBench is scored strictly. Four of the seven shown answers scored wrong differ from the
   reference mainly by rounding: $381.6 million against $382 million, $4,625 million against
-  $4.60 billion, and a return on assets of 1.42% against 0.01.
+  $4.60 billion, $0.389 billion against $0.40 billion, and a return on assets of 1.42% against 0.01.
 - The first search design was measured on an earlier version of the search test with 1,420 questions.
   The two versions give similar scores: the second design reached 63.4% on 1,420 and 64.4% on 1,431.
 - FinanceBench has 10,231 questions, but only 150 are public. The 112 on 10-K reports are used here: 51 have a
@@ -134,6 +137,7 @@ uv run python scripts/build_heldout.py                       # held-out test set
 uv run python scripts/eval_heldout.py --run-name heldout-sft # with the model settings above
 uv run python scripts/eval_search.py --download              # search test data (42 companies)
 uv run python scripts/eval_search.py --run-name search       # search ablations, no model
+export FINSIGHT_QDRANT_URL=data/library/qdrant               # search with Qdrant, as on the site
 uv run python scripts/evaluate.py --mode rag --xbrl-check --run-name rag   # FinanceBench end to end
 uv run python scripts/compare_runs.py <run-a> <run-b>        # paired comparison, McNemar's test
 uv run --group judge python scripts/eval_judge.py <run>      # descriptive answers, local judge (Ragas)
@@ -183,13 +187,14 @@ image and the published model and index keep that name.
 | `training/` | fine-tuning and export |
 | `deploy/hai-lab/` | Compose file, Caddy configuration and release script of the server |
 | `docs/product.md` | the customer, the problem with its evidence, and the requirement each feature serves |
+| `docs/huggingface/` | the pages of the model and the two datasets on Hugging Face |
 | `docs/engineering-log.md` | every problem found, its cause, the fix and the measurement |
 
 ## Limits
 
 - Only US companies' annual reports (10-K) are covered. Quarterly (10-Q) and current (8-K)
   reports are not.
-- Questions about text, such as risks or strategy, are often declined (41 of 61 in the
+- Questions about text, such as risks or strategy, are often declined (46 of 61 in the
   FinanceBench test): the fine-tune was trained on questions about numbers.
 - About 21 s per answer and one answer at a time on the 2-vCPU server; further questions wait
   in a short queue.

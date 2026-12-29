@@ -18,6 +18,11 @@ instead of what it spent on equipment, or a ratio upside down. So `check_asked` 
 the final figure with the item the question asks for (finsight.sec.asked). Only an answer
 that passes this second comparison is labelled "SEC verified".
 
+Only the total of the company is compared. A part of it ("Distribution and transportation,
+capital expenditures"), the company's own definition ("Net capital expenditures") and an
+adjusted figure differ from the total and can still be right, so any word in the label that
+does not belong to the total leaves the figure unchecked.
+
 Figures of other line items, figures without a unit, and companies or years
 without XBRL data are left unchecked: the check can only decline answers,
 never pass one that the earlier checks failed.
@@ -40,7 +45,7 @@ from finsight.checks.calculator import (
 )
 from finsight.checks.units import says_negative
 from finsight.sec import totals
-from finsight.sec.asked import Asked, one_year
+from finsight.sec.asked import Asked, one_year, part_or_adjusted
 from finsight.sec.facts import COMPUTED, GROWTH, METRICS, OUTFLOWS
 from finsight.sec.totals import Kind, Tags
 from finsight.sec.years import years_in
@@ -119,6 +124,29 @@ _NOT_TOTAL = re.compile(
     r"|quarter|\bq[1-4]\b|average|growth|change|turnover|days|before|after",
     re.IGNORECASE,
 )
+# Words that may stand beside the item in the label of a company's total. Besides these only the
+# name of the company: "Net income attributable to Zoetis".
+_BESIDE_TEXT = """
+    a an and as at by for from in is of on the to was were s total consolidated reported gaap annual
+    cash provided generated used flow flows loss expense expenses expenditure expenditures
+    end ended fiscal year period statement statements balance source answer
+    attributable common shareholders shareholders' shareholder stockholders shareowners
+    company corporation declared
+    january february march april may june july august september october november december
+"""
+_BESIDE = frozenset(_BESIDE_TEXT.split())
+_BESIDE_ITEM: dict[str, frozenset[str]] = {
+    "capital expenditure": frozenset({"plant", "equipment", "capex", "property", "purchases"}),
+    "depreciation and amortization": frozenset({"amortization", "depletion"}),
+    "accounts receivable": frozenset(
+        {"net", "allowance", "allowances", "credit", "doubtful", "losses"}
+    ),
+    "inventory": frozenset({"net"}),
+    "cash from operating activities": frozenset({"net", "activities", "operations"}),
+    "cost of goods sold": frozenset({"goods", "products", "services", "sold", "sales", "revenue"}),
+}
+_IN_BRACKETS = re.compile(r"\([^)]*\)")
+_WORDS = re.compile(r"[a-z][a-z&']*")
 _YEAR = re.compile(r"\bFY\s?((?:19|20)\d{2})\b|(?<!\d)((?:19|20)\d{2})(?!\d)", re.IGNORECASE)
 _SCALE = {"thousand": 1e3, "million": 1e6, "billion": 1e9}
 _UNIT = re.compile(r"\b(thousand|million|billion)s?\b", re.IGNORECASE)
@@ -155,16 +183,26 @@ class CrossCheck:
         return not self.mismatches
 
 
-def _item(label: str) -> tuple[str, Tags, Kind] | None:
+def _item(label: str, company: str = "") -> tuple[str, Tags, Kind] | None:
+    """The item whose company total the label names, None for anything else."""
     # "Total revenue, fiscal year 2025" -> "total revenue": the model writes the
     # year as "FY2025", "fiscal year 2025" or "fiscal 2025"; only the item counts.
     name = _PERIOD_WORDS.sub("", _YEAR.sub("", label)).strip(" ,:-").lower()
     if not name or _NOT_TOTAL.search(name):
         return None
+    name = _IN_BRACKETS.sub(" ", name.replace("\u2019", "'")).strip(" ,:-")
     for pattern, item, tags, kind in _ITEMS:
         if re.search(pattern, name):
-            return item, tags, kind
+            beside = _WORDS.findall(re.sub(rf"(?:{pattern})[a-z]*", " ", name))
+            known = _BESIDE | _BESIDE_ITEM.get(item, frozenset()) | _name_words(company)
+            return (item, tags, kind) if known.issuperset(beside) else None
     return None
+
+
+def _name_words(company: str) -> set[str]:
+    """ "ZOETIS INC." -> zoetis, zoetis's, inc."""
+    words = set(_WORDS.findall(company.lower()))
+    return words | {f"{w}'s" for w in words} | {f"{w}s" for w in words}
 
 
 def _tolerance(text: str, scale: float) -> float:
@@ -174,10 +212,10 @@ def _tolerance(text: str, scale: float) -> float:
     return 0.5 * 10.0**-decimals * scale
 
 
-def figure(label: str, text: str) -> Figure | None:
+def figure(label: str, text: str, company: str = "") -> Figure | None:
     """A figure the check can look up: a standard line item, one fiscal year and
     an amount with a unit. None otherwise."""
-    found = _item(label)
+    found = _item(label, company)
     years = {int(a or b) for a, b in _YEAR.findall(label)}
     unit = _UNIT.search(text)
     if found is None or len(years) != 1 or unit is None or "%" in text:
@@ -190,7 +228,7 @@ def figure(label: str, text: str) -> Figure | None:
     return Figure(label.strip(), found[0], years.pop(), abs(value) * scale, _tolerance(text, scale))
 
 
-def figures(answer: str) -> list[tuple[Figure | None, str]]:
+def figures(answer: str, company: str = "") -> list[tuple[Figure | None, str]]:
     """Every figure an answer states, with its item when it can be checked.
     Show-your-work inputs ("A = Net income, FY2026: $4,997 million [Source 1]"),
     or the lines of a plain lookup ("Net income, FY2026: $4,997 million [Source 1]")."""
@@ -200,9 +238,9 @@ def figures(answer: str) -> list[tuple[Figure | None, str]]:
         calc = None
     operands: Sequence[Operand] = calc.operands if calc else ()
     if operands:
-        return [(figure(o.label, o.text), o.label) for o in operands]
+        return [(figure(o.label, o.text, company), o.label) for o in operands]
     return [
-        (figure(m.group("label"), m.group("figure")), m.group("label"))
+        (figure(m.group("label"), m.group("figure"), company), m.group("label"))
         for m in _LOOKUP_LINE.finditer(answer)
         if not m.group("label").strip().lower().startswith(("answer", "formula"))
     ]
@@ -227,12 +265,16 @@ def reported(facts: dict[str, Any], item: str, year: int) -> tuple[float, ...]:
     )
 
 
-def cross_check(answer: str, facts: dict[str, Any]) -> CrossCheck:
+def cross_check(answer: str, facts: dict[str, Any], question: str = "") -> CrossCheck:
+    """Compare the company totals of an answer with the SEC data. The label of a looked-up
+    figure need not repeat that an adjusted figure or one of a segment was asked for, so
+    then nothing is compared; the inputs of a calculation name what they are."""
     checked: list[Figure] = []
     mismatches: list[Mismatch] = []
     unchecked = 0
-    for fig, _label in figures(answer):
-        values = reported(facts, fig.item, fig.year) if fig else ()
+    own = part_or_adjusted(question) and answer_line(answer) is None
+    for fig, _label in figures(answer, str(facts.get("entityName", ""))):
+        values = reported(facts, fig.item, fig.year) if fig and not own else ()
         if fig is None or not values:
             unchecked += 1
             continue

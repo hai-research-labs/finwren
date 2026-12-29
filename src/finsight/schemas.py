@@ -40,7 +40,7 @@ class AskRequest(BaseModel):
 
 class Citation(BaseModel):
     tag: str  # "Source 1"
-    text: str  # the passage, truncated for display
+    text: str  # the passage; of a very long one the part around the figure
     source: str  # "pasted context" or, with RAG, "AAPL 10-K 2023, Item 7"
 
 

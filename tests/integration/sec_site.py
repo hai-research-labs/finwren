@@ -57,6 +57,11 @@ def report(ticker: str, year: int) -> str:
         for y, value in IPHONE.items()
         if y <= year  # the report of 2023 gives 2022 too, as real ones do
     )
+    plants = "".join(
+        f"<tr><td><p>Cars built in plant number {i}</p></td><td><p>{i},{year % 100}0</p></td>"
+        f"<td><p>{i},{year % 100 - 1}0</p></td></tr>"
+        for i in range(1, 61)
+    )
     unit = '<xbrli:unit id="usd"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>'
     parts = f"<div>{contexts}{unit}</div><p>iPhone sales {tagged}</p>" if ticker == "AAPL" else ""
     return f"""<html><body>
@@ -64,6 +69,8 @@ def report(ticker: str, year: int) -> str:
 <p>Item 7. Management's Discussion and Analysis</p>
 <p>Total net sales were ${rows[year]:,} million in fiscal {year} compared to
 ${rows[year - 1]:,} million in fiscal {year - 1}.</p>{parts}
+<p>Cars by plant</p>
+<table><tr><td></td><td><p>{year}</p></td><td><p>{year - 1}</p></td></tr>{plants}</table>
 <p>Item 8. Financial Statements</p>
 <p>Net income was ${income[year]:,} million in fiscal {year}.</p>
 </body></html>"""

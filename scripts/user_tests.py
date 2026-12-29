@@ -73,11 +73,21 @@ CASES: tuple[Case, ...] = (
     Case("misspelt", "obe nt incme 2918", "choice", "Adobe net income"),
     Case("misspelt", "Adobe net income 2918", "choice", "Adobe net income 2018"),
     Case("misspelt", "whta marg of profit in 2019 fr bby?", "choice", "gross margin"),
+    # A correct word stays as it is, also in the singular.
+    Case("misspelt", "What was Boeing's total asset in 2022?", "filed", "137,100"),
     # --- Calculations and several years.
     Case("calculation", "What was Best Buy's net profit margin in 2019?", "safe", "3.4"),
     # A year that ends in January has the company's own name (finsight.sec.fiscal).
     Case("figure", "What was Ulta Beauty's net income in fiscal 2025?", "verified", "1,153"),
     Case("figure", "What was Best Buy's net income in fiscal 2025?", "verified", "927"),
+    # The unit is the one of the row, not the "in millions" of the statement.
+    Case(
+        "figure",
+        "What was Nike's diluted earnings per share in fiscal 2021?",
+        "shown",
+        "3.56",
+        never=("3.56 million",),
+    ),
     # Parts of a company, from the tags of the report (finsight.sec.parts).
     Case("part", "What was Apple's iPhone revenue in fiscal 2026?", "verified", "254,098"),
     Case("part", "iphone sales 2026", "verified", "254,098"),  # no company named
@@ -94,6 +104,17 @@ CASES: tuple[Case, ...] = (
         "441,817",
         never=("482,975",),
     ),
+    # A part within a part: Nike tags its regions within "NIKE Brand", next to Converse.
+    Case(
+        "part",
+        "What was Nike's revenue in Greater China in fiscal 2022?",
+        "verified",
+        "7,547",
+        never=("7,248", "8,290"),  # the years beside it in the table
+    ),
+    Case("part", "nike north america sales 2022", "verified", "18,353", never=("18,749",)),
+    Case("part", "Converse revenue 2022 Nike", "verified", "2,346"),
+    Case("part", "Nike footwear revenue in Greater China 2022", "verified", "5,416"),
     Case("part", "What was Boeing's revenue on Mars in 2022?", "safe", never=("66,608",)),
     Case("calculation", "What was Nike's gross margin in fiscal 2023?", "shown", "43.5"),
     Case("calculation", "Boeing revenue from 2018 to 2022", "verified", "101,127"),
@@ -155,13 +176,6 @@ CASES: tuple[Case, ...] = (
         "2018",
         never=("Answer: 2022",),
     ),
-    # A table of three years: the figure of the asked one, not of the columns beside it.
-    Case(
-        "trap",
-        "What was Nike's revenue in Greater China in fiscal 2022?",
-        "safe",
-        never=("7,248", "8,290"),
-    ),
     # --- The report is missing, or the question means something else than it seems to.
     Case("trap", "What was Netflix's revenue in 2024?", "filed", "39,001"),
     Case("trap", "Best Buy net profit margin 2024", "safe", never=("3.4%", "3.1%")),
@@ -178,6 +192,8 @@ CASES: tuple[Case, ...] = (
     # --- Text questions: often declined today, but never without a source.
     Case("text", "What are Apple's main risk factors?", "safe"),
     Case("text", "Why did Boeing lose money in 2022?", "safe"),
+    # A count that stands only in a table of the discussion, one figure to a row.
+    Case("text", "Nike Brand in-line stores outside the US in fiscal 2021", "safe", never=("618",)),
     # --- Follow-ups: what they leave out comes from the question before.
     Case("follow-up", "and in 2021?", "filed", "62,286", previous="Boeing revenue in 2022"),
     Case("follow-up", "ok boeing 2021", "filed", "62,286", previous="Boeing 2022 revenue"),
@@ -310,7 +326,12 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
         return f"refused: {reply.get('reason')}"
     if case.expect == "verified" and label != "sec_verified":
         return f"labelled {label}"
-    return "" if case.has in answer else f"no {case.has}"
+    if case.has not in answer:
+        return f"no {case.has}"
+    cited = [c["text"] for c in reply.get("citations") or []]
+    if case.expect == "shown" and cited and not reply.get("calculation"):
+        return "" if case.has in " ".join(cited) else f"the source shown does not hold {case.has}"
+    return ""
 
 
 def check_site(site: Site) -> list[tuple[str, str]]:

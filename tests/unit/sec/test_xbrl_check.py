@@ -355,3 +355,50 @@ def test_item_ignores_period_words_the_model_writes() -> None:
     assert found is not None and found.item == "total revenue" and found.year == 2025
     assert figure("Revenue in fiscal 2024", "$1,000 million") is not None
     assert figure("Revenue growth, fiscal year 2025", "$1,000 million") is None
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Distribution and transportation, capital expenditures, fiscal 2017",
+        "Strategic Projects, Capital Expenditures, 2017",
+        "Net capital expenditures, fiscal year 2017",
+        "Free cash flow (operating cash flow less capital expenditures), 2017",
+        "Operating income, CDBU, fiscal year 2017",
+        "Net income, West Tier, 2017",
+        "Property and equipment, less accumulated depreciation, 2017",
+    ],
+)
+def test_a_part_or_a_definition_of_the_company_is_not_compared_with_the_total(label: str) -> None:
+    assert figure(label, "$297 million") is None
+    result = cross_check(f"{label}: $297 million [Source 1]", FACTS)
+    assert result.ok and result.unchecked == 1
+
+
+@pytest.mark.parametrize(
+    "label",
+    [
+        "Capital expenditures, fiscal 2017",
+        "Total capital expenditures (capex) for 2017",
+        "Purchases of property, plant and equipment, 2017",
+        "Net income attributable to Amazon, 2017",
+        "Amazon\u2019s net income in 2017",
+        "Net income attributable to common shareholders, year ended December 31, 2017",
+        "Cost of products sold, 2017",
+        "Operating income (loss), 2017",
+    ],
+)
+def test_other_names_of_a_total_are_still_compared(label: str) -> None:
+    facts = {**FACTS, "entityName": "AMAZON.COM, INC."}
+    assert not cross_check(f"{label}: $297 million [Source 1]", facts).ok
+
+
+def test_an_adjusted_figure_is_not_compared_with_the_reported_one() -> None:
+    answer = "Capital expenditures, fiscal year 2017: $5,064.1 million [Source 1]"
+    adjusted = "What were the capital expenditures in the table of adjusted (non-GAAP) results?"
+    assert cross_check(answer, FACTS, adjusted).ok
+    assert not cross_check(answer, FACTS, "What were the capital expenditures in 2017?").ok
+    assert not cross_check(answer, FACTS).ok
+    # The inputs of a calculation name what they are, whatever is asked.
+    calc = f"Inputs:\nA = {answer}\nFormula: A * 2\nAnswer: $10,128.2 million [Source 1]"
+    assert not cross_check(calc, FACTS, adjusted).ok

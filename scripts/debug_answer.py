@@ -46,7 +46,7 @@ def fresh_retriever(settings: Settings, retriever: Retriever, ticker: str) -> Re
         raise SystemExit("set FINSIGHT_SEC_EDGAR_USER_AGENT (with an email) first")
     edgar = EdgarClient(settings.sec_edgar_user_agent)
     ref = edgar.find_10k(ticker)
-    chunks = _limit(filing_chunks(ref, html_to_text(edgar.fetch_html(ref))), 1500)
+    chunks = _limit(filing_chunks(ref, html_to_text(edgar.fetch_html(ref), mark_tables=True)), 1500)
     print(f"FRESH {ref.ticker}: {ref.company}, fiscal {ref.fiscal_year} ({len(chunks)} passages)")
     save_chunks(ticker, chunks)
     index = HybridIndex.build(chunks, retriever.index.embedder)  # type: ignore[attr-defined]

@@ -395,3 +395,149 @@ def test_the_search_answers_when_the_sec_is_unreachable() -> None:
     assert result.reason == "no_sources"
     assert result.trace is not None
     assert "report tags" in [s.name for s in result.trace.steps]
+
+
+# ---- a part within a part ---------------------------------------------------------------
+
+NIKE = {"NKE": "NIKE, Inc."}
+SUBSEGMENT = "us-gaap:SubsegmentsAxis"
+NIKE_WORDS = {
+    "x:Brand": "NIKE Brand",
+    "x:Converse": "CONVERSE",
+    "x:China": "GREATER CHINA",
+    "x:North": "NORTH AMERICA",
+    "x:Shoes": "Footwear",
+    "x:Shops": "Sales to Wholesale Customers",
+}
+
+
+def crossed(value: float, tag: str = SALES, **members: str) -> TaggedFact:
+    """A figure in millions tagged for several parts at once: segment="Brand", sub="China"."""
+    axes = {**AXES, "sub": SUBSEGMENT, "channel": "us-gaap:ContractWithCustomerSalesChannelAxis"}
+    where = tuple((axes[kind], m if ":" in m else f"x:{m}") for kind, m in sorted(members.items()))
+    return TaggedFact(tag, value * 1e6, "USD", date(2025, 1, 1), date(2025, 12, 31), where, "")
+
+
+NIKE_FACTS = [
+    crossed(44_436, segment="Brand"),
+    crossed(2_346, segment="Converse"),
+    crossed(7_547, segment="Brand", sub="China"),
+    crossed(18_353, segment="Brand", sub="North"),
+    crossed(5_416, segment="Brand", sub="China", product="Shoes"),
+    crossed(4_081, segment="Brand", sub="China", channel="Shops"),
+    crossed(31_237, product="Shoes"),
+    crossed(18_749, region="country:US"),
+]
+
+
+def ask_nike(question: str) -> tuple[list[tuple[str, float]], tuple[str, ...]] | None:
+    return ask_facts(f"Nike {question} 2025", NIKE_FACTS, NIKE_WORDS, NIKE)
+
+
+def ask_facts(
+    question: str, facts: Sequence[TaggedFact], words: dict[str, str], company: dict[str, str]
+) -> tuple[list[tuple[str, float]], tuple[str, ...]] | None:
+    (ticker,) = company
+    reading = read(question, ticker, company)
+    hit = find(reading, part_figures(facts, words, 2025), 2025, company) if reading else None
+    return ([(f.title("revenue"), f.value / 1e6) for f in hit.figures], hit.parts) if hit else None
+
+
+@pytest.mark.parametrize(
+    ("question", "title", "value"),
+    [
+        ("revenue in Greater China", "Greater China revenue (within NIKE Brand)", 7_547),
+        ("greater china sales nike brand", "Greater China revenue (within NIKE Brand)", 7_547),
+        ("north america sales", "North America revenue (within NIKE Brand)", 18_353),
+        (
+            "footwear revenue in Greater China",
+            "Footwear revenue, Greater China (within NIKE Brand)",
+            5_416,
+        ),
+        # A figure of the part alone comes first.
+        ("footwear revenue", "Footwear revenue", 31_237),
+        ("Converse revenue", "Converse revenue", 2_346),
+        ("United States revenue", "United States revenue", 18_749),
+    ],
+)
+def test_a_part_within_a_segment_is_named_with_the_segment(
+    question: str, title: str, value: float
+) -> None:
+    assert ask_nike(question) == ([(title, value)], ())
+
+
+def test_a_shorter_name_of_a_part_within_a_segment_is_asked_back() -> None:
+    assert ask_nike("China revenue") == ([], ("Greater China NIKE Brand",))
+
+
+def test_sales_through_one_channel_are_not_the_sales_of_the_part() -> None:
+    assert 4_081e6 not in [f.value for f in part_figures(NIKE_FACTS, NIKE_WORDS, 2025)]
+
+
+def test_a_part_in_one_region_is_never_shown_as_the_whole() -> None:
+    company = {"REGN": "REGENERON PHARMACEUTICALS, INC."}
+    facts = [crossed(945, product="Libtayo", region="country:US")]
+    words = {"x:Libtayo": "Libtayo"}
+    assert ask_facts("Regeneron Libtayo revenue 2025", facts, words, company) is None
+    assert ask_facts("Regeneron Libtayo revenue in the US 2025", facts, words, company) == (
+        [("Libtayo revenue, United States", 945)],
+        (),
+    )
+
+
+def test_a_product_of_two_segments_is_asked_back() -> None:
+    words = {"x:Water": "Global Water", "x:Care": "Life Care", "x:Gear": "Leased gear"}
+    facts = [
+        crossed(70, segment="Water", product="Gear"),
+        crossed(9, segment="Care", product="Gear"),
+    ]
+    hit = ask_facts("Ecolab leased gear revenue 2025", facts, words, {"ECL": "ECOLAB INC."})
+    assert hit == ([], ("Leased gear Global Water", "Leased gear Life Care"))
+
+
+def test_the_larger_part_is_named_last_also_when_the_report_tags_it_as_a_product() -> None:
+    """Emerson tags Sensors as a segment and the larger Intelligent Devices as a product."""
+    words = {"x:Sensors": "Sensors", "x:Devices": "Intelligent Devices"}
+    facts = [
+        crossed(10_087, product="Devices"),
+        crossed(4_135, product="Devices", segment="Sensors"),
+    ]
+    hit = ask_facts("Emerson sensors sales 2025", facts, words, {"EMR": "EMERSON ELECTRIC CO"})
+    assert hit == ([("Sensors revenue (within Intelligent Devices)", 4_135)], ())
+
+
+@pytest.mark.parametrize(
+    ("label", "title"),
+    [
+        ("Reportable Segment", "Industrial revenue"),  # Union Pacific's only segment
+        ("Rail Segment Member", None),  # a name that was never put into words
+        ("", None),
+    ],
+)
+def test_the_name_of_the_larger_part_has_to_say_something(label: str, title: str | None) -> None:
+    words = {"x:All": label, "x:Industrial": "Industrial"}
+    figures = part_figures([crossed(8_604, segment="All", product="Industrial")], words, 2025)
+    assert [f.title("revenue") for f in figures] == ([title] if title else [])
+
+
+def test_a_figure_of_operating_segments_alone_belongs_to_no_part() -> None:
+    own = (("srt:ConsolidationItemsAxis", "us-gaap:OperatingSegmentsMember"),)
+    total = TaggedFact(SALES, 9e9, "USD", date(2025, 1, 1), date(2025, 12, 31), own, "")
+    assert part_figures([total], {}, 2025) == []
+
+
+def test_a_part_within_a_part_is_answered_with_both_names() -> None:
+    """The whole way: tags of the report, answer text, link and trace."""
+
+    class NikeReports(Reports):
+        def fetch_html(self, ref: FilingRef) -> str:
+            html = report(ref.fiscal_year, rows=[("segment", "Mills", SALES, 20_003, False)])
+            inner = f'<xbrldi:explicitMember dimension="{SUBSEGMENT}">x:Raw</xbrldi:explicitMember>'
+            return html.replace("</xbrli:segment>", f"{inner}</xbrli:segment>")
+
+    reply = ask("Nucor raw materials revenue 2025", NikeReports())
+    assert reply.series is not None
+    assert reply.series.metric == "Raw Materials revenue (within Steel Mills)"
+    assert "Raw Materials revenue (within Steel Mills) of NUCOR CORP" in reply.answer
+    assert "$20,003 million" in reply.answer
+    assert reply.verification == "sec_verified"

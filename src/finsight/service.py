@@ -28,7 +28,7 @@ from finsight.checks.guardrails import (
     cited_sources,
 )
 from finsight.checks.tables import Claim, Fault, misplaced
-from finsight.checks.units import in_asked_unit
+from finsight.checks.units import as_printed, in_asked_unit, in_printed_scale
 from finsight.llm import LLM, DecodingParams
 from finsight.ops.tracing import Tracer
 from finsight.prompts import AnswerFormat, build_messages
@@ -503,7 +503,7 @@ class AnswerService:
                     t.detail = f"Failed: a figure stands under another {fault[0]} of its table"
                     message, out = _cell_message(*fault), Verdict(False, Reason.WRONG_CELL)
         if out.ok:
-            text = in_asked_unit(req.question, text)
+            text = in_asked_unit(req.question, as_printed(text, sources, req.question))
             left_out = [] if calculation else years_left_out(req.question, text)
             if left_out and self.enforce_output_checks:
                 text += f"\n\nI found no figure for {listed(left_out)} in the reports I read."
@@ -625,7 +625,7 @@ class AnswerService:
                     "Did you mean one of these?",
                     {"suggestions": choices[:4]},
                 )
-            t.detail = f"{found.figures[0].part}: tagged in the 10-K for fiscal {found.year}"
+            t.detail = f"{found.figures[0].title(item)}: tagged in the 10-K for fiscal {found.year}"
             info = parts_info(found, name, ref)
             t.attributes["output.value"] = info.source_url
         return series_text(info), {"series": info}
@@ -699,7 +699,7 @@ class AnswerService:
             if isinstance(sec, str):
                 t.detail = sec
                 return SecCheck(sec_reached=sec != SEC_UNREACHABLE)
-            inputs = cross_check(text, sec.facts)
+            inputs = cross_check(text, sec.facts, req.question)
             if not inputs.ok:
                 t.ok = False
                 t.detail = (
@@ -811,7 +811,7 @@ def _verify(text: str, sources: Sequence[str]) -> tuple[str, Verdict, Calculatio
     except calculator.CalculationError:
         return text, Verdict(False, Reason.BAD_CALCULATION), None
     if checked is None:
-        text = attribute_citation(text, sources)
+        text = in_printed_scale(attribute_citation(text, sources), sources)
         return text, check_output(text, sources), None
     calc = checked.calculation
     info = CalculationInfo(
@@ -836,9 +836,27 @@ def _citations(answer: str, passages: Sequence[Passage]) -> list[Citation]:
     for i in cited_sources(answer):
         if 1 <= i <= len(passages):
             p = passages[i - 1]
-            text = p.text if len(p.text) <= 400 else p.text[:400] + "..."
+            text = _around_the_figure(p.text, answer)
             out.append(Citation(tag=f"Source {i}", text=text, source=p.source))
     return out
+
+
+_LONGEST_CITED = 4000  # characters; a passage of a report has about 1,600, pasted text any number
+
+
+def _around_the_figure(text: str, answer: str) -> str:
+    """The passage as the visitor sees it. A long pasted text is cut to the part around the
+    first figure of the answer, so that the figure can always be checked."""
+    if len(text) <= _LONGEST_CITED:
+        return text
+    numbers = re.findall(r"\d[\d,]*(?:\.\d+)?", re.sub(r"\[Source[^\]]*\]", "", answer))
+    # Not a year, as long as there is another figure.
+    numbers.sort(key=lambda n: re.fullmatch(r"(?:19|20)\d\d", n) is not None)
+    found = (re.search(rf"(?<![\d,.]){re.escape(n)}(?!\d|[,.]\d)", text) for n in numbers)
+    at = next((m.start() for m in found if m), 0)
+    start = min(max(0, at - _LONGEST_CITED // 2), len(text) - _LONGEST_CITED)
+    end = start + _LONGEST_CITED
+    return ("..." if start else "") + text[start:end] + ("..." if end < len(text) else "")
 
 
 _STATE_SUFFIX = re.compile(r"\s*/[A-Za-z]+/?$")  # EDGAR's "/DE/", "/NEW/"

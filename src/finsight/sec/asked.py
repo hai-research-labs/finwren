@@ -34,9 +34,9 @@ _NOTHING_ASKED_TEXT = """
     the in for of from to fiscal fy year years annual report reports 10-k company s
 """
 _NOTHING_ASKED = frozenset(_NOTHING_ASKED_TEXT.split())
-_SALES = r"(?:net )?(?:revenues?|sales)"
-_OPERATING = r"operating (?:income|profit|earnings|loss)"
-_NET = r"net (?:income|profit|earnings|loss)"
+_SALES = r"(?:net )?(?:revenues?|sales?)"
+_OPERATING = r"operating (?:income|profit|earnings?|loss)"
+_NET = r"net (?:income|profit|earnings?|loss)"
 _SPEND = r"(?:spend|spent|spending) "
 _CHANGE = r"(?:change|grow|growth|shrink|rise|fall|increase|decrease|decline)"
 
@@ -46,7 +46,7 @@ _NAMES: tuple[tuple[str, str], ...] = (
     (r"gross (?:profit|income)", "gross_profit"),
     (rf"{_OPERATING}|(?:income|profit) operations", "operating_income"),
     (
-        rf"(?:{_NET}|profits?|earnings|bottom line)(?: after (?:costs|expenses|tax|taxes| )+)?"
+        rf"(?:{_NET}|profits?|earnings?|bottom line)(?: after (?:costs|expenses|tax|taxes| )+)?"
         r"|net income attributable (?:common )?shareholders",
         "net_income",
     ),
@@ -63,15 +63,15 @@ _NAMES: tuple[tuple[str, str], ...] = (
         "capex",
     ),
     (r"(?:cash )?dividends? paid|(?:pay|paid) (?:cash )?dividends", "dividends"),
-    (r"assets(?: worth)?", "total_assets"),
-    (r"current assets", "current_assets"),
-    (r"current liabilities", "current_liabilities"),
+    (r"assets?(?: worth)?", "total_assets"),
+    (r"current assets?", "current_assets"),
+    (r"current (?:liabilities|liability)", "current_liabilities"),
     (r"cash(?: cash equivalents)?", "cash"),
     (r"(?:net )?inventor(?:y|ies)", "inventory"),
     (r"net (?:pp&e|ppe|ppne|property(?: plant)? equipment)", "ppe"),
-    (r"cogs|costs? (?:goods sold|sales|revenue)", "cogs"),
-    (r"accounts payable", "accounts_payable"),
-    (r"(?:net )?accounts receivable", "accounts_receivable"),
+    (r"cogs|costs? (?:goods? sold|sales?|revenue)", "cogs"),
+    (r"accounts? payable", "accounts_payable"),
+    (r"(?:net )?accounts? receivable", "accounts_receivable"),
     (r"operating (?:(?:income|profit) )?margin", "operating_margin"),
     (rf"percent(?:age)? {_SALES} (?:keep|kept) {_OPERATING}", "operating_margin"),
     (r"net (?:profit |income )?margin", "net_margin"),
@@ -118,8 +118,10 @@ _FRAMING_TEXT = """
     p&l profit loss best abilities approach asked utilizing utilize percents here's here percent
 """
 FRAMING = frozenset(_FRAMING_TEXT.split())
+# The figure asked for is not the usual total of the company.
+_NOT_THE_TOTAL = re.compile(r"\bexclud|\badjusted\b|\bnon-gaap\b|\bsegment", re.IGNORECASE)
 # A question with its own definition may mean something else than the usual item.
-_OWN_DEFINITION = re.compile(r"\bdefin|\bexclud|\badjusted\b|\bsegment", re.IGNORECASE)
+_OWN_DEFINITION = re.compile(r"\bdefin", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -135,6 +137,11 @@ class Asked:
     def fmt(self) -> str:
         """usd, pct, ratio or usd_m, as COMPUTED writes it."""
         return "usd" if self.key in METRICS else COMPUTED[self.key].fmt
+
+
+def part_or_adjusted(question: str) -> bool:
+    """The question asks for a figure of a segment or for an adjusted one."""
+    return _NOT_THE_TOTAL.search(question) is not None
 
 
 def one_year(years: set[int], key: str) -> int | None:
@@ -175,7 +182,7 @@ def asks_nothing(question: str, ticker: str, companies: Mapping[str, str]) -> bo
 
 def asked_item(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:
     """The one reported item the question asks for, or None when it is not certain."""
-    if _OWN_DEFINITION.search(question):
+    if part_or_adjusted(question) or _OWN_DEFINITION.search(question):
         return None
     text = _TELL_US.sub(" ", _UNITED_STATES.sub("US ", _ASIDE.sub(" ", question)))
     parts = [_left(p) for p in _PART.split(without_names(text, [ticker], dict(companies)))]

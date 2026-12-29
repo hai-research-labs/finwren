@@ -117,3 +117,18 @@ def test_growth_needs_two_consecutive_years() -> None:
     assert one_year({2016, 2017}, "revenue_growth") == 2017
     assert one_year({2015, 2017}, "revenue_growth") is None
     assert one_year({2016, 2017}, "revenue") is None
+
+
+@pytest.mark.parametrize(
+    ("question", "key"),
+    [
+        ("Boeing total asset 2022", "total_assets"),
+        ("Boeing current liability 2022", "current_liabilities"),
+        ("Boeing net sale 2022", "revenue"),
+        ("Boeing cost of good sold 2022", "cogs"),
+        ("Boeing account payable 2022", "accounts_payable"),
+    ],
+)
+def test_an_item_may_be_typed_in_the_singular(question: str, key: str) -> None:
+    asked = asked_item(question, "BA", {"BA": "BOEING CO"})
+    assert asked is not None and (asked.key, asked.year) == (key, 2022)
