@@ -163,6 +163,17 @@ The corrected right figures are named at the top of the file, each with its plac
 fault. The last row says only that known faults are gone. The questions and the fixes have the same author, so it does not show that no other fault exists. Of
 the 629 answers, 156 were right and SEC verified; the others came without the label, as a question back or a refusal.
 
+**Year and row of a figure.** `scripts/eval_tables.py` measures the check in `checks/tables.py`. It draws 70 tagged figures from each of the 42 development reports and writes each into a
+made-up answer, once with its own year and once with the year beside it.
+
+| Test on 2026-12-28 | Right answers stopped | Wrong answers stopped |
+|---|---|---|
+| Development questions, answers of the released model | 0 of 186 | 12 of 47 |
+| Tagged figures, `--seed 4` | 4 of 2,940 | 1,154 of 2,940 |
+
+The rule was corrected on earlier draws from the same reports, so other reports may show somewhat more mistakes. The wrong answers of the second row are made up; the model's own
+mistakes are often of another kind, such as a segment's figure for the whole company, and the rule does not see those.
+
 **Rules for the one run of the final test**
 
 1. Before the file is opened, its companies are compared again with everything used since (library, user tests, questions tried by hand). Only the count is printed.

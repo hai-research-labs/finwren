@@ -169,6 +169,16 @@ def test_a_wrong_figure_is_withheld(page: Page) -> None:
     assert "not shown" in last(page)
 
 
+def test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why(page: Page) -> None:
+    ask(page, "How many stores did Apple have in China in fiscal 2023?")
+    assert "54" in last(page)
+    ask(page, "How many stores did Apple have in China in fiscal 2022?")
+    assert "54" not in last(page) and "belongs to another year" in last(page)
+    expect(page.locator(".refused .label").last).to_have_text(
+        "Withheld: figure of another year or row"
+    )
+
+
 def test_a_choice_is_asked_with_one_click(page: Page) -> None:
     ask(page, "What was Apple's margin in fiscal 2023?")
     choices = page.locator(".choices .chip")

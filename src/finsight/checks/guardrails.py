@@ -41,6 +41,7 @@ class Reason(StrEnum):
     NOT_FILED = "not_filed"
     XBRL_MISMATCH = "xbrl_mismatch"
     OTHER_YEAR = "other_year"
+    WRONG_CELL = "wrong_cell"
 
 
 MESSAGES: dict[Reason, str] = {
@@ -77,9 +78,10 @@ MESSAGES: dict[Reason, str] = {
     Reason.MISSING_CITATION: REFUSAL,
     Reason.UNGROUNDED_INPUTS: REFUSAL,
     Reason.BAD_CALCULATION: REFUSAL,
-    # The service writes a specific message instead of these two.
+    # The service writes a specific message instead of these three.
     Reason.XBRL_MISMATCH: REFUSAL,
     Reason.OTHER_YEAR: REFUSAL,
+    Reason.WRONG_CELL: REFUSAL,
 }
 
 

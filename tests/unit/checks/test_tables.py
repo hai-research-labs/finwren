@@ -1,0 +1,193 @@
+"""Figures that stand under another year, or in another row, than the answer says."""
+
+from __future__ import annotations
+
+import pytest
+
+from finsight.checks.tables import Claim, claims, misplaced, rows
+
+SOURCE = "XYZ 10-K FY2025, Item 7"
+STORES = """Store data | 2025 | 2024 | 2023
+Domestic store count | 6,447 | 6,265 | 6,095
+Sales per store ($000) | $ | 2,610 | $ | 2,560 | $ | 2,512
+Total | $ | 9,000 | $ | 8,000 | $ | 7,000"""
+
+
+def fault(line: str, passage: str = STORES, source: str = SOURCE) -> str | None:
+    found = misplaced(f"{line} [Source 1]", [passage], [source])
+    return found[0] if found else None
+
+
+# ---- the lines of an answer -------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("line", "label", "year", "value"),
+    [
+        ("Net sales, fiscal year 2024: $5,123 million [Source 1]", "Net sales", 2024, "5,123"),
+        ("A = Net sales, 2024: $(5.1) million [Source 1]", "Net sales", 2024, "5.1"),
+        ("Answer: Net sales in fiscal 2024: 17% [Source 1]", "Net sales", 2024, "17"),
+        ("Sales, Asia segment, FY2024: $7 million [Source 1]", "Sales, Asia segment", 2024, "7"),
+    ],
+)
+def test_the_item_the_year_and_the_figure_of_a_line(
+    line: str, label: str, year: int, value: str
+) -> None:
+    assert claims(line) == [Claim(label, year, value, (1,))]
+
+
+@pytest.mark.parametrize(
+    "text", ["", "The company sells drinks [Source 1].", "Formula: A / B", "2024: a good year"]
+)
+def test_other_lines_name_no_figure(text: str) -> None:
+    assert claims(text) == []
+
+
+# ---- another year -----------------------------------------------------------------------
+
+
+def test_a_figure_of_the_next_column_is_another_year() -> None:
+    assert fault("Domestic store count, fiscal year 2024: 6,265") is None
+    assert fault("Domestic store count, fiscal year 2024: 6,447") == "year"
+    assert fault("A = Sales per store, 2023: $2,560") == "year"
+
+
+def test_one_wrong_line_of_several_is_found() -> None:
+    answer = (
+        "Domestic store count, 2025: 6,447 [Source 1]\nDomestic store count, 2024: 6,095 [Source 1]"
+    )
+    found = misplaced(answer, [STORES], [SOURCE])
+    assert found is not None and (found[0], found[1].year) == ("year", 2024)
+
+
+def test_a_table_with_one_cell_on_each_line() -> None:
+    table = "Year Ended December 31,\n2025\n2024\nNet revenue\n$\n5,100\n$\n4,900\nCosts\n(12\n)\n—"
+    assert fault("Net revenue, 2024: $4,900 million", table) is None
+    assert fault("Net revenue, 2025: $4,900 million", table) == "year"
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "Years ended | June 28, 2025 | June 29, 2024",
+        "Years ended | June 28,\n2025 | June 29,\n2024",
+        "Year ended June 28, 2025\n2024",
+        "fiscal 2025 | fiscal 2024",
+    ],
+)
+def test_the_years_of_a_heading(heading: str) -> None:
+    table = f"{heading}\nNet revenue | 5,100 | 4,900"
+    assert fault("Net revenue, 2025: $5,100 million", table) is None
+    assert fault("Net revenue, 2025: $4,900 million", table) == "year"
+
+
+def test_a_year_named_after_the_year_it_starts_in() -> None:
+    table = "($000) | January 31, 2026 | February 1, 2025\nInventory | 2,700 | 2,400"
+    assert fault("Inventory, 2025: $2,700 thousand", table) is None
+    assert fault("Inventory, 2025: $2,400 thousand", table) == "year"
+    later = "XYZ 10-K FY2026, Item 8"  # a company that names it after the year it ends in
+    assert fault("Inventory, 2026: $2,700 thousand", table, later) is None
+
+
+def test_columns_with_shares_and_changes() -> None:
+    table = (
+        "(in millions) | 2025 | 2024 | Change\nCloud | 3,817 | 3,554 | 7%\n"
+        "Device | 210 | 40% | 190 | 38%"
+    )
+    assert fault("Cloud, 2024: $3,554 million", table) is None
+    assert fault("Cloud, 2024: $3,817 million", table) == "year"
+    assert fault("Device, 2024: $190 million", table) is None
+    assert fault("Device, 2025: $210 million", table) is None
+
+
+def test_a_dash_keeps_its_column() -> None:
+    table = "2025 | 2024 | 2023\nRepurchases | — | (1,167) | (1,000)"
+    assert fault("Repurchases, 2024: $1,167 million", table) is None
+    assert fault("Repurchases, 2025: $1,167 million", table) == "year"
+
+
+# ---- another row ------------------------------------------------------------------------
+
+
+def test_a_figure_of_the_row_below_is_another_item() -> None:
+    assert fault("Domestic store count, 2025: 2,610") == "row"
+
+
+def test_a_row_for_two_items_together_is_not_one_of_them() -> None:
+    table = "2025 | 2024\nSubscription and support | 7,419 | 6,427"
+    assert fault("Revenue from support, 2025: $7,419 million", table) == "row"
+    assert fault("Subscription and support, 2025: $7,419 million", table) is None
+
+
+def test_the_companys_share_of_net_income_may_be_called_net_income() -> None:
+    table = (
+        "2025 | 2024\nNet income | 4,837 | 4,691\nNet income attributable to XYZ | 4,801 | 4,662"
+    )
+    assert fault("Net income, 2025: $4,801 million", table) is None
+
+
+def test_another_name_for_the_row_is_no_fault() -> None:
+    table = "2025 | 2024\nEurope, Middle East and Africa (“EMEA”) | 1,917 | 1,822"
+    assert fault("Revenue, EMEA, 2025: $1,917 million", table) is None
+    assert fault("Revenue, EMEA, 2025: $1,822 million", table) == "year"
+
+
+# ---- tables that cannot be read for certain: no fault -------------------------------------
+
+
+@pytest.mark.parametrize(
+    "passage",
+    [
+        "",
+        "Domestic store count | 6,447 | 6,265 | 6,095",  # the heading is in another passage
+        "2024\n2023\nDomestic store count\n6,447\n6,265\n6,095",  # begins inside the heading
+        "2025 | 2024 | 2023\nDomestic store count | 6,447",  # one cell for three years
+        "Store count | Opened | Closed | Total\nDomestic store count | 90 | 8 | 6,447",
+        "Total | 2025 | 2024\nRent | 1 | 1 | 1\nDomestic store count | 9 | 6,447 | 6,265",
+        "At year end 2025 the domestic store count was 6,447, more than the year before.\n"
+        + STORES,
+    ],
+)
+def test_no_fault_without_a_readable_table(passage: str) -> None:
+    assert fault("Domestic store count, 2024: 6,447", passage) is None
+
+
+def test_payments_due_in_later_years_have_no_report_year() -> None:
+    table = "Payments due | 2026 | 2027 | 2028\nPurchases | 138 | 67 | 22"
+    assert fault("Purchases, 2025: $138 million", table) is None
+
+
+def test_a_statement_title_repeated_over_another_table_is_not_its_heading() -> None:
+    top = "CONSOLIDATED STATEMENTS OF CASH FLOWS\nYear Ended December 31 | 2025 | 2024 | 2023\n"
+    segments = "Lease costs | 1,410 | 43 | 1\nOperating income | 9,516 | 124 | (37) | 9,603"
+    assert fault("Lease costs, 2024: $1,410 million", top + segments) is None
+    assert fault("Dividends, 2024: $1,410 million", top + "Dividends | 1,410 | 43 | 1") == "year"
+
+
+def test_sources_that_do_not_exist_or_are_missing() -> None:
+    line = "Domestic store count, 2024: 6,447"
+    assert misplaced(line, [STORES], [SOURCE]) is None  # no source named
+    assert misplaced(f"{line} [Source 7]", [STORES], [SOURCE]) is None
+    assert misplaced("", [], []) is None
+
+
+def test_pasted_text_has_no_report_year() -> None:
+    assert fault("Domestic store count, 2024: 6,447", source="pasted context") == "year"
+    assert fault("Domestic store count, 2024: 6,265", source="pasted context") is None
+
+
+def test_a_total_without_a_label_is_not_part_of_the_row_above() -> None:
+    table = "2025 | 2024\nOther assets | 393 | 462\n$ | 10,529 | $ | 9,825"
+    assert [(r.label, r.values) for r in rows(table)] == [
+        ("Other assets", ("393", "462")),
+        ("", ("10,529", "9,825")),
+    ]
+    assert fault("Total assets, 2024: $10,529 million", table) == "year"
+
+
+def test_long_input_is_read_quickly() -> None:
+    import time
+
+    start = time.perf_counter()
+    fault("Domestic store count, 2024: 6,447", STORES * 2_000 + " " * 50_000 + "1," * 50_000)
+    assert time.perf_counter() - start < 5

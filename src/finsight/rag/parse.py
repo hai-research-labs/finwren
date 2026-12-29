@@ -140,7 +140,7 @@ _YEAR_ROW = re.compile(r"(?:19|20)\d{2}.*\|.*(?:19|20)\d{2}")
 _MAX_HEADER_LINES = 5
 
 
-def _is_statement_title(line: str) -> bool:
+def is_statement_title(line: str) -> bool:
     """Upper-case with an optional company name before it, or starting with
     "Consolidated": not a row label such as "Total amounts included on the
     Consolidated Statements of Income"."""
@@ -174,7 +174,7 @@ def chunk_text(
 
     for para in paragraphs:
         words = para.split()
-        if table_headers and _is_statement_title(para):
+        if table_headers and is_statement_title(para):
             if current != header:  # a list of statement titles stays in one chunk
                 flush()
             header, collecting = [para], True

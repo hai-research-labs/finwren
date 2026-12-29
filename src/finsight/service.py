@@ -27,6 +27,7 @@ from finsight.checks.guardrails import (
     check_output,
     cited_sources,
 )
+from finsight.checks.tables import Claim, Fault, misplaced
 from finsight.checks.units import in_asked_unit
 from finsight.llm import LLM, DecodingParams
 from finsight.ops.tracing import Tracer
@@ -493,6 +494,14 @@ class AnswerService:
             check = self._filed_value(req, tracer)
             sec_reached = check.sec_reached
             message, from_sec = check.message or message, check.message is not None
+        if out.ok and verification != "sec_verified":
+            with tracer.step("table check") as t:
+                fault = misplaced(text, sources, [p.source for p in passages])
+                t.ok = fault is None
+                t.detail = "No figure is out of place in its table"
+                if fault is not None:
+                    t.detail = f"Failed: a figure stands under another {fault[0]} of its table"
+                    message, out = _cell_message(*fault), Verdict(False, Reason.WRONG_CELL)
         if out.ok:
             text = in_asked_unit(req.question, text)
             left_out = [] if calculation else years_left_out(req.question, text)
@@ -766,6 +775,15 @@ def _years_message(missing: Sequence[int], given: Sequence[int]) -> str:
     return (
         f"I found no figure for {asked} in the reports, only for {found}, "
         "so I won't show an answer. Please ask for one year at a time."
+    )
+
+
+def _cell_message(fault: Fault, claim: Claim) -> str:
+    asked = f"{claim.label.strip()} in {claim.year}"
+    where = "another year" if fault == "year" else "another item"
+    return (
+        f"The only figure I found for {asked} belongs to {where} in the report's table, "
+        "so I won't show it. The report itself may still give the right one."
     )
 
 

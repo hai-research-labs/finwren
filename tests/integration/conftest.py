@@ -40,6 +40,15 @@ PASSAGES = [
         "Item 7. MD&A",
         "Total net sales were $66,608 million in fiscal 2022.",
     ),
+    Chunk(
+        "a3",
+        "AAPL",
+        "Apple Inc.",
+        2023,
+        "Item 7. MD&A",
+        "Store count | 2023 | 2022\n"
+        "Retail stores in China | 54 | 51\nRetail stores in Japan | 12 | 10",
+    ),
     Chunk("a2", "AAPL", "Apple Inc.", 2023, "Item 1A. Risk Factors", "Supply chain risk in Asia."),
 ]
 

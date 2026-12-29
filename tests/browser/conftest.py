@@ -39,6 +39,7 @@ PASSAGE = (
     "Total net sales were $383,285 million in fiscal 2023 and $394,328 million in fiscal 2022. "
     "Research and development expense was $29,915 million in fiscal 2023."
 )
+TABLE = "Store count | 2023 | 2022\nRetail stores in China | 54 | 51"
 SALES = {2021: 365_817, 2022: 394_328, 2023: 383_285}  # USD millions
 
 
@@ -54,6 +55,8 @@ class Library:
 
     def retrieve(self, question: str, filters: Filters | None) -> list[Passage]:
         found = [Passage(PASSAGE, "Apple 10-K FY2023, Item 8")]
+        if "stores" in question:
+            found = [Passage(TABLE, "Apple 10-K FY2023, Item 7")]
         return found if re.search("apple", question, re.IGNORECASE) else []
 
 
@@ -142,6 +145,8 @@ class Model:
             )
         if "made up" in question:
             return "Total net sales were $999,999 million [Source 1]"
+        if "stores" in question:  # always the figure of 2023
+            return f"Retail stores in China, {2022 if '2022' in question else 2023}: 54 [Source 1]"
         year = 2022 if "2022" in question else 2023
         return f"Total net sales, {year}: ${SALES[year]:,} million [Source 1]"
 
