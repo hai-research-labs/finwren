@@ -27,7 +27,7 @@ run less than 95% of the code.
 | Feature | Serves | Code | Edge cases | Whole app | As a visitor |
 |---|---|---|---|---|---|
 | Ask about a figure, with its source | R1 | `service.py` `schemas.py` `prompts.py` `llm.py` `POST /ask` `POST /ask/stream` | `unit/test_service.py` `unit/test_llm.py` `unit/test_prompts.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` `test_an_answer_shows_its_check_its_source_and_how_it_was_made` | user:phrasing user:figure |
-| Numbers that are not in the source are never shown, and have the unit of the source | R1 | `checks/guardrails.py` `checks/units.py` | `unit/checks/test_guardrails.py` `unit/checks/test_units.py` | `test_a_count_is_shown_without_the_dollars_the_model_made_up` `test_an_answer_that_fails_a_check_is_withheld` `test_a_wrong_figure_is_withheld` | user:trap |
+| Numbers that are not in the source are never shown, and have the unit of the source | R1 | `checks/guardrails.py` `checks/units.py` | `unit/checks/test_guardrails.py` `unit/checks/test_units.py` | `test_a_count_is_shown_without_the_dollars_the_model_made_up` `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it` `test_an_answer_that_fails_a_check_is_withheld` `test_a_wrong_figure_is_withheld` | user:trap |
 | Figures of another year or row of a table | R1 | `checks/tables.py` | `unit/checks/test_tables.py` | `test_a_figure_from_another_column_or_row_of_the_table_is_withheld` `test_the_right_cell_of_the_table_is_shown` `test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why` | user:trap |
 | Calculator | R1 | `checks/calculator.py` | `unit/checks/test_calculator.py` | `test_a_calculation_shows_its_inputs_and_marks_them_in_the_source` | user:calculation |
 | Comparison with the SEC's data, and the three labels | R1 | `sec/xbrl_check.py` `sec/totals.py` `sec/facts.py` `sec/asked.py` `sec/edgar.py` | `unit/sec/test_xbrl_check.py` `unit/sec/test_totals.py` `unit/sec/test_asked.py` `unit/sec/test_edgar.py` | `test_answers_go_on_when_the_sec_is_down_and_say_so` `test_a_wrong_figure_of_the_model_is_never_shown_as_the_answer` | user:phrasing user:trap |
@@ -94,6 +94,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #117 | Growth over several years went to the model | `test_growth_over_several_years_asks_which_growth_is_meant` |
 | #118 | Revenue of a product or region was often withheld | `test_a_part_is_answered_from_the_reports_tags` |
 | #126 | A fiscal year had another name than the company gives it | `test_a_year_ending_in_january_has_the_companys_own_name` |
+| #127 | Right figures of a part of a company were withheld | `test_a_part_or_a_definition_of_the_company_is_not_compared_with_the_total` `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it` |
 | #128 | Counts and prices were shown as millions of dollars | `test_the_unit_is_the_one_of_the_row_and_its_heading` `test_a_count_is_shown_without_the_dollars_the_model_made_up` |
 | #132 | A region of a segment was answered with the figure of another year | `test_a_part_within_a_part_is_answered_with_both_names` |
 | #135 | Two figures for one part did not say which is net sales | `test_two_measures_of_one_segment_are_told_apart` `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them` |

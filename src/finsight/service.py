@@ -28,7 +28,7 @@ from finsight.checks.guardrails import (
     cited_sources,
 )
 from finsight.checks.tables import Claim, Fault, misplaced
-from finsight.checks.units import as_printed, in_asked_unit
+from finsight.checks.units import as_printed, in_asked_unit, in_printed_scale
 from finsight.llm import LLM, DecodingParams
 from finsight.ops.tracing import Tracer
 from finsight.prompts import AnswerFormat, build_messages
@@ -699,7 +699,7 @@ class AnswerService:
             if isinstance(sec, str):
                 t.detail = sec
                 return SecCheck(sec_reached=sec != SEC_UNREACHABLE)
-            inputs = cross_check(text, sec.facts)
+            inputs = cross_check(text, sec.facts, req.question)
             if not inputs.ok:
                 t.ok = False
                 t.detail = (
@@ -811,7 +811,7 @@ def _verify(text: str, sources: Sequence[str]) -> tuple[str, Verdict, Calculatio
     except calculator.CalculationError:
         return text, Verdict(False, Reason.BAD_CALCULATION), None
     if checked is None:
-        text = attribute_citation(text, sources)
+        text = in_printed_scale(attribute_citation(text, sources), sources)
         return text, check_output(text, sources), None
     calc = checked.calculation
     info = CalculationInfo(

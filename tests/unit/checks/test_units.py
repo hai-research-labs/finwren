@@ -1,6 +1,6 @@
 import pytest
 
-from finsight.checks.units import NO_UNIT, as_printed, asked_unit, in_asked_unit
+from finsight.checks.units import NO_UNIT, as_printed, asked_unit, in_asked_unit, in_printed_scale
 
 
 def test_asked_unit() -> None:
@@ -148,3 +148,45 @@ def test_a_count_whose_heading_is_cut_off_is_shown_with_a_note() -> None:
 )
 def test_other_answers_stay_as_they_are(answer: str) -> None:
     assert as_printed(answer, [PASSAGE]) == answer
+
+
+# ---- the scale of the report ---------------------------------------------------------------
+
+CHINA = "In millions | 2025 | 2024\nChina | $ | 680.0 | $ | 573.1\nGrowth | 18.7% | 2.9"
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("$573,100 thousand", "$573.1 million"),
+        ("$680,000 thousand", "$680.0 million"),
+        ("$-573,100 thousand", "$-573.1 million"),
+        ("$573.1 million", "$573.1 million"),
+        ("$573,106 thousand", "$573,106 thousand"),  # not the same amount
+        ("$18,700 thousand", "$18,700 thousand"),  # a percentage
+        ("$2,900 thousand", "$2,900 thousand"),  # "2.9" can be anything
+        ("$0.5731 billion", "$0.5731 billion"),  # only to a larger unit
+    ],
+)
+def test_the_same_amount_is_written_as_the_report_prints_it(value: str, expected: str) -> None:
+    line = "Revenue in China, fiscal 2024: {} [Source 1]"
+    assert in_printed_scale(line.format(value), [CHINA]) == line.format(expected)
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        "Revenue in China, 2024: $573,100 thousand [Source 4]",  # no such source
+        "Revenue in China, 2024: $573,100 thousand",
+        "Inputs:\nA = Revenue, 2024: $573,100 thousand [Source 1]\nFormula: A / 2\nAnswer: 5",
+        "",
+    ],
+)
+def test_the_scale_stays_without_a_source_and_in_a_calculation(answer: str) -> None:
+    assert in_printed_scale(answer, [CHINA]) == answer
+
+
+def test_income_of_stores_is_money_and_not_a_count() -> None:
+    passage = "$ in millions | 2025 | 2024\nNet income of the retail stores | 1,250.5 | 1,100.4"
+    item = "Net income of the retail stores"
+    assert shown(item, "$1,250.5 million", passage) == "$1,250.5 million"

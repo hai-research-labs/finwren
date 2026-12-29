@@ -1,5 +1,9 @@
 """The unit of a figure: as the report prints it, and in the unit the question asks for.
 
+`in_printed_scale` runs before the checks. The model sometimes turns a printed "$573.1 million"
+into "$573,100 thousand". That is the same amount, but its digits are not in the report, so it
+is written as printed first and then checked like any other figure.
+
 `as_printed` corrects a unit that the model made up. The model learned to write amounts of
 money, and puts "$" and "million" on days, customers and prices per ton too. The row of the
 figure and the heading of its table say what the unit is:
@@ -14,13 +18,14 @@ the asked-for unit is added:
 
     Answer: $94,827 million [Source 1]   ->   Answer: $94,827 million ($94.83 billion) [Source 1]
 
-Both run after every check, so an added value is never mistaken for an ungrounded figure.
+The last two run after every check, so an added value is never mistaken for an ungrounded figure.
 """
 
 from __future__ import annotations
 
+import math
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 SCALES = {"thousand": 1e3, "million": 1e6, "billion": 1e9}
@@ -97,6 +102,41 @@ def in_asked_unit(question: str, answer: str) -> str:
     return answer[:start] + new_body + answer[end:]
 
 
+# ---- the scale that the report prints ----------------------------------------------------
+
+_CITED = re.compile(r"\[Source (\d+)")
+_PRINTED = re.compile(r"(?<![\d.,])\d[\d,]*(?:\.\d+)?(?![\d%]|[.,]\d| ?%| \| ?%)")
+
+
+def in_printed_scale(answer: str, sources: Sequence[str]) -> str:
+    """Write an amount whose digits the cited passages lack as they do: in a larger unit.
+    Calculations stay as they are: their inputs belong together."""
+    if _ANSWER_LINE.search(answer):
+        return answer
+    out = []
+    for line in answer.split("\n"):
+        cited = {int(n) - 1 for n in _CITED.findall(line)}
+        printed = {n for i in cited if 0 <= i < len(sources) for n in _PRINTED.findall(sources[i])}
+        for amount in reversed(list(_AMOUNT.finditer(line))):
+            line = line[: amount.start()] + _rescaled(amount, printed) + line[amount.end() :]
+        out.append(line)
+    return "\n".join(out)
+
+
+def _rescaled(amount: re.Match[str], printed: Collection[str]) -> str:
+    if amount["num"].lstrip("-") in printed:
+        return amount[0]
+    written = SCALES[amount["unit"].lower()]
+    value = float(amount["num"].replace(",", "")) * written
+    for unit, scale in SCALES.items():
+        # Only with decimals and three digits: "573.1" is this amount, "2.9" can be anything.
+        for number in sorted(n for n in printed if scale > written and "." in n and len(n) > 3):
+            if math.isclose(float(number.replace(",", "")) * scale, abs(value), rel_tol=1e-9):
+                sign = "-" if value < 0 else ""
+                return f"{amount['cur'] or ''}{sign}{number} {unit}"
+    return amount[0]
+
+
 # ---- the unit that the report prints ------------------------------------------------------
 
 _CLAIM = re.compile(
@@ -134,7 +174,8 @@ _SHARES = re.compile(
 )
 _AMOUNT_OF = re.compile(
     r"\b(?:from|to|with|by|for|on|value|sales|revenues?(?! (?:ton|passenger)[- ])|costs?"
-    r"|expenses?|fees|price|payments?|compensation|proceeds|dividends?)\b",
+    r"|expenses?|fees|price|payments?|compensation|proceeds|dividends?|income|profit|loss(?:es)?"
+    r"|earnings|assets)\b",
     re.IGNORECASE,
 )
 # In the label of a row: "Medical customers (in thousands)", "Revenue ton-miles (billions)".

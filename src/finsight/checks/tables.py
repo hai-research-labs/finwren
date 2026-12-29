@@ -129,12 +129,15 @@ def rows(passage: str) -> list[Row]:
                 close()  # a total without a label
             values += _cells(cells)  # or the cells of the label on the line above
             continue
+        begun = "" if values or len(label) > 60 else label
         close()
         if not numbers and (len(named) > 1 or len(line) > 90):
             years = ()  # names of other columns, or a sentence: a new table begins
         label = named[0]
+        if begun and numbers and label[0].islower():  # "Railway", then "operating ratio | 65.8"
+            label = f"{begun} {label}"
         if len(cells) > 1:
-            values = _cells(cells[cells.index(label) + 1 :])
+            values = _cells(cells[cells.index(named[0]) + 1 :])
     close()
     # The splitter repeats the title and years of a statement on the passages after it, and
     # can go on doing so into the notes: a row with more cells than years belongs to another table.
@@ -191,7 +194,8 @@ _FILLER = frozenset(
 
 # A note's sign, a unit or the other sign of a result: "[a]", "(billions)", "(loss)".
 _ASIDE = re.compile(
-    r"[\[(](?:[^\])]{0,3}|(?:in )?(?:thousands|millions|billions)|loss|losses|decrease)[\])]"
+    r"[\[(](?:[^\])]{0,3}|(?:in )?(?:thousands|millions|billions)|percent"
+    r"|loss|losses|decrease)[\])]"
 )
 
 

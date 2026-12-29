@@ -9,6 +9,22 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · Right figures of a part of a company were withheld
+
+**Found by.** The first run of the A1 development questions ([#127](https://github.com/hai-research-labs/finwren/issues/127)).
+**Symptom.** "Distribution and transportation, capital expenditures: $297 million" is right for Ross Stores, but the answer was withheld, because the company reported $819 million to the SEC.
+**Cause.** The comparison with SEC data looked for the name of an item anywhere in the label, so a part, or a figure by the company's own definition ("Net capital expenditures"), was compared
+with the total of the company. In a second group the model wrote a printed "$573.1 million" as "$573,100 thousand", whose digits are not in the report. A third case was a label printed over
+two lines ("Railway", then "operating ratio"), which the table check took for another row.
+**Change.** `sec/xbrl_check.py` compares a figure only when every word of its label belongs to the total of the company or to its name. When the question asks for a segment or an adjusted
+figure, a looked-up figure is not compared either. `checks/units.py` (`in_printed_scale`) writes the same amount as the report prints it before the checks. `checks/tables.py` joins a label over two lines.
+**Result.** Applied to the saved answers of the last development run, 10 of its 18 withheld answers are now shown, and the 10 are right. One more answer affected (CSX, 2024) gives the figure of
+another year and is still withheld, now by the table check. In about 12,800 saved answers of all earlier runs the comparison lets through 22 different figures more, none of which is a total
+with a plain label.
+**Limits.** A wrong figure of a part is no longer stopped by chance: "Operating income, Global Life Sciences: $670.5 million" for Ecolab, right is $91.8 million, was withheld before. Today
+such questions are answered from the tags of the report, without the model.
+**Tests.** `test_xbrl_check.py`, `test_units.py`, `test_tables.py` and `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it`.
+
 ## 2026-12-29 · The spelling correction changed correct words
 
 **Found by.** A test in the browser: "Asset value of retirement solutions participants' funds" was not found for Paychex.

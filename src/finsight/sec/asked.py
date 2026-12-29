@@ -118,8 +118,10 @@ _FRAMING_TEXT = """
     p&l profit loss best abilities approach asked utilizing utilize percents here's here percent
 """
 FRAMING = frozenset(_FRAMING_TEXT.split())
+# The figure asked for is not the usual total of the company.
+_NOT_THE_TOTAL = re.compile(r"\bexclud|\badjusted\b|\bnon-gaap\b|\bsegment", re.IGNORECASE)
 # A question with its own definition may mean something else than the usual item.
-_OWN_DEFINITION = re.compile(r"\bdefin|\bexclud|\badjusted\b|\bsegment", re.IGNORECASE)
+_OWN_DEFINITION = re.compile(r"\bdefin", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -135,6 +137,11 @@ class Asked:
     def fmt(self) -> str:
         """usd, pct, ratio or usd_m, as COMPUTED writes it."""
         return "usd" if self.key in METRICS else COMPUTED[self.key].fmt
+
+
+def part_or_adjusted(question: str) -> bool:
+    """The question asks for a figure of a segment or for an adjusted one."""
+    return _NOT_THE_TOTAL.search(question) is not None
 
 
 def one_year(years: set[int], key: str) -> int | None:
@@ -175,7 +182,7 @@ def asks_nothing(question: str, ticker: str, companies: Mapping[str, str]) -> bo
 
 def asked_item(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:
     """The one reported item the question asks for, or None when it is not certain."""
-    if _OWN_DEFINITION.search(question):
+    if part_or_adjusted(question) or _OWN_DEFINITION.search(question):
         return None
     text = _TELL_US.sub(" ", _UNITED_STATES.sub("US ", _ASIDE.sub(" ", question)))
     parts = [_left(p) for p in _PART.split(without_names(text, [ticker], dict(companies)))]

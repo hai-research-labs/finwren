@@ -28,10 +28,12 @@ def ask(client: TestClient, question: str, **more: Any) -> dict[str, Any]:
     return result
 
 
-def from_the_table(messages: Sequence[Message], item: str, figure: int) -> str:
-    """An answer of the model that cites the table of stores, wherever the search ranks it."""
+def from_the_table(
+    messages: Sequence[Message], item: str, figure: int | str, table: str = "Store count |"
+) -> str:
+    """An answer of the model that cites the table, wherever the search ranks it."""
     prompt = messages[-1]["content"]
-    number = re.findall(r"\[Source (\d+)\]", prompt[: prompt.index("Store count |")])[-1]
+    number = re.findall(r"\[Source (\d+)\]", prompt[: prompt.index(table)])[-1]
     return f"{item}, 2023: {figure} [Source {number}]"
 
 
@@ -100,6 +102,22 @@ def test_a_count_is_shown_without_the_dollars_the_model_made_up(start: Start) ->
         by_mcp(client, "ask_10k", question=STORES)["answer"],
     ):
         assert "54 [Source" in answer and "$" not in answer and "million" not in answer
+
+
+def test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it(start: Start) -> None:
+    question = "What was the net income of Apple's retail stores in fiscal 2023?"
+    row = "Net income of the retail stores"
+
+    def model(figure: str) -> TestClient:
+        return start(lambda messages: from_the_table(messages, row, figure, "$ in millions |"))
+
+    client = model("$1,250,500 thousand")  # the report: 1,250.5 million
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert "$1,250.5 million" in result["answer"]
+        assert not result["refused"] and result["verification"] == "in_source"
+    assert ask(model("$1,100.4 million"), question)["reason"] == "wrong_cell"  # that is 2022
+    total = start(lambda messages: from_the_table(messages, "Net income", "$1,250.5 million"))
+    assert "1,250.5" not in ask(total, "What was Apple's net income in fiscal 2023?")["answer"]
 
 
 def test_a_correct_word_of_the_question_is_not_changed(start: Start) -> None:
