@@ -9,6 +9,7 @@ from finsight.evals.scoring import (
     by_group,
     evidence_overlap,
     first_hit_rank,
+    index_fingerprint,
     mcnemar_p,
     normalize,
     number_match,
@@ -152,11 +153,16 @@ def test_mcnemar() -> None:
 
 
 def test_index_fingerprint_changes_with_the_passages(tmp_path: Path) -> None:
-    from finsight.evals.scoring import index_fingerprint
-
     assert index_fingerprint(tmp_path)["sha256"] is None
     (tmp_path / "chunks.jsonl").write_text('{"text": "a"}\n{"text": "b"}\n')
     first = index_fingerprint(tmp_path)
     assert first["chunks"] == 2
     (tmp_path / "chunks.jsonl").write_text('{"text": "a"}\n{"text": "c"}\n')
     assert index_fingerprint(tmp_path)["sha256"] != first["sha256"]
+
+
+@pytest.mark.parametrize("url, store", [("", "memory"), ("http://qdrant:6333", "qdrant")])
+def test_a_run_names_the_search_it_used(tmp_path: Path, url: str, store: str) -> None:
+    assert index_fingerprint(tmp_path, url)["store"] == store
+    (tmp_path / "chunks.jsonl").write_text('{"text": "a"}\n')
+    assert index_fingerprint(tmp_path, url)["store"] == store

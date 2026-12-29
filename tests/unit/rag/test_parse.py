@@ -140,6 +140,28 @@ def test_each_part_of_a_split_table_keeps_the_title_and_years_of_that_table() ->
         assert "STATEMENTS OF INCOME" not in piece and "2023 | 2024 | 2025" not in piece
 
 
+def test_the_name_of_a_group_of_rows_is_not_repeated_over_other_groups() -> None:
+    """The unit and the years stand above every part, "Operating activities:" only above its own."""
+    operating = [f"Received from customer {i}|{i}01|{i}02" for i in range(1, 9)]
+    investing = [f"Bought plant {i}|{i}03|{i}04" for i in range(1, 9)]
+    pieces = _pieces(
+        "<p>CONSOLIDATED STATEMENTS OF CASH FLOWS</p>"
+        + _table("Years ended", "|2025|2024", "(In thousands)", "Operating activities:")[:-8]
+        + _table(*operating, "Investing activities:", *investing)[7:]
+    )
+    assert sum("Operating activities:" in p for p in pieces) == 1
+    bought = [p for p in pieces if "Bought" in p]
+    assert len(bought) > 1
+    assert all("Years ended\n2025 | 2024\n(In thousands)" in p for p in bought)
+
+
+def test_a_table_without_columns_of_its_own_repeats_no_group() -> None:
+    rows = [f"Balance of plant {i}|{i}01" for i in range(1, 20)]
+    pieces = _pieces(_table("December 31, 2022", "Current assets:", *rows))
+    assert sum("Current assets:" in p for p in pieces) == 1
+    assert all("December 31, 2022" in p for p in pieces)
+
+
 def test_text_after_a_table_gets_none_of_its_heading() -> None:
     text = "<p>" + "Prices of diesel rose because of the storm. " * 4 + "</p>"
     after = [p for p in _pieces(FUEL + text * 3) if "plant number" not in p]

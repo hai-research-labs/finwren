@@ -9,6 +9,30 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · Parts of the cash flow statement stood under the wrong group
+
+**Found by.** FinanceBench with the rebuilt library: 18 of 51 number questions right, 21 with the old library (3 lost, none won, which can be chance).
+**Symptom.** For Adobe's operating cash flow ratio the search returned three parts of the cash flow statement and no balance sheet.
+**Cause.** The change for #146 repeats every line above the first figures on each part of a split table. That included the name of the first group of rows, so "Cash flows from operating activities:"
+also stood above the investing and financing rows, and "Current assets:" above the liabilities. This is wrong for a reader, and it gave those parts words of the question that they do not deserve.
+**Change.** Only the lines that name the columns are repeated: rows with several cells, years, dates and units such as "(In millions)".
+**Result, without the model.** Of the 196 discussion questions on the development reports, 132 get the right row (128 before) and 129 also its years (125 before). For FinanceBench the page with the
+answer is among the four passages for 57% of the 112 questions, with the old library for 55%.
+**Limits.** One of Adobe's two questions gets its balance sheet back, the other does not. The third lost question (3M) has the right figures in its passages, and the model subtracts the wrong ones.
+**Tests.** `test_the_name_of_a_group_of_rows_is_not_repeated_over_other_groups`, `test_a_table_without_columns_of_its_own_repeats_no_group`.
+**Lesson.** The new passages had been measured on management discussion questions only. The statements are where most questions of visitors go, and need their own measurement.
+
+## 2026-12-29 · A measurement used another search than the site
+
+**Found by.** Measuring the rebuilt library with FinanceBench: 14 of 51 number questions right, with the old library too, where 21 are published.
+**Symptom.** Questions answered right before were declined, such as Best Buy's inventories of 2019.
+**Cause.** Without `FINSIGHT_QDRANT_URL`, `scripts/evaluate.py` searches in memory. The site and the published score use Qdrant, which ranks passages differently: for Best Buy, Microsoft and Netflix
+the search in memory does not find the balance sheet or the row that the question needs. The summary of a run named the library, but not the search. The code of 2026-12-24 finds the same figures as today for these questions,
+so no later change was the cause.
+**Change.** A run now records the search it used (`index.store`), and says so when it is not the one of the site. The commands in the README set it.
+**Limits.** The A1 development questions (`scripts/eval_breakdown.py`) are always searched in memory, so their scores compare changes with each other and are not the scores of the site.
+**Tests.** `test_a_run_names_the_search_it_used`.
+
 ## 2026-12-29 · The pages on Hugging Face would have been overwritten
 
 **Found by.** Preparing the library for its next upload.

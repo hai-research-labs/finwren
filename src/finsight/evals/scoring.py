@@ -221,19 +221,26 @@ def first_hit_rank(
     return None
 
 
-def index_fingerprint(library_dir: Path) -> dict[str, object]:
+def index_fingerprint(library_dir: Path, qdrant_url: str = "") -> dict[str, object]:
     """Which search index a run used: chunk count and a hash of the passages.
 
     Two runs with the same hash searched the same passages, so a difference in their
     results comes from the model or the checks, not from a rebuilt index. The hash matches
-    the published index (scripts/publish_index.py uploads the same chunks.jsonl)."""
+    the published index (scripts/publish_index.py uploads the same chunks.jsonl). The store
+    counts too: Qdrant, as on the site, and the search in memory rank passages differently."""
+    store = "qdrant" if qdrant_url else "memory"
     chunks = library_dir / "chunks.jsonl"
     if not chunks.exists():
-        return {"library_dir": str(library_dir), "chunks": None, "sha256": None}
+        return {"library_dir": str(library_dir), "store": store, "chunks": None, "sha256": None}
     digest = hashlib.sha256()
     count = 0
     with chunks.open("rb") as f:
         for line in f:
             digest.update(line)
             count += 1
-    return {"library_dir": str(library_dir), "chunks": count, "sha256": digest.hexdigest()[:16]}
+    return {
+        "library_dir": str(library_dir),
+        "store": store,
+        "chunks": count,
+        "sha256": digest.hexdigest()[:16],
+    }

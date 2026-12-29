@@ -134,6 +134,7 @@ uv run python scripts/build_heldout.py                       # held-out test set
 uv run python scripts/eval_heldout.py --run-name heldout-sft # with the model settings above
 uv run python scripts/eval_search.py --download              # search test data (42 companies)
 uv run python scripts/eval_search.py --run-name search       # search ablations, no model
+export FINSIGHT_QDRANT_URL=data/library/qdrant               # search with Qdrant, as on the site
 uv run python scripts/evaluate.py --mode rag --xbrl-check --run-name rag   # FinanceBench end to end
 uv run python scripts/compare_runs.py <run-a> <run-b>        # paired comparison, McNemar's test
 uv run --group judge python scripts/eval_judge.py <run>      # descriptive answers, local judge (Ragas)

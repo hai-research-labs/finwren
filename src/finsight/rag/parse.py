@@ -114,10 +114,12 @@ def _mark(soup: BeautifulSoup, table: Tag) -> None:
     with_figures = [_has_figures(texts) for _, texts in lines]
     if sum(with_figures) < 2:
         return
-    first = with_figures.index(True)
+    top = [texts for _, texts in lines[: with_figures.index(True)]]
+    while top and not (len(top[-1]) > 1 or _names_columns(top[-1])):
+        top.pop()  # "Current assets:" names the rows below it, not the columns
     for i, (row, texts) in enumerate(lines):
         # Later rows of years start a second part of the table with columns of its own.
-        if texts and (i < first or (not with_figures[i] and _names_years(texts))):
+        if texts and (i < len(top) or (not with_figures[i] and _names_years(texts))):
             row.insert(0, soup.new_string(COLUMN_NAMES))
     table.insert_before(soup.new_string(f"\n{TABLE_START}\n"))
     table.insert_after(soup.new_string(f"\n{TABLE_END}\n"))
@@ -126,6 +128,11 @@ def _mark(soup: BeautifulSoup, table: Tag) -> None:
 def _has_figures(cells: Sequence[str]) -> bool:
     """A row of the table's body: something else than a year stands beside its label."""
     return any(_NUMBER_CELL.fullmatch(c) and not _NAME_CELL.fullmatch(c) for c in cells[1:])
+
+
+def _names_columns(cells: Sequence[str]) -> bool:
+    """A line of its own that belongs to the columns: "(In millions)", "December 31, 2022"."""
+    return any(re.search(r"^\(|\d|\b(?:thousands|millions|billions)\b", c, re.I) for c in cells)
 
 
 def _names_years(cells: Sequence[str]) -> bool:
