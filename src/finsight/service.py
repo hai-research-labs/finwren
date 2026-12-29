@@ -625,7 +625,7 @@ class AnswerService:
                     "Did you mean one of these?",
                     {"suggestions": choices[:4]},
                 )
-            t.detail = f"{found.figures[0].part}: tagged in the 10-K for fiscal {found.year}"
+            t.detail = f"{found.figures[0].title(item)}: tagged in the 10-K for fiscal {found.year}"
             info = parts_info(found, name, ref)
             t.attributes["output.value"] = info.source_url
         return series_text(info), {"series": info}

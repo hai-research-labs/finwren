@@ -127,6 +127,8 @@ def part_questions(
         lambda: defaultdict(list)
     )
     for f in part_figures(facts, words, fiscal_year):
+        if f.nested:  # read since issue #132; the published sets were made before that
+            continue
         if f.year in (fiscal_year, fiscal_year - 1) and not _NOT_A_NAME.search(f.label):
             found[f.item, _in_a_sentence(f.part, f.kind), f.year][f.kind].append(f.value)
 

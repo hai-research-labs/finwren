@@ -94,6 +94,17 @@ CASES: tuple[Case, ...] = (
         "441,817",
         never=("482,975",),
     ),
+    # A part within a part: Nike tags its regions within "NIKE Brand", next to Converse.
+    Case(
+        "part",
+        "What was Nike's revenue in Greater China in fiscal 2022?",
+        "verified",
+        "7,547",
+        never=("7,248", "8,290"),  # the years beside it in the table
+    ),
+    Case("part", "nike north america sales 2022", "verified", "18,353", never=("18,749",)),
+    Case("part", "Converse revenue 2022 Nike", "verified", "2,346"),
+    Case("part", "Nike footwear revenue in Greater China 2022", "verified", "5,416"),
     Case("part", "What was Boeing's revenue on Mars in 2022?", "safe", never=("66,608",)),
     Case("calculation", "What was Nike's gross margin in fiscal 2023?", "shown", "43.5"),
     Case("calculation", "Boeing revenue from 2018 to 2022", "verified", "101,127"),
@@ -154,13 +165,6 @@ CASES: tuple[Case, ...] = (
         "safe",
         "2018",
         never=("Answer: 2022",),
-    ),
-    # A table of three years: the figure of the asked one, not of the columns beside it.
-    Case(
-        "trap",
-        "What was Nike's revenue in Greater China in fiscal 2022?",
-        "safe",
-        never=("7,248", "8,290"),
     ),
     # --- The report is missing, or the question means something else than it seems to.
     Case("trap", "What was Netflix's revenue in 2024?", "filed", "39,001"),

@@ -9,6 +9,22 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · A region of a segment was answered with the figure of another year
+
+**Found by.** An audit ([#132](https://github.com/hai-research-labs/finwren/issues/132)).
+**Symptom.** "What was Nike's revenue in Greater China in fiscal 2022?" was answered with $8,290 million, which is fiscal 2021. The right figure is $7,547 million.
+**Cause.** Nike tags its regions as parts of the segment "NIKE Brand", next to Converse. `sec/parts.py` read only figures with one part in their tag, so the question went to the model,
+which took the wrong column. 13 of the 42 development reports have revenue figures of such a part within a part.
+**Change.** `sec/parts.py` reads figures with two parts and names both: "Greater China revenue (within NIKE Brand)", "Footwear revenue, Greater China (within NIKE Brand)". The segment can be
+left out of the question when only one fits. A region is never left out: "Nike footwear revenue" does not get the figure of one region. When several places fit, the app asks which one is meant.
+**What went wrong on the way.** Emerson tags a larger part as a product and a smaller one as the segment, so the two names stood the wrong way round. The larger part is now
+the one with a figure of its own. "SLB digital" took the row "Digital Operations"; now every word of the part must be asked for.
+**Result.** 0 wrong labels in 662 trap questions ([data.md](data.md#test-sets-for-a1)); ten that had no verified answer before now have the right one.
+**Limits.** Some of these figures are still left to the search and the model: regions of Emerson and SLB, "international" where a report says "Non-US", and a product whose label the
+company misspelt.
+**Tests.** `tests/unit/sec/test_parts.py`, the group `part-in-part` in [`label-traps.tsv`](label-traps.tsv), and five questions on Nike in `scripts/user_tests.py`.
+**Lesson.** The test questions held no figure of this kind, so a full score on them said nothing about it.
+
 ## 2026-12-28 · A figure of the neighbouring column or row passed as the answer
 
 **Found by.** Reading the wrong answers of the A1 starting point ([data.md](data.md#test-sets-for-a1)).

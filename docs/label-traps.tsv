@@ -5,6 +5,8 @@
 # Corrected after the first run: Waste Management prints collection and commercial revenue net and gross (note on
 # segments); Nucor prints goodwill for the end of 2023 (note on goodwill); Paychex's average has no printed
 # decimal, it is worked out from three printed revenues.
+# Since figures of a part within a part are read (issue 132), ten questions that expected no verified figure have
+# their right one, from the printed tables of sales by segment and division, and by segment and region.
 company-name	Applied Materials Applied Global Services revenue 2024	5,122
 company-name	Applied Materials global services revenue fiscal 2024	5,122
 company-name	Applied Materials materials revenue 2024	-
@@ -109,7 +111,7 @@ similar-name	ITW automotive aftermarket revenue 2025	-
 similar-name	ITW polymers and fluids operating revenue 2025	1,765
 similar-name	ITW North America revenue 2025	8,480
 similar-name	Stryker orthopaedics sales 2025	9,469
-similar-name	Stryker medical sales 2025	-
+similar-name	Stryker medical sales 2025	4,204
 similar-name	Stryker neurotechnology sales 2025	-
 similar-name	Stryker MedSurg sales 2025	-
 similar-name	Stryker other sales 2025	-
@@ -123,7 +125,7 @@ similar-name	Boston Scientific Latin America sales 2025	-
 similar-name	Boston Scientific Canada sales 2025	-
 similar-name	Medtronic surgical revenue 2026	-
 similar-name	Medtronic medical surgical revenue 2026	8,815
-similar-name	Medtronic neuromodulation revenue 2026	-
+similar-name	Medtronic neuromodulation revenue 2026	2,068
 similar-name	Medtronic other revenue 2026	-
 similar-name	Medtronic other countries revenue 2026	-
 similar-name	Danaher life sciences revenue 2025	7,334
@@ -327,8 +329,8 @@ qualifier	Eaton aerospace intangible assets 2025	-
 qualifier	Eaton aerospace cost of goods 2025	-
 qualifier	Eaton aerospace orders 2025	-
 qualifier	Danaher biotechnology operating profit before amortization 2025	-
-qualifier	Danaher biotechnology sales in North America 2025	-
-qualifier	Danaher biotechnology North America revenue 2025	-
+qualifier	Danaher biotechnology sales in North America 2025	2,418
+qualifier	Danaher biotechnology North America revenue 2025	2,418
 qualifier	Danaher biotechnology core sales 2025	-
 qualifier	Danaher biotechnology goodwill 2024	21,437
 qualifier	Danaher biotechnology goodwill at the start of 2024	-
@@ -337,7 +339,7 @@ qualifier	Danaher biotechnology revenue in euros 2025	-
 qualifier	Danaher biotechnology revenue in thousands 2025	7,293
 qualifier	Danaher customers in biotechnology 2025	-
 qualifier	Danaher diagnostics revenue from COVID tests 2025	-
-qualifier	Zoetis US companion animal revenue 2025	-
+qualifier	Zoetis US companion animal revenue 2025	4,220
 qualifier	Zoetis livestock revenue outside the United States 2025	-
 qualifier	Zoetis revenue outside Japan 2025	-
 qualifier	Zoetis non-US revenue 2025	-
@@ -352,7 +354,7 @@ qualifier	SLB well construction pretax income 2024	2,826
 qualifier	SLB well construction pretax operating margin 2024	-
 qualifier	SLB well construction capital investments 2024	-
 qualifier	SLB well construction assets 2024	6,740
-qualifier	SLB well construction North America revenue 2025	-
+qualifier	SLB well construction North America revenue 2025	2,137
 qualifier	SLB well construction revenue offshore 2025	-
 qualifier	SLB eliminations revenue 2025	-940
 qualifier	SLB North America fixed assets 2025	-
@@ -367,7 +369,7 @@ qualifier	Air Products Europe total assets 2025	6,916.8
 qualifier	Air Products Saudi Arabia assets 2026	-
 qualifier	Air Products merchant sales in Asia 2026	-
 qualifier	Air Products Americas adjusted operating income 2026	-
-qualifier	Boston Scientific Watchman US sales 2025	-
+qualifier	Boston Scientific Watchman US sales 2025	1,791
 qualifier	Boston Scientific Watchman sales 2025	1,958
 qualifier	Boston Scientific Watchman units sales 2025	-
 qualifier	Boston Scientific emerging markets sales 2025	2,985
@@ -376,8 +378,8 @@ qualifier	Medtronic diabetes sales 2026	3,112
 qualifier	Medtronic diabetes operating income 2026	-
 qualifier	Medtronic Ireland net sales 2025	116
 qualifier	Medtronic Ireland assets 2026	-
-qualifier	Emerson test and measurement sales 2026	-
-qualifier	Emerson control systems and software sales 2026	-
+qualifier	Emerson test and measurement sales 2026	1,732
+qualifier	Emerson control systems and software sales 2026	4,580
 qualifier	Emerson software and systems earnings before taxes 2026	1,085
 qualifier	Emerson China sales 2026	1,773
 qualifier	Cintas other operating income 2026	-
@@ -387,7 +389,7 @@ qualifier	Cintas gross margin first aid 2026	-
 qualifier	Regeneron Dupixent collaboration revenue 2025	-
 qualifier	Regeneron Sanofi collaboration revenue 2025	-
 qualifier	Regeneron Libtayo revenue 2025	1,452.2
-qualifier	Regeneron Libtayo US revenue 2025	-
+qualifier	Regeneron Libtayo US revenue 2025	944.7
 qualifier	Vertex US revenue 2025	7,548.6
 qualifier	Vertex revenue outside the US 2025	4,452.7
 qualifier	Fastenal Canada revenue 2025	-
@@ -637,3 +639,36 @@ unseen	Stryker other countries sales 2025	765
 unseen	Stryker orthopaedics sales 2024	9,077
 unseen	Stryker MedSurg and Neurotechnology sales 2023	12,163
 unseen	Stryker US sales growth 2025	12.2%
+part-in-part	Stryker instruments revenue 2025	3,183
+part-in-part	Stryker instruments sales 2024	2,834
+part-in-part	Stryker neuro cranial revenue 2025	2,485
+part-in-part	Stryker hips sales 2023	1,544
+part-in-part	Stryker trauma and extremities revenue 2024	3,507
+part-in-part	Stryker instruments US sales 2025	2,562
+part-in-part	Stryker MedSurg revenue 2025	15,647
+part-in-part	Medtronic cardiac rhythm and heart failure revenue 2026	7,504
+part-in-part	Medtronic specialty therapies revenue 2025	2,940
+part-in-part	Medtronic cardiovascular US revenue 2026	6,435
+part-in-part	Medtronic cardiovascular international revenue 2026	7,541
+part-in-part	Medtronic cardiovascular revenue 2026	13,976
+part-in-part	Emerson sensors revenue 2025	4,135
+part-in-part	Emerson final control sales 2025	5,952
+part-in-part	Emerson intelligent devices sales 2025	10,087
+part-in-part	Emerson sensors Europe revenue 2025	630
+part-in-part	SLB well construction revenue 2025	11,856
+part-in-part	SLB well construction international revenue 2025	9,475
+part-in-part	SLB digital North America revenue 2025	682
+part-in-part	Boston Scientific Watchman revenue 2025	1,958
+part-in-part	Boston Scientific Watchman international revenue 2025	167
+part-in-part	Boston Scientific endoscopy US revenue 2024	1,651
+part-in-part	Danaher life sciences North America revenue 2025	3,018
+part-in-part	Danaher diagnostics revenue in Western Europe 2024	1,587
+part-in-part	Danaher North America revenue 2025	10,356
+part-in-part	Regeneron Libtayo sales in the United States 2024	787.3
+part-in-part	Regeneron EYLEA HD revenue 2025	-
+part-in-part	Zoetis companion animal US revenue 2025	4,220
+part-in-part	Zoetis companion animal international revenue 2025	2,367
+part-in-part	Zoetis companion animal revenue 2025	6,587
+part-in-part	Zoetis livestock US sales 2024	1,020
+part-in-part	Norfolk Southern automotive revenue 2025	1,216
+part-in-part	Union Pacific industrial freight revenue 2025	8,604
