@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · The spelling correction changed correct words
+
+**Found by.** A test in the browser: "Asset value of retirement solutions participants' funds" was not found for Paychex.
+**Symptom.** The question was read as "assets value of ...", and the search then missed the table. "Factory stores" became "factors stores", and "product line" became "product linde", after the company Linde.
+**Cause.** Every word that is not in a short list was compared with the finance terms and the names of companies, and a correct word can be very close to one of them.
+**Change.** `rag/normalize.py` leaves the singular and plural of a term alone, and a list of correct words found by running the rule over the 12,840 different words of 42 reports. `sec/asked.py` now
+reads items in the singular ("total asset") itself, which the correction did before.
+**Result.** 71 of those words were changed before, 4 rare ones are now ("annul" is still read as "annual"). Of the 13 development questions that were changed, the search now finds the right row for three more and loses one.
+**Tests.** `test_normalize.py`, `test_asked.py`, `test_a_correct_word_of_the_question_is_not_changed`, and a question on Boeing in `scripts/user_tests.py`.
+**Lesson.** The rule had been tested with misspelt words and a few ordinary questions, not with the words that the reports use.
+
 ## 2026-12-29 · Days, customers and prices per ton were shown as millions of dollars
 
 **Found by.** Reading the answers of the A1 starting point ([#128](https://github.com/hai-research-labs/finwren/issues/128)).

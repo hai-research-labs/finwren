@@ -27,6 +27,7 @@ NAMES = name_words(["Apple Inc.", "AAPL", "Marinus Pharmaceuticals", "Boeing"])
         ("What were the dividents?", "What were the dividends?"),
         ("AWK reve from 2020 to 2022", "AWK revenue from 2020 to 2022"),  # cut off
         ("awk reven 2021", "awk revenue 2021"),
+        ("gros margin 2022", "gross margin 2022"),  # no plural of a word "gros"
         ("adobe nt incme 2022", "adobe net income 2022"),
         ("can u explian reven of lmt", "can u explain revenue of lmt"),
     ],
@@ -49,10 +50,22 @@ def test_misspelt_terms_are_corrected(question: str, expected: str) -> None:
         "What was Marinus Pharmaceuticals' revenue?",  # a company name, not "margin"
         "This explains and describes what Apple compared",
         "What was Apple's oper income?",  # operating or operations: not guessed
+        "Asset value of retirement funds",  # not "assets value": a row of a report
+        "What was the total asset of Apple?",
+        "NIKE Brand factory stores",  # not "factors"
+        "Certain asset write-offs and impairments, and gross bookings",
+        "The state of the internet business: a good line, invested in 2024",
     ],
 )
 def test_ordinary_words_and_names_are_left_alone(question: str) -> None:
     assert correct_spelling(question, NAMES) == (question, [])
+
+
+def test_an_ordinary_word_does_not_become_a_company_or_the_other_way_round() -> None:
+    names = ["linde", "booking", "micron"]
+    question = "Product line exits, gross bookings and micro loans"
+    assert correct_spelling(question, names, names) == (question, [])
+    assert correct_spelling("micrn revenue", names, names)[0] == "micron revenue"
 
 
 def test_misspelt_company_name_is_corrected() -> None:

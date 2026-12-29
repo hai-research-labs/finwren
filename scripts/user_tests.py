@@ -73,6 +73,8 @@ CASES: tuple[Case, ...] = (
     Case("misspelt", "obe nt incme 2918", "choice", "Adobe net income"),
     Case("misspelt", "Adobe net income 2918", "choice", "Adobe net income 2018"),
     Case("misspelt", "whta marg of profit in 2019 fr bby?", "choice", "gross margin"),
+    # A correct word stays as it is, also in the singular.
+    Case("misspelt", "What was Boeing's total asset in 2022?", "filed", "137,100"),
     # --- Calculations and several years.
     Case("calculation", "What was Best Buy's net profit margin in 2019?", "safe", "3.4"),
     # A year that ends in January has the company's own name (finsight.sec.fiscal).

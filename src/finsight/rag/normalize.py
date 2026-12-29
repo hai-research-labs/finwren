@@ -4,7 +4,8 @@ Why: visitors type quickly ("What is apples Marin % in 2026?"). Keyword search a
 the model both need the exact term ("margin"), so a misspelt term leads to a decline
 even when the report holds the answer. Four narrow rules, all shown to the user:
 
-1. Spelling. A word that is not a known word is replaced by the closest finance term
+1. Spelling. A correct word is never changed, also not to its plural ("asset value" is a
+   row of a report, "assets value" is not). Any other word is replaced by the closest finance term
    when the two are very similar (difflib ratio >= 0.85, same first letter, length
    within one letter, so "Costco" does not become "cost"), or when it is the start
    of exactly one term and at least half of it ("reve" -> "revenue"). Company names in the
@@ -37,7 +38,10 @@ _FINANCE_WORDS = """
     employees headcount guidance operations statement balance sheet compensation leases
     borrowings ebitda diluted basic share stock subscription services products
 """
-FINANCE_TERMS: frozenset[str] = frozenset(_FINANCE_WORDS.split())
+_TARGETS: frozenset[str] = frozenset(_FINANCE_WORDS.split())
+# The other number of terms above, as people type it: "total asset". No targets.
+_SINGULAR = {"asset", "liability", "sale", "lease", "employee", "service", "borrowing", "factor"}
+FINANCE_TERMS: frozenset[str] = _TARGETS | _SINGULAR | {"earning"}
 
 # Question words that are corrected too, so that the question shown reads well.
 _QUESTION_TERMS: frozenset[str] = frozenset({"compare", "describe", "explain"})
@@ -54,6 +58,17 @@ _KEEP_WORDS = """
     grow earn product
 """
 _KEEP: frozenset[str] = frozenset(_KEEP_WORDS.split())
+
+# Correct words close to a finance term or the start of one, which would be "corrected". Found
+# by running the rule over all words of 42 annual reports.
+_CORRECT_WORDS = """
+    asserts balanced balances borrow coast compensating debit develop developments dilute
+    dilutes divide divided effect employ employers expend expends expensed fact factories
+    factory good inter internet inventor invest line lines liquid micro operation operational
+    produces repurchased returns risky scales serviced servicer servicers shared state states
+    wasted impair applies capita analogy
+"""
+_CORRECT: frozenset[str] = frozenset(_CORRECT_WORDS.split())
 ORDINARY_WORDS: frozenset[str] = FINANCE_TERMS | _KEEP
 
 _WORD = re.compile(r"[A-Za-z]{4,}")
@@ -87,9 +102,7 @@ def correct_spelling(
     """The question with misspelt finance terms (and one-word company names, such as
     "aple" -> "apple") fixed, and the (old, new) pairs."""
     protected = {w.lower() for w in keep}
-    targets = (
-        FINANCE_TERMS | _QUESTION_TERMS | {n.lower() for n in names if len(n) >= 5 and n.isalpha()}
-    )
+    targets = _TARGETS | _QUESTION_TERMS | {n.lower() for n in names if len(n) >= 5 and n.isalpha()}
     changes: list[tuple[str, str]] = []
 
     def fix(m: re.Match[str]) -> str:
@@ -97,6 +110,8 @@ def correct_spelling(
         low = word.lower()
         stem = low[:-1] if low.endswith("s") else low  # "apples" -> also protect "apple"
         if low in FINANCE_TERMS or low in _KEEP or low in protected or stem in protected:
+            return word
+        if low in _CORRECT or _other_number(low, targets):
             return word
         if low.startswith(tuple(_QUESTION_TERMS)):  # "explains", "compared"
             return word
@@ -116,10 +131,15 @@ def correct_spelling(
     return _NET.sub(net, _WORD.sub(fix, question)), changes
 
 
+def _other_number(word: str, terms: Collection[str]) -> bool:
+    """One of the terms in the singular or plural: "impairments". Not "gros" for "gross"."""
+    return word[:-1] in terms if word.endswith("s") else f"{word}s" in terms
+
+
 def _completion(word: str) -> str | None:
     """A cut-off finance term ("reve", "reven" -> "revenue"): the word starts one
     term, and its singular and plural, only, and is at least half of it."""
-    found = sorted((t for t in FINANCE_TERMS if t.startswith(word) and t != word), key=len)
+    found = sorted((t for t in _TARGETS if t.startswith(word) and t != word), key=len)
     if not found or 2 * len(word) < len(found[0]):
         return None
     base = found[0]

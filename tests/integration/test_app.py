@@ -102,6 +102,13 @@ def test_a_count_is_shown_without_the_dollars_the_model_made_up(start: Start) ->
         assert "54 [Source" in answer and "$" not in answer and "million" not in answer
 
 
+def test_a_correct_word_of_the_question_is_not_changed(start: Start) -> None:
+    client = start()
+    assert ask(client, "Asset value of Apple's factory stores in 2023")["interpreted"] is None
+    assert "revenue" in ask(client, "Apple's revnue in 2023")["interpreted"]
+    assert "383,285" in ask(client, "Apple net sale 2023")["answer"]  # still read as net sales
+
+
 def test_the_right_cell_of_the_table_is_shown(start: Start) -> None:
     result = ask(
         start(lambda messages: from_the_table(messages, "Retail stores in China", 54)), STORES
