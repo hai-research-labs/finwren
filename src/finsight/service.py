@@ -28,7 +28,7 @@ from finsight.checks.guardrails import (
     cited_sources,
 )
 from finsight.checks.tables import Claim, Fault, misplaced
-from finsight.checks.units import in_asked_unit
+from finsight.checks.units import as_printed, in_asked_unit
 from finsight.llm import LLM, DecodingParams
 from finsight.ops.tracing import Tracer
 from finsight.prompts import AnswerFormat, build_messages
@@ -503,7 +503,7 @@ class AnswerService:
                     t.detail = f"Failed: a figure stands under another {fault[0]} of its table"
                     message, out = _cell_message(*fault), Verdict(False, Reason.WRONG_CELL)
         if out.ok:
-            text = in_asked_unit(req.question, text)
+            text = in_asked_unit(req.question, as_printed(text, sources, req.question))
             left_out = [] if calculation else years_left_out(req.question, text)
             if left_out and self.enforce_output_checks:
                 text += f"\n\nI found no figure for {listed(left_out)} in the reports I read."

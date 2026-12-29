@@ -173,7 +173,9 @@ made-up answer, once with its own year and once with the year beside it.
 | Tagged figures, `--seed 4` | 4 of 2,940 | 1,154 of 2,940 |
 | The same figures on 2026-12-29, with the column names on each part of a table | 3 of 2,940 | 1,572 of 2,940 |
 
-The rule was corrected on earlier draws from the same reports, so other reports may show somewhat more mistakes. The wrong answers of the last two rows are made up; the model's own
+The same script tests the rule for units (`checks/units.py`): of 4,345 dollar amounts with their right unit it changed 1, and of 4,345 with a wrong one it corrected 3,194 (`--seed 6`).
+
+The rule for year and row was corrected on earlier draws from the same reports, so other reports may show somewhat more mistakes. The wrong answers of the last two rows are made up; the model's own
 mistakes are often of another kind, such as a segment's figure for the whole company, and the rule does not see those.
 
 **Rules for the one run of the final test**

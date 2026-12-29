@@ -1,17 +1,27 @@
-"""Answer in the unit the question asks for.
+"""The unit of a figure: as the report prints it, and in the unit the question asks for.
 
-FinanceBench-style questions often name a unit ("in USD billions"), while 10-Ks mostly state
-amounts in millions or thousands. The model copies the report's unit, which is right for
-checking against the source, so the cited value is kept and the asked-for unit is added:
+`as_printed` corrects a unit that the model made up. The model learned to write amounts of
+money, and puts "$" and "million" on days, customers and prices per ton too. The row of the
+figure and the heading of its table say what the unit is:
+
+    Rental car days, fiscal year 2025: $88 million [Source 1]     ->  88 million
+    Diluted earnings per share, fiscal 2025: $12.49 million ...   ->  $12.49
+
+`in_asked_unit` adds a second unit. FinanceBench-style questions often name a unit ("in USD
+billions"), while 10-Ks mostly state amounts in millions or thousands. The model copies the
+report's unit, which is right for checking against the source, so the cited value is kept and
+the asked-for unit is added:
 
     Answer: $94,827 million [Source 1]   ->   Answer: $94,827 million ($94.83 billion) [Source 1]
 
-Runs after every check, so the added value is never mistaken for an ungrounded figure.
+Both run after every check, so an added value is never mistaken for an ungrounded figure.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
+from dataclasses import dataclass
 
 SCALES = {"thousand": 1e3, "million": 1e6, "billion": 1e9}
 
@@ -85,3 +95,197 @@ def in_asked_unit(question: str, answer: str) -> str:
     new_body = body[: amount.end()] + added + body[amount.end() :]
     start, end = line.span("body")
     return answer[:start] + new_body + answer[end:]
+
+
+# ---- the unit that the report prints ------------------------------------------------------
+
+_CLAIM = re.compile(
+    r"^(?P<label>(?!\s*(?:Inputs|Formula|Answer)\b)[^\n:=]*):[ \t]*"
+    r"(?P<sign>[-(]*)(?P<cur>\$?)[ \t]*"
+    r"(?P<sign2>[-(]*)(?P<num>\d[\d,]*(?:\.\d+)?)(?P<close>\)?)"
+    r"(?:[ \t]*(?P<scale>thousand|million|billion)s?\b)?"
+    r"(?P<rest>[^\n%]*?\[Source (?P<source>\d+)[^\n]*)$",
+    re.MULTILINE | re.IGNORECASE,
+)
+# An amount for one share or ton is printed in dollars, whatever the heading of the table says.
+# "Per store" and "per day" are left out: those can be in thousands.
+_RATE = re.compile(
+    r"\bEPS\b|\bper (?:[a-z-]+ ){0,3}?(?:share|unit|ton|tonne|barrel|bbl|boe|mcfe?|mmbtu|gallon"
+    r"|pound|hour|mile|carload|ounce|foot)\b",
+    re.IGNORECASE,
+)
+_THINGS = (
+    r"(?:days|headcount|lives|miles|tons|gtms|rtms|barrels|gallons|carloads|rooms|nights"
+    r"|shipments|deliveries|employees|associates)"
+)
+# "Rental car days", "Store count". Not "Payments to employees".
+_PLACE = r"(?: (?:in|at|outside) .*)?$"  # "Retail stores in China"
+_COUNT = re.compile(rf"\bcount$|\bnumber of\b|\b{_THINGS}{_PLACE}", re.IGNORECASE)
+# These also name a line of a table of sales: "Direct customers | $6,265".
+_BUYER = re.compile(
+    r"\b(?:customers|subscribers|members|participants|stores|restaurants|warehouses|locations"
+    r"|hotels)" + _PLACE,
+    re.IGNORECASE,
+)
+_SHARES = re.compile(
+    r"^(?!.*\bpar value\b).*\bshares\b.*\b(?:outstanding|used (?:to|in)|authorized)\b"
+    r"|\baverage (?:[a-z]+ ){0,3}shares\b|\bdenominator\b|\banti-?dilutive\b",
+    re.IGNORECASE,
+)
+_AMOUNT_OF = re.compile(
+    r"\b(?:from|to|with|by|for|on|value|sales|revenues?(?! (?:ton|passenger)[- ])|costs?"
+    r"|expenses?|fees|price|payments?|compensation|proceeds|dividends?)\b",
+    re.IGNORECASE,
+)
+# In the label of a row: "Medical customers (in thousands)", "Revenue ton-miles (billions)".
+_ROW_SCALE = re.compile(r"\([^()]{0,20}\b(thousand|million|billion)s\)", re.IGNORECASE)
+# In a heading: "(In millions, except per share data)", "$ in billions", "($000)".
+_HEADING_SCALE = re.compile(
+    r"(?:\bin |[($] ?|^)(?P<scale>thousand|million|billion)s\b|(?P<zeros>\$ ?000|\(000)",
+    re.IGNORECASE,
+)
+_CLAUSE = re.compile(r"[,;|]|\band\b")
+_ASIDE = re.compile(r"\s*[\[(][^\])]*[\])]")
+_CELL_NUMBER = re.compile(r"[-($\s]*(\d[\d,]*(?:\.\d+)?)[)%\s]*")
+_WITH_AMOUNT = re.compile(r"\([^()]*\d[^()]*\)")  # "Dividends ($2.80 per ordinary share)"
+_YEAR = re.compile(r"(?:FY ?)?(?:19|20)\d{2}\*?")
+_LARGEST = 2e13  # dollars; no company has more of anything, so the heading is for other rows
+
+
+NO_UNIT = "The passage does not say whether this is in thousands or millions."
+
+
+@dataclass(frozen=True)
+class _Row:
+    label: str
+    money: bool  # "$" stands in the row
+    headings: tuple[str, ...]  # the lines above that can name the unit, the nearest first
+    columns: bool  # one of them names the years of the columns
+
+
+def as_printed(answer: str, sources: Sequence[str], question: str = "") -> str:
+    """Each line "item, year: $88 million [Source 1]" with the unit of the cited table. A unit
+    is changed only when the row or the heading says another one."""
+    if re.search(r"^\s*Formula:", answer, re.MULTILINE):
+        return answer  # the inputs are brought to one unit by the calculator
+    unknown: list[bool] = []
+    single = len(_CLAIM.findall(answer)) == 1
+
+    def corrected(m: re.Match[str]) -> str:
+        n = int(m["source"])
+        if not (m["cur"] or m["scale"]) or not 1 <= n <= len(sources):
+            return m[0]
+        row = _find_row(m["label"], m["num"], sources[n - 1])
+        if row is None:
+            return m[0]
+        written = (m["scale"] or "").lower()
+        money, scale = _unit(m["label"], row, question if single else "")
+        if money and not (scale and written):
+            scale = "" if scale == "" else written
+        elif scale is None:
+            scale = ""
+            unknown.append(not row.columns)
+        if scale and float(m["num"].replace(",", "")) * SCALES[scale] > _LARGEST:
+            money, scale = row.money, ""
+        cur = m["cur"] if money else ""
+        if (cur, scale) == (m["cur"], written):
+            return m[0]
+        amount = f"{m['sign']}{cur}{m['sign2']}{m['num']}{m['close']}"
+        return f"{m['label']}: {amount}{' ' + scale if scale else ''}{m['rest']}"
+
+    answer = _CLAIM.sub(corrected, answer)
+    return f"{answer}\n\n{NO_UNIT}" if any(unknown) else answer
+
+
+def _unit(label: str, row: _Row, question: str) -> tuple[bool, str | None]:
+    """Whether it is money, and "million", "" (none) or None (the passage does not say)."""
+    names = (row.label, label)
+    own = next((m[1].lower() for n in names if (m := _ROW_SCALE.search(n))), None)
+    shares = not row.money and any(_SHARES.search(n) for n in names)
+    counted = shares or (not row.money and any(_counts(n, row.headings) for n in names))
+    if not counted and any(_RATE.search(_WITH_AMOUNT.sub("", n)) for n in (*names, question)):
+        return True, own or ""
+    scale = own or _heading_scale(row, counted, shares)
+    return not counted, scale
+
+
+def _counts(label: str, headings: Sequence[str]) -> bool:
+    """The label names things that are counted, in one of its parts: "Administrative services
+    only, Medical Customers"."""
+    of_sales = any(_AMOUNT_OF.search(h) for h in headings)
+    parts = [p.strip() for p in _ASIDE.sub("", label).split(",")]
+    return any(
+        (_COUNT.search(p) or (_BUYER.search(p) and (_ROW_SCALE.search(label) or not of_sales)))
+        and not _AMOUNT_OF.search(p)
+        for p in parts
+    )
+
+
+def _heading_scale(row: _Row, counted: bool, shares: bool) -> str | None:
+    """The unit named by the nearest heading: for "(Dollars in millions, shares in thousands,
+    except store count)" that is "million", "thousand" for shares, and "" for stores."""
+    for line in row.headings:
+        found: dict[bool, set[str]] = {True: set(), False: set()}  # for shares, for the others
+        for clause in _CLAUSE.split(line.replace("per share", "")):
+            for m in _HEADING_SCALE.finditer(clause):
+                of_shares = bool(re.search(r"\bshares?\b", clause, re.IGNORECASE))
+                found[of_shares].add((m["scale"] or "thousand").lower())
+        if not (found[True] or found[False]):
+            continue
+        if shares and len(found[True]) == 1:
+            return found[True].pop()
+        _, _, exceptions = line.lower().replace("per share", "").partition("except")
+        if counted and _stems(exceptions) & _stems(row.label):
+            return ""
+        return found[False].pop() if len(found[False]) == 1 else None
+    return None
+
+
+def _stems(text: str) -> set[str]:
+    return {w[:5] for w in re.findall(r"[a-z]{4,}", text.lower())}
+
+
+def _find_row(label: str, number: str, passage: str) -> _Row | None:
+    """The row that prints the number and shares most words with the label of the answer."""
+    lines = [[c.strip() for c in line.split(" | ")] for line in passage.split("\n")]
+    asked = _stems(label)
+    best: tuple[int, _Row] | None = None
+    for i, cells in enumerate(lines):
+        if number not in [m[1] for c in cells if (m := _CELL_NUMBER.fullmatch(c))]:
+            continue
+        # A table with one cell on each line has the label some lines above the figure.
+        start = next((j for j in range(i, -1, -1) if _named(lines[j])), None)
+        if start is None:
+            continue
+        name = next(c for c in lines[start] if _is_name(c))
+        shared = len(asked & _stems(name))
+        if shared and (best is None or shared > best[0]):
+            money = any("$" in c for line in lines[start : i + 1] for c in line if c != name)
+            best = shared, _Row(name, money, *_headings(lines[:start]))
+    return best[1] if best else None
+
+
+def _is_name(cell: str) -> bool:
+    return bool(re.search(r"[A-Za-z]{2}", cell))
+
+
+def _named(cells: Sequence[str]) -> bool:
+    return any(_is_name(c) for c in cells)
+
+
+def _headings(above: Sequence[Sequence[str]]) -> tuple[tuple[str, ...], bool]:
+    """The lines above a row that are no rows themselves, up to the start of its table."""
+    out: list[str] = []
+    names_columns = False
+    for cells in reversed(above):
+        numbers = [c for c in cells if _CELL_NUMBER.fullmatch(c)]
+        years = [c for c in numbers if _YEAR.fullmatch(c)]
+        if len(numbers) > len(years):
+            if names_columns:
+                break  # a row of the table before
+            continue
+        names_columns = names_columns or bool(years)
+        line = " | ".join(cells)
+        if len(line.split()) <= 40:
+            out.append(line)
+    return tuple(out), names_columns

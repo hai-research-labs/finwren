@@ -9,6 +9,32 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · Days, customers and prices per ton were shown as millions of dollars
+
+**Found by.** Reading the answers of the A1 starting point ([#128](https://github.com/hai-research-labs/finwren/issues/128)).
+**Symptom.** "Rental car days: $88 million" (they are days), "depletion expense per ton: $6.36 million" (it is $6.36), "revenue ton-miles: $409.7 million" (billions of ton-miles). Paychex's
+retirement funds were given as $66.0 million; the table is in billions.
+**Cause.** The model learned to write amounts of money and adds "$" and "million" to other figures. The number check compares only the digits, and the scoring did too, so these answers counted as right.
+**Change.** `checks/units.py` (`as_printed`) reads the row of the figure and the heading of its table after all other checks. An amount for one share, ton or barrel loses "million". A count loses
+"$" and gets the unit of its row or heading, also when the heading leaves it out ("except store count"). An amount of money gets the unit of the heading. When the passage has no heading, a
+count is shown without a unit and with a note. A figure whose row is not found stays as it was, and so do the inputs of a calculation.
+**Result.** On the 502 development questions it changes 17 answers of the last run, all for the better, read one by one. A wider test in `scripts/eval_tables.py` writes tagged amounts of 42 reports
+with their own unit and with another one:
+
+| Fresh draw, `--seed 6` | Shown with the right unit |
+|---|---|
+| Dollars, right unit written | 4,344 of 4,345 |
+| Dollars, wrong unit written | 3,194 of 4,345 (before 0) |
+| Amounts for one share, right unit written | 47 of 47 |
+| Amounts for one share, wrong unit written | 72 of 94 (before 0) |
+
+**What went wrong on the way.** The first version was written from the 17 answers and took the dollar sign from real amounts in the wider test: "Repurchase of ordinary shares", "Direct customers" in
+a table of sales, "Common stock, shares authorized". Each has a test now.
+**Limits.** A quarter of the wrong units stay, mostly where the passage does not hold the heading. A unit that is missing in the answer is not added to an amount of money. The one right unit
+lost is "net earnings for diluted earnings per share", which is read as an amount for one share.
+**Tests.** `tests/unit/checks/test_units.py`, `test_a_count_is_shown_without_the_dollars_the_model_made_up`, and a question on Nike in `scripts/user_tests.py`.
+**Lesson.** The scoring accepted the right digits with a wrong unit, so the fault never showed in a score.
+
 ## 2026-12-29 · The lower part of a split table had no years, or those of another table
 
 **Found by.** Reading the wrong answers of the A1 starting point ([#146](https://github.com/hai-research-labs/finwren/issues/146)).

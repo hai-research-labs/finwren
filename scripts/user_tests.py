@@ -78,6 +78,14 @@ CASES: tuple[Case, ...] = (
     # A year that ends in January has the company's own name (finsight.sec.fiscal).
     Case("figure", "What was Ulta Beauty's net income in fiscal 2025?", "verified", "1,153"),
     Case("figure", "What was Best Buy's net income in fiscal 2025?", "verified", "927"),
+    # The unit is the one of the row, not the "in millions" of the statement.
+    Case(
+        "figure",
+        "What was Nike's diluted earnings per share in fiscal 2021?",
+        "shown",
+        "3.56",
+        never=("3.56 million",),
+    ),
     # Parts of a company, from the tags of the report (finsight.sec.parts).
     Case("part", "What was Apple's iPhone revenue in fiscal 2026?", "verified", "254,098"),
     Case("part", "iphone sales 2026", "verified", "254,098"),  # no company named

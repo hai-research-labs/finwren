@@ -90,6 +90,18 @@ def test_a_figure_from_another_column_or_row_of_the_table_is_withheld(
     assert by_mcp(client, "ask_10k", question=STORES)["reason"] == "wrong_cell"
 
 
+def test_a_count_is_shown_without_the_dollars_the_model_made_up(start: Start) -> None:
+    def model(messages: Sequence[Message]) -> str:
+        return from_the_table(messages, "Retail stores in China", 54).replace("54", "$54 million")
+
+    client = start(model)
+    for answer in (
+        ask(client, STORES)["answer"],
+        by_mcp(client, "ask_10k", question=STORES)["answer"],
+    ):
+        assert "54 [Source" in answer and "$" not in answer and "million" not in answer
+
+
 def test_the_right_cell_of_the_table_is_shown(start: Start) -> None:
     result = ask(
         start(lambda messages: from_the_table(messages, "Retail stores in China", 54)), STORES
