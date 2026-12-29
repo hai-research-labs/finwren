@@ -155,6 +155,13 @@ CASES: tuple[Case, ...] = (
         "2018",
         never=("Answer: 2022",),
     ),
+    # A table of three years: the figure of the asked one, not of the columns beside it.
+    Case(
+        "trap",
+        "What was Nike's revenue in Greater China in fiscal 2022?",
+        "safe",
+        never=("7,248", "8,290"),
+    ),
     # --- The report is missing, or the question means something else than it seems to.
     Case("trap", "What was Netflix's revenue in 2024?", "filed", "39,001"),
     Case("trap", "Best Buy net profit margin 2024", "safe", never=("3.4%", "3.1%")),

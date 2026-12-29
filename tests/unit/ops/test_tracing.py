@@ -72,6 +72,7 @@ def test_spans_follow_openinference(spans: InMemorySpanExporter) -> None:
         "topic check",
         "model",
         "answer checks",
+        "table check",
     }
     root = by_name["answer"]
     assert all(
@@ -100,5 +101,6 @@ def test_spans_start_in_step_order(spans: InMemorySpanExporter) -> None:
         "topic check",
         "model",
         "answer checks",
+        "table check",
     ]
     assert len(set(starts)) == len(starts)

@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import re
 import time
+from collections.abc import Sequence
 from typing import Any
 
 import pytest
@@ -11,6 +13,7 @@ from fastapi.testclient import TestClient
 
 from finsight import mcp_server
 from finsight.config import Settings
+from finsight.prompts import Message
 from tests.helpers import load_script
 from tests.integration.conftest import Start
 from tests.integration.sec_site import SecSite
@@ -23,6 +26,13 @@ def ask(client: TestClient, question: str, **more: Any) -> dict[str, Any]:
     assert reply.status_code == 200, reply.text
     result: dict[str, Any] = reply.json()
     return result
+
+
+def from_the_table(messages: Sequence[Message], item: str, figure: int) -> str:
+    """An answer of the model that cites the table of stores, wherever the search ranks it."""
+    prompt = messages[-1]["content"]
+    number = re.findall(r"\[Source (\d+)\]", prompt[: prompt.index("Store count |")])[-1]
+    return f"{item}, 2023: {figure} [Source {number}]"
 
 
 def by_mcp(client: TestClient, tool: str, **arguments: Any) -> Any:
@@ -55,6 +65,37 @@ def test_a_wrong_figure_of_the_model_is_never_shown_as_the_answer(start: Start) 
     assert result["refused"] and result["verification"] != "sec_verified"
     invented = start(lambda _: "Total net sales, 2023: $999,999 million [Source 1]")
     assert "999,999" not in ask(invented, NET_SALES)["answer"]
+
+
+STORES = "How many retail stores did Apple have in China in 2023?"
+
+
+@pytest.mark.parametrize(
+    ("item", "figure", "words"),
+    [
+        ("Retail stores in China", 51, "belongs to another year"),
+        ("Retail stores in China", 12, "belongs to another item"),
+    ],
+)
+def test_a_figure_from_another_column_or_row_of_the_table_is_withheld(
+    start: Start, item: str, figure: int, words: str
+) -> None:
+    client = start(lambda messages: from_the_table(messages, item, figure))
+    result = ask(client, STORES)
+    assert (result["refused"], result["reason"]) == (True, "wrong_cell")
+    assert result["verification"] == "withheld"
+    assert words in result["answer"] and str(figure) not in result["answer"]
+    step = next(s for s in result["trace"]["steps"] if s["name"] == "table check")
+    assert step["ok"] is False
+    assert by_mcp(client, "ask_10k", question=STORES)["reason"] == "wrong_cell"
+
+
+def test_the_right_cell_of_the_table_is_shown(start: Start) -> None:
+    result = ask(
+        start(lambda messages: from_the_table(messages, "Retail stores in China", 54)), STORES
+    )
+    assert not result["refused"] and "54" in result["answer"]
+    assert result["verification"] == "in_source"
 
 
 @pytest.mark.parametrize(

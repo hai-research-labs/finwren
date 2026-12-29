@@ -179,7 +179,14 @@ def test_ask_returns_contract(client: TestClient) -> None:
     assert body["refused"] is False
     # The trace says what happened, in order, without span-only attributes.
     names = [s["name"] for s in body["trace"]["steps"]]
-    assert names == ["input checks", "search", "topic check", "model", "answer checks"]
+    assert names == [
+        "input checks",
+        "search",
+        "topic check",
+        "model",
+        "answer checks",
+        "table check",
+    ]
     assert all("attributes" not in s for s in body["trace"]["steps"])
 
 

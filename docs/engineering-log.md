@@ -9,6 +9,25 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-28 · A figure of the neighbouring column or row passed as the answer
+
+**Found by.** Reading the wrong answers of the A1 starting point ([data.md](data.md#test-sets-for-a1)).
+**Symptom.** "How many stores in 2024?" was answered with the number under 2025. The figure is in the cited passage, so the number check let it through, and store counts, segment
+notes and other discussion figures are not in the SEC's data, so nothing else compared them.
+**Change.** `checks/tables.py` reads the tables of the cited passage and withholds an answer when the table itself contradicts it: the figure stands only under another year, or the row
+with the item's own name has other figures. Whatever it cannot read for certain passes. The answer says that the figure belongs to another year or item (`wrong_cell`).
+**Result.** On the 502 development questions it stops 12 of 47 wrong answers and none of the 186 right ones. `scripts/eval_tables.py` puts tagged figures into made-up answers:
+4 of 2,940 with their own year are stopped by mistake, 1,154 of 2,940 (39%) with the year beside it are stopped.
+**What went wrong on the way.** The first version did well on the saved answers it was written with (16 wrong ones stopped, no right one) and stopped 7% of the right figures in the second
+test. It guessed the years of a table whose heading was cut off, and it dropped dashes, which moved the cells after them. The guess is gone, which costs 4 of the 16.
+**Limits.** 61% of wrong years still pass, mostly because the passage does not hold the table's heading. A table whose columns are segments is not checked for the right column. The splitter
+also repeats the title and years of a financial statement over tables of the notes that follow it, which causes most of the remaining mistakes and may mislead the model too.
+**Tried and left out.** The free checker `decosaai/decosa-number-checker-modernbert-large` (395 million parameters, about 0.4 s for each figure on 4 processor cores), with its own thresholds, on
+the answers that the rule lets through: it stops 3 more of 35 wrong answers and 6 of 172 right ones. It was also trained on filings of early 2026, which may include these reports.
+**Tests.** `tests/unit/checks/test_tables.py`, `test_a_figure_from_another_column_or_row_of_the_table_is_withheld`, `test_the_right_cell_of_the_table_is_shown`,
+`test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why`.
+**Lesson.** A rule tested only on the answers it was written with looks better than it is. The second test, on figures nobody had looked at, found the faults.
+
 ## 2026-12-28 · Trap questions for "SEC verified" found nine kinds of wrong figure
 
 **Found by.** 629 questions written to mislead ([data.md](data.md#test-sets-for-a1)), after an audit had found such labels one by one.

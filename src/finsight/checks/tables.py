@@ -1,0 +1,256 @@
+"""Does a figure of an answer stand in the row and under the year that the answer names?
+
+The number check finds a figure somewhere in the passage it cites. That lets a real figure of
+the neighbouring column or row through: "store count, 2024: 6,447" where 6,447 is under 2025.
+Tables arrive as text, one row per line with " | " between the cells, and some as one cell per
+line. A fault is reported only when the table itself contradicts the answer; whatever cannot
+be read for certain counts as fine.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass, replace
+from typing import Literal
+
+from finsight.rag.parse import is_statement_title
+
+Fault = Literal["year", "row"]
+
+
+@dataclass(frozen=True)
+class Row:
+    label: str
+    values: tuple[str, ...]  # as printed, without $, % and brackets: "1,333"; "" for a dash
+    years: tuple[int, ...]  # the heading above the columns; () when there is none in the passage
+    dates: bool  # the heading gives the last days of the years: "January 31, 2026"
+
+
+@dataclass(frozen=True)
+class Claim:
+    """ "A = Net sales, fiscal year 2024: $5 million [Source 1]"."""
+
+    label: str
+    year: int
+    value: str
+    sources: tuple[int, ...]
+
+
+_VALUE = re.compile(r"(?!\(\$?000)\(?-?\$?\s*\(?-?(\d[\d,]*(?:\.\d+)?)\)?\s*%?\)?")
+_EMPTY = re.compile(r"\$? ?(?:[\u2014\u2013-]+|n/?[am]) ?%?", re.IGNORECASE)
+_NO_VALUE = re.compile(r"[\s\u200b$%()\u2014\u2013-]*|pts|n/?[am]|bps", re.IGNORECASE)
+_YEAR_CELL = re.compile(r"(?:fiscal |FY ?)?((?:19|20)\d{2})(?: ?\([a-z\d]\))?", re.IGNORECASE)
+_DATE_CELL = re.compile(r"[A-Z][a-z]{2,8}\.? \d{1,2}, ?((?:19|20)\d{2})")
+_ENDS_IN_DATE = re.compile(r"[A-Z][a-z]{2,8}\.? \d{1,2}, ?((?:19|20)\d{2})$")
+# "June 28,\n2026 | June 29,\n2025": the line breaks inside each date of a heading.
+_DAY = r"[A-Z][a-z]{2,8}\.? \d{1,2},"
+_BROKEN_DATE = re.compile(
+    rf"({_DAY})\s*\n\s*((?:19|20)\d{{2}})(?= *\| *{_DAY})"
+    rf"|(?<=\| )({_DAY})\s*\n\s*((?:19|20)\d{{2}})\b"
+)
+_CLAIM = re.compile(
+    r"^[ \t]*(?:(?:Answer:|[A-Z]\w? ?=)[ \t]*)?(?P<label>[^\n:=]*?),?[ \t]*"
+    r"(?:in |for |at the end of )?(?:the )?(?:fiscal(?: year)?|FY)?[ ]?(?P<year>(?:19|20)\d{2})"
+    r"[ \t]*:[ \t]*(?P<value>[-(]*\$?[ \t]*[-(]*\d[\d,]*(?:\.\d+)?)(?P<rest>[^\n]*)$",
+    re.MULTILINE,
+)
+_SOURCE = re.compile(r"Source (\d+)")
+_REPORT_YEAR = re.compile(r"10-K FY(\d{4})")
+
+
+def claims(answer: str) -> list[Claim]:
+    """The lines of an answer that give one figure for one item and year."""
+    return [
+        Claim(
+            m["label"],
+            int(m["year"]),
+            re.sub(r"[^\d.,]", "", m["value"]),
+            tuple(int(n) for n in _SOURCE.findall(m["rest"])),
+        )
+        for m in _CLAIM.finditer(answer)
+    ]
+
+
+def rows(passage: str) -> list[Row]:
+    """The rows of the tables in a passage, each with the last heading of years above it."""
+    out: list[Row] = []
+    years: tuple[int, ...] = ()
+    dates = heading = False  # heading: the line before belonged to a heading of years
+    first = True  # no line but headings so far
+    ended: int | None = None  # the line before ended in a date of this year
+    label = ""
+    values: list[str] = []
+
+    def close() -> None:
+        nonlocal label, values
+        if any(values):
+            out.append(Row(label, tuple(values), years, dates))
+        label, values = "", []
+
+    for line in _BROKEN_DATE.sub(r"\1\3 \2\4", passage).split("\n"):
+        cells = [c.strip() for c in line.split(" | ")]
+        named = [c for c in cells if not _NO_VALUE.fullmatch(c)]
+        if not named:
+            values += ["" for c in cells if _EMPTY.fullmatch(c)]
+            continue
+        found = [_YEAR_CELL.fullmatch(c) or _DATE_CELL.fullmatch(c) for c in named]
+        in_heading = [m for m in found if m]
+        # "(In millions) | 2025 | 2024 | Change", or a year on a line of its own. Not a row that
+        # begins with a date: "July 23, 2024 | 2,688 | 191.29".
+        others = [c for c, m in zip(named, found, strict=True) if not m]
+        if (
+            in_heading
+            and not any(_VALUE.fullmatch(c) for c in others)
+            and not any(_EMPTY.fullmatch(c) for c in cells)
+            and (found[0] or len(cells) > 1)
+        ):
+            if not (heading and len(named) == 1):
+                close()
+                # "Year Ended December 31, 2025", and "2024" and "2023" on the next lines
+                years = (
+                    (ended,) if ended and len(named) == 1 and ended != int(in_heading[0][1]) else ()
+                )
+            years += tuple(int(m[1]) for m in in_heading)
+            if any(m is None for m in found[1 : found.index(in_heading[0])]):
+                years = ()  # "| Total | 2027 | 2028": another column stands before the years
+            dates = any(_DATE_CELL.fullmatch(c) for c in named)
+            # A passage that begins with a year on its own line can lack the first of them.
+            heading = not (first and len(named) == 1)
+            years = years if heading else ()
+            first, ended = heading and first, None
+            continue
+        heading = first = False
+        date = _ENDS_IN_DATE.search(line)
+        ended = int(date[1]) if date and len(line) < 60 else None
+        numbers = [m[1] for c in named if (m := _VALUE.fullmatch(c))]
+        if len(numbers) == len(named):
+            if len(cells) > 1 and values:
+                close()  # a total without a label
+            values += _cells(cells)  # or the cells of the label on the line above
+            continue
+        close()
+        if (len(named) > 1 and not numbers) or len(line) > 90:
+            years = ()  # names of other columns, or a sentence: a new table begins
+        label = named[0]
+        if len(cells) > 1:
+            values = _cells(cells[cells.index(label) + 1 :])
+    close()
+    # The splitter repeats the title and years of a statement on the passages after it, and
+    # can go on doing so into the notes: a row with more cells than years belongs to another table.
+    title = passage.lstrip().split("\n", 1)[0].strip()
+    if (
+        out
+        and is_statement_title(title)
+        and any(len(r.values) > len(r.years) for r in out if r.years == out[0].years)
+    ):
+        repeated = out[0].years
+        out = [replace(r, years=()) if r.years == repeated else r for r in out]
+    return out
+
+
+def _cells(cells: Iterable[str]) -> list[str]:
+    return [m[1] if m else "" for c in cells if (m := _VALUE.fullmatch(c)) or _EMPTY.fullmatch(c)]
+
+
+def _column_years(row: Row, value: str, report_year: int | None) -> set[int]:
+    """The years the figure can belong to; empty when the table does not tell."""
+    years = row.years
+    if row.dates and report_year is not None and years:
+        years = tuple(y - (max(years) - report_year) for y in years)  # "January 31, 2026": 2025
+    if report_year is not None and years and max(years) > report_year:
+        return set()  # payments due in later years, often with a total in front
+    count = len(years)
+    if count < 2 or len(row.values) < count:  # fewer cells than years: one of them is empty
+        return set()
+    if len(row.values) == count:
+        return {year for year, cell in zip(years, row.values, strict=True) if cell == value}
+    if len(set(years)) != count:
+        return set()  # tables side by side
+    out: set[int] = set()
+    for i, cell in enumerate(row.values):
+        if cell != value:
+            continue
+        # More cells than years: the years repeat (one group of columns after the other), or
+        # each year has several cells (an amount and its share).
+        for width in range(1, -(-len(row.values) // count) + 1):
+            if i // width < count:
+                out.add(years[i // width])
+        out.add(years[i % count])
+    return out
+
+
+_FILLER = frozenset(
+    re.findall(
+        r"\w+",
+        "the a an and of in from to for by on at its s total net fiscal year segment revenue"
+        " sale amount reported loss income",
+    )
+)
+
+
+# A note's sign, a unit or the other sign of a result: "[a]", "(billions)", "(loss)".
+_ASIDE = re.compile(
+    r"[\[(](?:[^\])]{0,3}|(?:in )?(?:thousands|millions|billions)|loss|losses|decrease)[\])]"
+)
+
+
+def _larger(row: str, item: str) -> bool:
+    """The row "Subscription and support" is not the item "Support", but more than it."""
+    parts = re.split(r"\band\b|&|,", row.lower())
+    return len(parts) > 1 and _words(item) in [_words(part) for part in parts if part.strip()]
+
+
+def _same_start(row: str, item: str) -> bool:
+    """ "Net income" is also said for "Net income attributable to Medtronic", and "Long-term
+    debt" for "Long-term debt, less current portion"."""
+    return row.lower().startswith(item.strip().lower())
+
+
+def _words(label: str) -> frozenset[str]:
+    text = _ASIDE.sub(" ", label.lower())
+    words = {re.sub(r"(?<!s)s$", "", w) for w in re.findall(r"[a-z\d&]+", text)}
+    return frozenset(words - _FILLER or words)
+
+
+def misplaced(
+    answer: str, passages: Sequence[str], sources: Sequence[str]
+) -> tuple[Fault, Claim] | None:
+    """The first figure that its own table gives for another year or another row. `sources`
+    are the names of the passages, "KO 10-K FY2025, Item 8"."""
+    tables = [rows(p) for p in passages]
+    for claim in claims(answer):
+        cited = [i - 1 for i in claim.sources if 0 < i <= len(passages)]
+        if not cited or _in_text(claim.value, [passages[i] for i in cited]):
+            continue
+        hits = [(i, r) for i in cited for r in tables[i] if claim.value in r.values]
+        if not hits:
+            continue
+        same = [(i, r) for i in cited for r in tables[i] if _words(r.label) == _words(claim.label)]
+        right_row = [hit for hit in hits if hit in same]
+        if not right_row and (same or all(_larger(r.label, claim.label) for _, r in hits)):
+            if all(r.label and not _same_start(r.label, claim.label) for _, r in hits):
+                return "row", claim
+            continue
+        possible: set[int] = set()
+        for i, row in right_row or hits:
+            report = _REPORT_YEAR.search(sources[i])
+            found = _column_years(row, claim.value, int(report[1]) if report else None)
+            if not found:
+                break
+            possible |= found
+        else:
+            if claim.year not in possible:
+                return "year", claim
+    return None
+
+
+def _in_text(value: str, passages: Iterable[str]) -> bool:
+    """The figure also stands in a sentence, which can name another year or item."""
+    number = re.compile(rf"(?<![\d,.]){re.escape(value)}(?!\d|[,.]\d)")
+    return any(
+        number.search(line)
+        for passage in passages
+        for line in passage.split("\n")
+        if " | " not in line and len(line) > 40
+    )
