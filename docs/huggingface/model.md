@@ -45,7 +45,7 @@ model. All models get the same prompt, and code calculates the formula that they
 - The gain over both untrained versions is significant (McNemar's exact test, p = 2×10⁻¹⁹ and
   p = 8×10⁻⁸). No significant difference from Gemma 4 E4B was found (p = 0.85), which does not
   prove that the two are equal.
-- With the search of finWren in front, 21 of 51 number questions of
+- With the search of finWren in front, 19 of 51 number questions of
   [FinanceBench](https://huggingface.co/datasets/PatronusAI/financebench) are right, and 33 of 51
   with the right page given.
 - These questions also helped to choose the base model and the answer format, so they are not an

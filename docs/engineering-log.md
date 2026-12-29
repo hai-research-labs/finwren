@@ -18,7 +18,12 @@ also stood above the investing and financing rows, and "Current assets:" above t
 **Change.** Only the lines that name the columns are repeated: rows with several cells, years, dates and units such as "(In millions)".
 **Result, without the model.** Of the 196 discussion questions on the development reports, 132 get the right row (128 before) and 129 also its years (125 before). For FinanceBench the page with the
 answer is among the four passages for 57% of the 112 questions, with the old library for 55%.
-**Limits.** One of Adobe's two questions gets its balance sheet back, the other does not. The third lost question (3M) has the right figures in its passages, and the model subtracts the wrong ones.
+**Result with the model** (`rag-qdrant-before`, `rag-qdrant-fixed`): 21 of 51 number questions right with the old library, 19 with the new one, 2 lost and none won (p = 0.50). Read one by one: Adobe's ratio of 2017 is
+declined, but the site calculates it from SEC data. 3M's net property is shown as $-7,397 million, because the model takes the net figure for the gross one and subtracts the depreciation again; no check stops that yet. American Water
+Works' dividends are found now ($0.389 billion; the reference says $0.40, so it does not count), and a wrong margin for Netflix is no longer shown. Of the 61 text questions 15 are answered, before 19; the six answers that disappeared
+were wrong or mixed up two years, and one new answer is right. The new library is used.
+The 502 development questions were not asked again after this correction; only the search was measured.
+**Tried and dropped.** Longer passages (the sign between two cells not counted as a word): no more right rows in the development questions, and 17% more text for the model to read.
 **Tests.** `test_the_name_of_a_group_of_rows_is_not_repeated_over_other_groups`, `test_a_table_without_columns_of_its_own_repeats_no_group`.
 **Lesson.** The new passages had been measured on management discussion questions only. The statements are where most questions of visitors go, and need their own measurement.
 
