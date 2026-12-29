@@ -40,6 +40,18 @@ PASSAGE = (
     "Research and development expense was $29,915 million in fiscal 2023."
 )
 TABLE = "Store count | 2023 | 2022\nRetail stores in China | 54 | 51"
+# As in a real report: the figure stands far down, in a row whose "$" and "%" are cells.
+LONG_PASSAGE = (
+    "Net cash used in investing activities was approximately $819 million in fiscal 2023, "
+    "primarily related to our capital expenditures. " + "Costs to open new stores. " * 40 + "\n"
+    "Our capital expenditures are set forth in the table below:\n"
+    "($ millions) | 2023 | 2022 | 2021\n"
+    "Distribution and transportation | $ | 297 | $ | 260 | $ | 306\n"
+    "New stores | 232 | 193 | 297\n"
+    "Change | (5 | %) | 2 | % | \u2014 | %\n"
+    "2023 | 2022\n"
+    "Total capital expenditures | $ | 819 | $ | 720"
+)
 SALES = {2021: 365_817, 2022: 394_328, 2023: 383_285}  # USD millions
 
 
@@ -57,6 +69,8 @@ class Library:
         found = [Passage(PASSAGE, "Apple 10-K FY2023, Item 8")]
         if "stores" in question:
             found = [Passage(TABLE, "Apple 10-K FY2023, Item 7")]
+        if "transportation" in question:
+            found = [Passage(LONG_PASSAGE, "Apple 10-K FY2023, Item 7")]
         return found if re.search("apple", question, re.IGNORECASE) else []
 
 
@@ -143,6 +157,8 @@ class Model:
                 "B = Total net sales, 2023: $383,285 million [Source 1]\n"
                 "Formula: A / B * 100\nAnswer: 7.8% [Source 1]"
             )
+        if "transportation" in question:
+            return "Distribution and transportation, 2023: $297 million [Source 1]"
         if "made up" in question:
             return "Total net sales were $999,999 million [Source 1]"
         if "stores" in question:  # always the figure of 2023

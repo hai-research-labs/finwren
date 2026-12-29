@@ -93,6 +93,11 @@
   details.sources { margin-top:10px; font-size:13px; }
   details.sources summary { cursor:pointer; color:var(--accent); }
   details.sources .src { margin:6px 0; padding:8px 10px; background:var(--bg); border-radius:8px; white-space:pre-wrap; }
+  details.sources .passage { max-height:300px; overflow:auto; position:relative; }
+  details.sources table { border-collapse:collapse; margin:6px 0; white-space:normal; }
+  details.sources td { padding:3px 10px 3px 0; border-bottom:1px solid var(--line); text-align:right; vertical-align:top; white-space:nowrap; }
+  details.sources td:first-child { text-align:left; white-space:normal; min-width:130px; }
+  details.sources tr.years td { position:sticky; top:0; background:var(--bg); }  /* stays above its columns */
   details.sources .src b { display:block; font-size:12px; color:var(--muted); margin-bottom:2px; }
   .steps { list-style:none; margin:0; padding:0; font-size:13.5px; color:var(--muted); }
   .steps li { padding:2px 0; }
@@ -617,11 +622,101 @@
     for (const c of citations) {
       const p = el("div", "src");
       p.appendChild(el("b", "", c.tag + " \u00b7 " + c.source));
-      p.appendChild(marked(c.text, figures));
+      const box = el("div", "passage");
+      box.tabIndex = 0;  // scrolled with the keyboard too
+      box.setAttribute("role", "region");
+      box.setAttribute("aria-label", c.tag);
+      box.appendChild(passageText(c.text, figures));
+      p.appendChild(box);
       d.appendChild(p);
     }
+    d.addEventListener("toggle", () => {
+      for (const box of d.open ? d.querySelectorAll(".passage") : []) {
+        const mark = box.querySelector("mark");
+        if (!mark) continue;
+        const above = mark.getBoundingClientRect().top - box.getBoundingClientRect().top;
+        box.scrollTop = Math.max(0, box.scrollTop + above - box.clientHeight / 2);
+      }
+      // The chat scrolls too: bring the passage into view, and on a small screen the figure.
+      const first = d.open && d.querySelector("mark");
+      if (first) {
+        first.closest(".src").scrollIntoView({ block: "nearest" });
+        first.scrollIntoView({ block: "nearest" });
+      }
+    });
     return d;
   }
+
+  // The cells of a table row: "Net sales | $ | 5 | (2 | %)" is "Net sales", "$5", "(2%)".
+  function cellsOf(line) {
+    const out = [];
+    let before = "";
+    for (const cell of line.split(" | ").map((c) => c.trim())) {
+      if (/^[-(]*\$[-(]*$/.test(cell)) before += cell;
+      else if (/^(%\)?|\)%?|pts)$/.test(cell) && out.length) out[out.length - 1] += cell;
+      else { out.push(before + cell); before = ""; }
+    }
+    if (before) out.push(before);
+    return out;
+  }
+
+  // A passage as it can be read: its sentences, and its rows as a table.
+  function passageText(text, figures) {
+    const frag = document.createDocumentFragment();
+    const lines = text.split("\n");
+    const wanted = rowsOf(lines, figures);
+    let rows = [], plain = [];
+    const mark = (part, i) => marked(part, wanted === null || wanted.has(i) ? figures.numbers : new Set());
+    const flush = () => {
+      if (plain.length) {
+        const p = el("div");
+        plain.forEach(([line, i], n) => { if (n) p.appendChild(document.createTextNode("\n")); p.appendChild(mark(line, i)); });
+        frag.appendChild(p);
+      }
+      if (rows.length) {
+        const width = Math.max(...rows.map(([cells]) => cells.length));
+        const table = el("table");
+        for (const [cells, i] of rows) {
+          // Figures stand at the right: a heading of years has no name in front, a total may lack one.
+          const named = !/^[$(\u2014-]*\d/.test(cells[0]);
+          const missing = Array(width - cells.length).fill("");
+          const years = cells.slice(named ? 1 : 0);
+          const tr = el("tr", years.length && years.every((c) => /\b(19|20)\d\d$/.test(c)) ? "years" : "");
+          for (const cell of named ? [cells[0], ...missing, ...cells.slice(1)] : [...missing, ...cells]) {
+            const td = el("td");
+            td.appendChild(mark(cell, i));
+            tr.appendChild(td);
+          }
+          table.appendChild(tr);
+        }
+        frag.appendChild(table);
+      }
+      rows = []; plain = [];
+    };
+    lines.forEach((line, i) => {
+      const isRow = line.includes(" | ");
+      if (isRow ? plain.length : rows.length) flush();
+      if (isRow) rows.push([cellsOf(line), i]); else plain.push([line, i]);
+    });
+    flush();
+    return frag;
+  }
+
+  // The lines in which the figure of a looked-up answer is highlighted: "88" can stand in
+  // several rows, and the one meant has the words of the answer. null: in every line.
+  function rowsOf(lines, figures) {
+    if (!figures.words) return null;
+    const out = new Set();
+    for (const figure of figures.numbers) {
+      const found = lines.map((line, i) => [i, line]).filter(([, line]) => finder([figure]).test(line))
+        .map(([i, line]) => [i, wordsOf(line).filter((w) => figures.words.has(w)).length]);
+      const best = Math.max(0, ...found.map(([, score]) => score));
+      for (const [i, score] of found) if (score === best) out.add(i);
+    }
+    return out;
+  }
+
+  const wordsOf = (text) => [...new Set(text.toLowerCase().match(/[a-z]{3,}/g) || [])];
 
   function inlineLoad(div) {
     const box = el("div", "inline-load");
@@ -682,10 +777,19 @@
     return box;
   }
 
-  // Numbers the answer used, as they are printed in a report ("14,189").
-  function figuresOf(calc) {
+  // Numbers the answer used, as they are printed in a report ("14,189"), and for an answer
+  // that was looked up its words, which tell the right row.
+  function figuresOf(data) {
     const out = new Set();
-    if (!calc) return out;
+    const calc = data.calculation;
+    if (!calc) {
+      const text = stripTags(data.answer);
+      for (const m of text.matchAll(/(?<![\d,.])\d[\d,]*(?:\.\d+)?/g)) {
+        const figure = m[0].replace(/,$/, "");
+        if (!/^(19|20)\d\d$/.test(figure)) out.add(figure);
+      }
+      return { numbers: out, words: new Set(wordsOf(text)) };
+    }
     for (const v of Object.values(calc.inputs)) {
       const text = stripTags(v);
       const cut = text.lastIndexOf(":");
@@ -693,17 +797,20 @@
         if (m[0].replace(/\D/g, "").length >= 3) out.add(m[0]);
       }
     }
-    return out;
+    return { numbers: out, words: null };
+  }
+
+  function finder(figures) {
+    const esc = figures.map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+    return new RegExp("(?<![\\d,.])(" + esc.join("|") + ")(?![\\d]|[,.]\\d)", "g");
   }
 
   // Passage text with the figures the answer used highlighted.
   function marked(text, figures) {
     const frag = document.createDocumentFragment();
     if (!figures.size) { frag.appendChild(document.createTextNode(text)); return frag; }
-    const esc = [...figures].map((f) => f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-    const re = new RegExp("(?<![\\d,.])(" + esc.join("|") + ")(?![\\d]|,\\d)", "g");
     let last = 0;
-    for (const m of text.matchAll(re)) {
+    for (const m of text.matchAll(finder([...figures]))) {
       frag.appendChild(document.createTextNode(text.slice(last, m.index)));
       frag.appendChild(el("mark", "", m[0]));
       last = m.index + m[0].length;
@@ -811,7 +918,7 @@
         div.appendChild(el("div", "text", stripTags(data.answer)));
       }
       if (data.verification) div.appendChild(checkBlock(data, hadContext));
-      if (data.citations.length) div.appendChild(sourcesBlock(data.citations, figuresOf(data.calculation)));
+      if (data.citations.length) div.appendChild(sourcesBlock(data.citations, figuresOf(data)));
     }
     if (data.trace) div.appendChild(traceBlock(data.trace, data.cached));
     addMsg(div);

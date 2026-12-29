@@ -326,7 +326,12 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
         return f"refused: {reply.get('reason')}"
     if case.expect == "verified" and label != "sec_verified":
         return f"labelled {label}"
-    return "" if case.has in answer else f"no {case.has}"
+    if case.has not in answer:
+        return f"no {case.has}"
+    cited = [c["text"] for c in reply.get("citations") or []]
+    if case.expect == "shown" and cited and not reply.get("calculation"):
+        return "" if case.has in " ".join(cited) else f"the source shown does not hold {case.has}"
+    return ""
 
 
 def check_site(site: Site) -> list[tuple[str, str]]:

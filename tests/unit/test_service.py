@@ -6,7 +6,7 @@ import pytest
 from finsight.llm import FakeLLM
 from finsight.prompts import REFUSAL, Message
 from finsight.schemas import AskRequest, Filters
-from finsight.service import AnswerService, Passage, split_context
+from finsight.service import AnswerService, Passage, _citations, split_context
 
 CTX = "Total net sales were $383,285 million in 2023.\n\nWe had about 161,000 employees."
 
@@ -361,3 +361,22 @@ def test_an_answer_names_the_years_it_leaves_out() -> None:
     assert result.answer.endswith("I found no figure for 2019 and 2020 in the reports I read.")
     covered = AskRequest(question="Casino revenue in 2021 and 2022?", context=context)
     assert "no figure" not in AnswerService(llm).answer(covered).answer
+
+
+def test_a_cited_passage_is_shown_whole_so_that_the_figure_can_be_checked() -> None:
+    passage = "Capital expenditures rose. " * 60 + "\nTransportation | 297 | 260"
+    [cited] = _citations("Transportation, 2025: $297 million [Source 1]", [Passage(passage, "X")])
+    assert cited.text == passage
+
+
+@pytest.mark.parametrize("before", [0, 3_000, 9_000])
+def test_a_very_long_text_is_cut_around_the_figure(before: int) -> None:
+    text = "a" * before + " in 2025: $1,297.5 million " + "b" * (9_000 - before)
+    [cited] = _citations("Sales, 2025: $1,297.5 million [Source 1]", [Passage(text, "pasted")])
+    assert "$1,297.5 million" in cited.text and len(cited.text) <= 4_006
+
+
+@pytest.mark.parametrize("answer", ["Risks are high [Source 1]", "Sales: $5 million [Source 1]"])
+def test_without_a_figure_to_find_the_beginning_is_shown(answer: str) -> None:
+    [cited] = _citations(answer, [Passage("word " * 2_000, "pasted")])
+    assert cited.text.startswith("word word") and cited.text.endswith("...")

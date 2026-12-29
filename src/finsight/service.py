@@ -836,9 +836,27 @@ def _citations(answer: str, passages: Sequence[Passage]) -> list[Citation]:
     for i in cited_sources(answer):
         if 1 <= i <= len(passages):
             p = passages[i - 1]
-            text = p.text if len(p.text) <= 400 else p.text[:400] + "..."
+            text = _around_the_figure(p.text, answer)
             out.append(Citation(tag=f"Source {i}", text=text, source=p.source))
     return out
+
+
+_LONGEST_CITED = 4000  # characters; a passage of a report has about 1,600, pasted text any number
+
+
+def _around_the_figure(text: str, answer: str) -> str:
+    """The passage as the visitor sees it. A long pasted text is cut to the part around the
+    first figure of the answer, so that the figure can always be checked."""
+    if len(text) <= _LONGEST_CITED:
+        return text
+    numbers = re.findall(r"\d[\d,]*(?:\.\d+)?", re.sub(r"\[Source[^\]]*\]", "", answer))
+    # Not a year, as long as there is another figure.
+    numbers.sort(key=lambda n: re.fullmatch(r"(?:19|20)\d\d", n) is not None)
+    found = (re.search(rf"(?<![\d,.]){re.escape(n)}(?!\d|[,.]\d)", text) for n in numbers)
+    at = next((m.start() for m in found if m), 0)
+    start = min(max(0, at - _LONGEST_CITED // 2), len(text) - _LONGEST_CITED)
+    end = start + _LONGEST_CITED
+    return ("..." if start else "") + text[start:end] + ("..." if end < len(text) else "")
 
 
 _STATE_SUFFIX = re.compile(r"\s*/[A-Za-z]+/?$")  # EDGAR's "/DE/", "/NEW/"

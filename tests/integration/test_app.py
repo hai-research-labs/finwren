@@ -115,6 +115,7 @@ def test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it(start: Start)
     for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
         assert "$1,250.5 million" in result["answer"]
         assert not result["refused"] and result["verification"] == "in_source"
+        assert "| 1,250.5 |" in result["citations"][0]["text"]
     assert ask(model("$1,100.4 million"), question)["reason"] == "wrong_cell"  # that is 2022
     total = start(lambda messages: from_the_table(messages, "Net income", "$1,250.5 million"))
     assert "1,250.5" not in ask(total, "What was Apple's net income in fiscal 2023?")["answer"]

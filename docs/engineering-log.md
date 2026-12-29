@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-29 · The source passage was cut off before the figure
+
+**Found by.** A question in the browser: Ross Stores spent $297 million on distribution, but the source passage under the answer did not show this number.
+**Symptom.** "Show the source passage" ended after 400 characters with "...". The figure stood at character 1,116, in a table below the text. Rows were shown as raw text, "Distribution and transportation | $ | 297 | $ | 260".
+**Cause.** `service.py` cut each cited passage to its first 400 characters, a limit from the time when only pasted text was read. The page highlighted figures only for calculations.
+**Change.** The whole passage is sent, to the page and over MCP. Only pasted text of more than 4,000 characters is cut, around the figure. The page shows rows as a table, highlights the figure in the row that has the words
+of the answer, and scrolls to it. The years stay above their columns.
+**Limits.** When a report puts a line between the heading of a table and its rows, the page shows two tables, whose columns may not line up.
+**Tests.** `test_the_source_shows_the_row_of_the_figure_as_a_table` in three screen sizes, and three tests in `test_service.py`.
+**Lesson.** The tests used passages of one or two sentences, so nothing was ever cut. The test passage is now as long as a real one.
+
 ## 2026-12-29 · Right figures of a part of a company were withheld
 
 **Found by.** The first run of the A1 development questions ([#127](https://github.com/hai-research-labs/finwren/issues/127)).
