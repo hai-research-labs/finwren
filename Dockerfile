@@ -46,7 +46,7 @@ RUN mkdir -p /weights/fastembed \
 ARG INDEX_REPO=yogasuhas/finsight-10k-index
 # Pinned dataset commit, so the image is reproducible. scripts/publish_index.py uploads
 # a rebuilt index and writes its commit here.
-ARG INDEX_REVISION=29b8c6099f67ca272c5553c37e39af4d848217a2
+ARG INDEX_REVISION=347ae29423df41f91e1c2f2155a0d322f6106a60
 RUN python -c "from huggingface_hub import snapshot_download as s; s('${INDEX_REPO}', repo_type='dataset', revision='${INDEX_REVISION}', local_dir='/weights/index', allow_patterns=['*.json', '*.jsonl', '*.npy'])"
 
 # ---------------------------------------------------------------- runtime ----
