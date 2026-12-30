@@ -3,12 +3,11 @@
 from __future__ import annotations
 
 import re
-from importlib.resources import files
 from pathlib import Path
 
 import pytest
 
-from finsight.brand import render
+from finsight.brand import site_pages
 from finsight.config import Settings
 from finsight.help.sections import (
     MAX_CHARS,
@@ -19,18 +18,10 @@ from finsight.help.sections import (
     read_page,
 )
 
-PAGES = {
-    "/": "index.html",
-    "/architecture": "how.html",
-    "/development": "story.html",
-    "/integrations": "connect.html",
-    "/performance": "status.html",
-}
 SETTINGS = Settings(
     product_name="Wrenly", site_url="https://site.test", repo_url="https://git.test/r"
 )
-STATIC = files("finsight") / "static"
-RENDERED = {p: render((STATIC / f).read_text("utf-8"), SETTINGS, p) for p, f in PAGES.items()}
+RENDERED = {p: t for p, t in site_pages(SETTINGS).items() if "</html>" in t}
 SECTIONS = load_sections(SETTINGS, RENDERED)
 INDEX = HelpIndex(SECTIONS)
 

@@ -16,14 +16,13 @@ import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict, dataclass, field
-from importlib.resources import files
 from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
 from finsight import __version__
-from finsight.brand import manifest, media_type, pictures, product_id, render
+from finsight.brand import PAGE_FILES, manifest, media_type, pictures, product_id, site_pages
 from finsight.config import Settings, get_settings
 from finsight.help import routes as help_routes
 from finsight.help.sections import load_sections
@@ -302,28 +301,14 @@ def create_app(
         keep_help_days=settings.help_retention_days,
     )
     ids = Identity(load_secret(db_file.with_name("identity.key") if db_file else None))
-    # The pages by address, and the addresses they had before, so old links still work.
-    page_files = {
-        "/": "index.html",
-        "/architecture": "how.html",
-        "/development": "story.html",
-        "/integrations": "connect.html",
-        "/performance": "status.html",
-        "/site.css": "site.css",
-        "/theme.js": "theme.js",
-        "/help.js": "help.js",
-    }
+    pages = site_pages(settings)
+    # Addresses that the pages had before, so old links still work.
     old_paths = {
         "/how-it-works": "/architecture",
         "/story": "/development",
         "/connect": "/integrations",
         "/use-from-claude": "/integrations",
         "/status": "/performance",
-    }
-    static = files("finsight").joinpath("static")
-    pages = {
-        path: render(static.joinpath(name).read_text(encoding="utf-8"), settings, path)
-        for path, name in page_files.items()
     }
 
     @app.middleware("http")
@@ -338,7 +323,7 @@ def create_app(
     def moved(target: str) -> Callable[[], RedirectResponse]:
         return lambda: RedirectResponse(target, status_code=301)
 
-    for path, name in page_files.items():
+    for path, name in PAGE_FILES.items():
         if name.endswith(".html"):
             app.add_api_route(path, page(path), methods=["GET"], include_in_schema=False)
     for old, target in old_paths.items():
@@ -423,7 +408,7 @@ def create_app(
 
     help_endpoint = help_routes.build_endpoint(
         settings,
-        load_sections(settings, {p: pages[p] for p, n in page_files.items() if ".html" in n}),
+        load_sections(settings, {p: pages[p] for p, n in PAGE_FILES.items() if ".html" in n}),
         held_companies,
         meter,
         visitor,

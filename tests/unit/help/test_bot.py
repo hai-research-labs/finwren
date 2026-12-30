@@ -33,7 +33,7 @@ def ask(says: str, question: str = "How many seconds does an answer take?") -> R
 
 
 def test_an_answer_links_to_what_it_cites() -> None:
-    llm = FakeLLM("**About 21 seconds** [2]. Most of it is reading [1][2].")
+    llm = FakeLLM("**About 21 seconds** [4]. Most of it is reading [3][4].")
     reply = bot(llm).reply("How many seconds does an answer take?")
     assert reply.kind == "answer" and reply.reason is None
     assert [(k.title, k.page, k.url) for k in reply.links] == [
@@ -135,7 +135,7 @@ def test_only_a_written_answer_counts_towards_the_limit() -> None:
 
 
 def test_a_short_question_is_searched_with_the_one_before() -> None:
-    llm = FakeLLM("About 21 seconds [1].")
+    llm = FakeLLM("About 21 seconds [3].")  # after the two parts of the guide
     before = ["Is it free?", "How many seconds does an answer take?"]
     assert bot(llm).reply("and why?", before).links[0].url == "/performance"
     assert "- Is it free?" in llm.calls[0][-1]["content"]

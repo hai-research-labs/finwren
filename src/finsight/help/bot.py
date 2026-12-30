@@ -1,9 +1,9 @@
 """The help chat: answers questions about the product from its own pages (finsight.help.sections).
 
 A large model of an outside provider writes the answer. What it may say is held by code:
-it sees only the sections that the search found, must cite them, and an answer with a number
-or an address that they do not hold is not shown. Without the model (no key, a limit, the
-provider down) the visitor gets the matching sections themselves.
+it sees only our guide and the sections that the search found, must cite them, and an answer with
+a number or an address that they do not hold is not shown. Without the model (no key, a limit,
+the provider down) the visitor gets the matching sections themselves.
 
 Figures of companies belong to the main chat, where they are checked, so such a question is
 sent there.
@@ -132,15 +132,17 @@ class HelpBot:
             return Reply("main_chat", SENT_TO_MAIN)
         # "And how much?" says too little to search with.
         short = len(words(question)) < 3 and previous
-        found = self._index.search(f"{previous[-1]} {question}" if short else question)
+        search = f"{previous[-1]} {question}" if short else question
+        found = self._index.search(search)
         if self._llm is None:
             return _sections(found, "off")
         if not allowed():
             return _sections(found, "limit")
         if not self._calls.acquire(blocking=False):
             return _sections(found, "busy")
+        material = self._index.material(search)
         try:
-            prompt = self._prompt(question, previous, last_answer, found)
+            prompt = self._prompt(question, previous, last_answer, material)
             text = self._llm.generate(prompt, self._params).text
         except Exception:  # the provider is down, or the key's own limit is reached
             log.exception("the help chat's model gave no answer")
@@ -151,7 +153,7 @@ class HelpBot:
             return Reply("main_chat", SENT_TO_MAIN)
         if NOT_FOUND in text:
             return _sections(found, "not_found")
-        return _checked(text, found, question) or _sections(found, "unchecked")
+        return _checked(text, material, question) or _sections(found, "unchecked")
 
     def _about_a_company(self, question: str) -> bool:
         return (

@@ -157,7 +157,7 @@ def test_the_help_chat_covers_no_control_of_the_main_chat(page: Page) -> None:
     ask(page, "What was Apple's total net sales in fiscal 2023?")
     size = page.viewport_size
     assert size is not None
-    for name in ("#question", "#send", "#newchat", "#ctxtoggle", "#filter"):
+    for name in ("#question", "#send", "#newchat", "#ctxtoggle", "#filter", "#theme"):
         page.locator(name).click(trial=True)  # fails when something else would be clicked
     page.locator("#question").fill("What was")
     button = page.locator(".help-open")
@@ -165,11 +165,14 @@ def test_the_help_chat_covers_no_control_of_the_main_chat(page: Page) -> None:
         expect(button).to_be_hidden()  # no room beside the page: it leaves while one types
     else:
         place, main = button.bounding_box(), page.locator("main").bounding_box()
-        assert place and main and place["x"] + place["width"] <= main["x"] + 18
+        assert place and main and place["x"] >= main["x"] + main["width"] - 18
     page.locator("#question").blur()
     open_help(page)
     box = page.locator(".help-box").bounding_box()
     assert box and box["x"] >= 0 and box["y"] >= 0
+    if size["width"] > 1100:  # the conversation and its field stay free
+        place = page.locator("#question").bounding_box()
+        assert place and place["x"] + place["width"] <= box["x"]
     assert box["x"] + box["width"] <= size["width"] and box["y"] + box["height"] <= size["height"]
 
 

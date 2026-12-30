@@ -72,6 +72,7 @@ Training data, test sets, scoring and delivery. Visitors never meet it, so it ha
 |---|---|---|
 | Training data | `data/companies.py` `data/corpus.py` `data/loaders.py` `data/questions.py` `data/sft.py` `data/show_work.py` | `unit/data/test_corpus.py` `unit/data/test_loaders.py` `unit/data/test_questions.py` `unit/data/test_sft.py` `unit/data/test_show_work.py` `test_the_largest_companies_once_each` |
 | Test sets and scoring | `evals/breakdown.py` `evals/comparison.py` `evals/diagnosis.py` `evals/heldout.py` `evals/judge.py` `evals/scoring.py` `evals/search.py` `evals/traps.py` | `unit/evals/test_breakdown.py` `unit/evals/test_build_breakdown.py` `unit/evals/test_comparison.py` `unit/evals/test_diagnosis.py` `unit/evals/test_heldout.py` `unit/evals/test_judge.py` `unit/evals/test_scoring.py` `unit/evals/test_search.py` `unit/evals/test_traps.py` |
+| The 50 questions of the help chat, asked of the real model | `evals/help_chat.py` `scripts/eval_help.py` | `unit/evals/test_help_chat.py` |
 | No test data in the training data | `evals/leakage.py` | `unit/evals/test_leakage.py` |
 | Published experiments | `evals/experiments.py` | `unit/evals/test_experiments.py` |
 | Hugging Face: pages, and publishing the library | `scripts/publish_index.py` `scripts/build_experiments.py` | `unit/test_huggingface.py` |

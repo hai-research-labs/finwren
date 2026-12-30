@@ -19,25 +19,28 @@ reports. The model is a setting, with a second one for when the first is down.
 **What holds it.** Code, not trust in the model:
 - The search reads the pages as they are served, so the help and the pages cannot disagree. Short answers to common
   questions are in one file, `help/guide.md`.
-- The model sees at most six sections and must cite them. An answer without a valid citation, or with a number or a
+- The model sees the guide and at most five more sections, and must cite them. An answer without a valid citation, or with a number or a
   web address that the sections do not hold, is not shown.
 - A question about a company's figures goes to the main chat, where figures are checked.
 - Without a key, at a limit, or when the provider is down, the visitor gets the matching sections.
 **Search.** By keywords, with a short list of what visitors say ("price", "login", "llm"). A few hundred short texts
-whose words we know need no embeddings. 26 everyday questions are a test: the right section is among the first four.
-They were written together with the guide, so they show that nothing broke, not how good the search is for new questions.
-**The window.** One script adds it to every page, at the bottom left. Its conversation is its own and stays when the
+whose words we know need no embeddings. For 26 everyday questions
+the right section is among the first four, but they were written together with the guide. Of 37 questions written later,
+the search missed three common ones, such as "how can i report a mistake". The guide is short, so the model now always
+gets all of it, and the search chooses only among the pages and documents. The 50 questions of `docs/help-questions.tsv`
+test the written answers (`scripts/eval_help.py`); that needs the real model and has not been run yet.
+**The window.** One script adds it to every page, at the bottom right, where the open window lies over the
+list of companies and not over the conversation. Its conversation is its own and stays when the
 visitor changes the page. A question about a company can be handed to the main chat with one click, and is never asked
 there without it. On small screens the button leaves while a visitor types in the main chat. A browser test found that it came
-back too early: a tap on "New chat" ended the typing, the button returned under the finger and took the tap. It now
+back too early: a tap on "New chat", which was below it then, ended the typing, and the button returned under the finger and took the tap. It now
 waits half a second.
 **Storage.** The meter counts the large model's tokens and what the provider charged, apart from our own model.
 The text of help questions is kept for 30 days to see what the pages do not answer, and goes with `DELETE /me`.
-**Limits.** The check compares numbers and addresses, not the meaning of a sentence. A test of the written answers
-and the page for the operator follow.
+**Limits.** The check compares numbers and addresses, not the meaning of a sentence. The page for the operator follows.
 **Tests.** `unit/help/test_bot.py`, `unit/help/test_sections.py`, `test_the_help_chat_answers_from_the_pages_and_is_metered`,
 `test_the_limits_of_the_help_chat`, `test_the_help_chat_works_without_a_key_a_provider_or_the_database`,
-`browser/test_help_chat.py`.
+`browser/test_help_chat.py`, `unit/evals/test_help_chat.py`.
 
 ## 2026-12-30 · The average number of shares was averaged once more
 

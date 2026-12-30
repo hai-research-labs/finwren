@@ -1,4 +1,4 @@
-// The help chat: a small window at the bottom left of every page that answers questions about
+// The help chat: a small window at the bottom right of every page that answers questions about
 // the product (POST /help, finsight.help). It keeps its own conversation, in this tab only, and
 // touches the main chat in one case: a question about a company can be handed over to it.
 (() => {

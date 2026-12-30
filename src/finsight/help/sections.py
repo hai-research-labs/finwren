@@ -182,6 +182,8 @@ _SAME = {
     "github": "source code repository",
     "api": "mcp code",
     "bug": "problem issue",
+    "mistake": "problem issue",
+    "error": "problem issue",
     "feedback": "problem idea issue",
     "roadmap": "next plan",
     "future": "next plan",
@@ -216,6 +218,12 @@ class HelpIndex:
         # The guide is written for visitors; the log is long and about faults.
         weights = {"Guide": 1.5, LOG: 0.8}
         self._weight = np.array([weights.get(s.page, 1.0) for s in self.sections])
+
+    def material(self, question: str) -> list[Section]:
+        """What the model reads: the whole guide, which is short and answers most questions
+        however they are worded, and the sections of the pages and documents that fit best."""
+        guide = [s for s in self.sections if s.guide]
+        return guide + [s for s in self.search(question, k=8) if not s.guide][:5]
 
     def search(self, question: str, k: int = 6) -> list[Section]:
         """The best sections; what the product is, for a question without a word of its own

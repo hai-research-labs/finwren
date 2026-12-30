@@ -25,6 +25,17 @@ def product_id(settings: Settings) -> str:
     return re.sub(r"[^a-z0-9]+", "-", settings.product_name.lower()).strip("-")
 
 
+# The pages of the site by address, and the files they use.
+PAGE_FILES = {
+    "/": "index.html",
+    "/architecture": "how.html",
+    "/development": "story.html",
+    "/integrations": "connect.html",
+    "/performance": "status.html",
+    "/site.css": "site.css",
+    "/theme.js": "theme.js",
+    "/help.js": "help.js",
+}
 MEDIA_TYPES = {"svg": "image/svg+xml", "png": "image/png", "ico": "image/x-icon"}
 
 
@@ -143,3 +154,12 @@ def render(page: str, settings: Settings, path: str = "/") -> str:
     for key, value in values.items():
         page = page.replace("{{" + key + "}}", value)
     return page
+
+
+def site_pages(settings: Settings) -> dict[str, str]:
+    """Each file of PAGE_FILES by its address, as served."""
+    static = files("finsight") / "static"
+    return {
+        path: render((static / name).read_text(encoding="utf-8"), settings, path)
+        for path, name in PAGE_FILES.items()
+    }
