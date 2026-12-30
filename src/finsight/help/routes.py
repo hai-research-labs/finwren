@@ -35,6 +35,7 @@ class HelpRequest(BaseModel):
     previous: list[HelpText] = Field(
         default=[], max_length=3, description="This visitor's last questions, oldest first"
     )
+    last_answer: str = Field(default="", max_length=2_000)
 
 
 def build_help_llm(settings: Settings) -> LLM | None:
@@ -93,7 +94,7 @@ def build_endpoint(
             )
 
         try:
-            reply = bot.reply(body.question, body.previous, allowed)
+            reply = bot.reply(body.question, body.previous, body.last_answer, allowed)
         except Exception:
             entry.ended("failed", "new")
             raise

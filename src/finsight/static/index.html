@@ -1222,6 +1222,22 @@
     showNewest("instant");
   }
   if (chat.pending) ask(chat.pending.question, chat.pending.context, chat.pending.since, chat.pending.id);
+
+  // A question about a company that a visitor typed in the help chat (help.js), here or on
+  // another page. While an answer is being written it only waits in the field.
+  const HANDED_OVER = "finsight.ask";
+  function takeOver(question) {
+    try {
+      question = question || sessionStorage.getItem(HANDED_OVER);
+      sessionStorage.removeItem(HANDED_OVER);
+    } catch (e) {}
+    if (!question) return;
+    if (!ctxwrap.hidden) ctxtoggle.click();  // it is about the report, not about pasted text
+    prefill(question);
+    if (!send.disabled) form.requestSubmit();
+  }
+  addEventListener(HANDED_OVER, (e) => takeOver(e.detail));
+  takeOver();
 </script>
 </body>
 </html>

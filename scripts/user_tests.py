@@ -472,11 +472,13 @@ def check_site(site: Site) -> list[tuple[str, str]]:
     found.append(("the chat page has all its controls", f"without {lost}" if lost else ""))
 
     shared = re.search(r'"og:image" content="https?://[^/"]+([^"]+)"', text)
-    pictures = ["/theme.js", "/favicon.ico", "/brand/logo.svg", "/brand/logo-dark.svg"]
+    pictures = ["/theme.js", "/help.js", "/favicon.ico", "/brand/logo.svg", "/brand/logo-dark.svg"]
     pictures += [shared[1]] if shared else []
     lost = [name for name in pictures if site.call(name)[0] != 200]
     wrong = f"without {lost}" if lost else "" if shared else "no picture for a shared link"
-    found.append(("the theme, the logo, the icon and the picture for shared links", wrong))
+    found.append(
+        ("the theme, the help chat, the logo, the icon and the picture for shared links", wrong)
+    )
 
     question = "What was Boeing's total revenue in 2022?"
     first, again = (site.ask(question)[1] for _ in range(2))

@@ -9,13 +9,13 @@ except `share.svg`, whose line of text needs the font Inter.
 |---|---|
 | `static/brand/logo.svg` `logo-dark.svg` | top of every page and of the README, on a light and a dark background |
 | `static/brand/icon.svg` `favicon.ico` | browser tab: the bird alone, because the letters are too small to read there |
+| `static/brand/bird.svg` `bird-dark.svg` | the help chat: the bird alone, cut out along its outline, on a light and a dark background |
 | `static/brand/apple-touch-icon.png` | home screen of an iPhone or iPad |
 | `static/brand/icon-192.png` `icon-512.png` | home screen of an Android phone; the smaller one also in AI assistants that show an icon for a connected service (MCP) |
 | `static/brand/share.png` | the picture shown when a link to the site is shared, 1200 x 630 |
 | `share.svg` | the drawing that `share.png` is made from |
 | `app-icon.svg` `circle-icon.svg` | profile pictures: square, and round where a site cuts a circle |
 | `compact-badge.svg` | a small mark on slides or documents |
-| `bird.svg` `bird-dark.svg` | the bird alone, on a light and a dark background |
 
 ## A new logo
 

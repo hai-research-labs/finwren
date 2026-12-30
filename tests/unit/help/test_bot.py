@@ -141,6 +141,14 @@ def test_a_short_question_is_searched_with_the_one_before() -> None:
     assert "- Is it free?" in llm.calls[0][-1]["content"]
 
 
+def test_the_last_answer_explains_a_follow_up_and_supports_nothing() -> None:
+    llm = FakeLLM("It takes 99 seconds [1].")
+    before = ["How many seconds does an answer take?"]
+    reply = bot(llm).reply("what does that mean?", before, "It takes 99 seconds.")
+    assert "not a source:\nIt takes 99 seconds." in llm.calls[0][-1]["content"]
+    assert (reply.kind, reply.reason) == ("sections", "unchecked")
+
+
 def test_no_more_than_a_few_calls_at_one_time() -> None:
     go, inside = threading.Event(), threading.Semaphore(0)
 

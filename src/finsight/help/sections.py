@@ -18,6 +18,7 @@ from finsight.brand import render
 from finsight.config import Settings
 
 DOCUMENTS = ("README.md", "docs/product.md", "docs/data.md", "docs/engineering-log.md")
+LOG = "Engineering log"
 MAX_CHARS = 1_600  # a longer section is cut between its lines
 
 
@@ -213,7 +214,7 @@ class HelpIndex:
         self.sections = [s for s in sections if words(s.text)]
         self._bm25 = BM25Okapi([words(f"{s.title} " * 3 + s.text) for s in self.sections])
         # The guide is written for visitors; the log is long and about faults.
-        weights = {"Guide": 1.5, "Engineering log": 0.8}
+        weights = {"Guide": 1.5, LOG: 0.8}
         self._weight = np.array([weights.get(s.page, 1.0) for s in self.sections])
 
     def search(self, question: str, k: int = 6) -> list[Section]:

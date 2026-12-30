@@ -26,12 +26,18 @@ reports. The model is a setting, with a second one for when the first is down.
 **Search.** By keywords, with a short list of what visitors say ("price", "login", "llm"). A few hundred short texts
 whose words we know need no embeddings. 26 everyday questions are a test: the right section is among the first four.
 They were written together with the guide, so they show that nothing broke, not how good the search is for new questions.
+**The window.** One script adds it to every page, at the bottom left. Its conversation is its own and stays when the
+visitor changes the page. A question about a company can be handed to the main chat with one click, and is never asked
+there without it. On small screens the button leaves while a visitor types in the main chat. A browser test found that it came
+back too early: a tap on "New chat" ended the typing, the button returned under the finger and took the tap. It now
+waits half a second.
 **Storage.** The meter counts the large model's tokens and what the provider charged, apart from our own model.
 The text of help questions is kept for 30 days to see what the pages do not answer, and goes with `DELETE /me`.
-**Limits.** The check compares numbers and addresses, not the meaning of a sentence. The window on the pages, a test of
-the written answers, and the page for the operator follow.
+**Limits.** The check compares numbers and addresses, not the meaning of a sentence. A test of the written answers
+and the page for the operator follow.
 **Tests.** `unit/help/test_bot.py`, `unit/help/test_sections.py`, `test_the_help_chat_answers_from_the_pages_and_is_metered`,
-`test_the_limits_of_the_help_chat`, `test_the_help_chat_works_without_a_key_a_provider_or_the_database`.
+`test_the_limits_of_the_help_chat`, `test_the_help_chat_works_without_a_key_a_provider_or_the_database`,
+`browser/test_help_chat.py`.
 
 ## 2026-12-30 · The average number of shares was averaged once more
 
