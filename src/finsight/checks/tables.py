@@ -200,6 +200,10 @@ _ASIDE = re.compile(
 )
 
 
+# "Total stores beginning of period | 1,308 | 1,264"
+_AT_THE_START = re.compile(r"\b(?:beginning|start|opening)\b", re.IGNORECASE)
+
+
 def _larger(row: str, item: str) -> bool:
     """The row "Subscription and support" is not the item "Support", but more than it."""
     parts = re.split(r"\band\b|&|,", row.lower())
@@ -249,6 +253,8 @@ def misplaced(
             found = _column_years(row, claim.value, report_year(sources[i]))
             if not found:
                 break
+            if _AT_THE_START.search(row.label) and not _AT_THE_START.search(claim.label):
+                found = {year - 1 for year in found}  # the figure at the end of the year before
             possible |= found
         else:
             if claim.year not in possible:

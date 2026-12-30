@@ -9,6 +9,18 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The number of stores at the start of a year was given for its end
+
+**Found by.** Work on #152: "How many stores did Ulta Beauty have at the end of fiscal 2022?" was answered with 1,308.
+**Symptom.** 1,308 is the number at the start of that year. At its end there were 1,355.
+**Cause.** The table has the rows "Total stores beginning of period | 1,308 | 1,264" and "Total stores end of period | 1,355 | 1,308". The model took 1,308 from one of them, and the year check found it under 2022 in the
+first row.
+**Change.** A figure in a row for the beginning of a period counts as the one of the year before, unless the answer itself says "beginning".
+**Result.** The wrong answer is withheld. Of 2,940 right figures 5 are stopped by mistake, as before.
+**Limits.** The answer is withheld, not corrected: the model still reads the wrong cell.
+**Tests.** `test_the_figure_at_the_start_of_a_year_is_the_one_of_the_year_before`, and the question itself in the user tests.
+**Lesson.** The answer had been called right after the release without a look at the report's table.
+
 ## 2026-12-30 · The figure of an older report was shown for a later year
 
 **Found by.** The review of v0.5.8: "What was Verizon's total debt in 2023?" was answered with $150,868 million (#152).

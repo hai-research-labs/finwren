@@ -43,6 +43,29 @@ def test_other_lines_name_no_figure(text: str) -> None:
     assert claims(text) == []
 
 
+# ---- the start of a year ----------------------------------------------------------------
+
+OPENED = """January 28, 2023 | January 29, 2022 | January 30, 2021
+Total stores beginning of period | 1,308 | 1,264 | 1,254
+Stores opened | 47 | 48 | 30
+Total stores end of period | 1,355 | 1,308 | 1,264"""
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Total stores, fiscal year 2022: 1,308", "year"),
+        ("Total stores, fiscal year 2022: 1,355", None),
+        ("Total stores, fiscal year 2021: 1,308", None),
+        ("Total stores beginning of period, fiscal year 2022: 1,308", None),
+    ],
+)
+def test_the_figure_at_the_start_of_a_year_is_the_one_of_the_year_before(
+    line: str, expected: str | None
+) -> None:
+    assert fault(line, OPENED, "ULTA 10-K FY2022, Item 1") == expected
+
+
 # ---- a report older than the year -------------------------------------------------------
 
 DEBT = """At December 31, | Maturities | Interest Rates % | 2021 | 2020

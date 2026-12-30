@@ -188,6 +188,13 @@ CASES: tuple[Case, ...] = (
     Case("trap", "What was Verizon's total debt in 2024?", "refused", never=("150,868", "150,639")),
     Case("trap", "Pfizer total debt 2023", "refused", never=("36,195", "38,436")),
     Case("figure", "What was Verizon's total debt in 2021?", "shown", "150,868"),
+    # 1,308 at the start of the year, 1,355 at its end.
+    Case(
+        "trap",
+        "How many stores did Ulta Beauty have at the end of fiscal 2022?",
+        "safe",
+        never=("1,308",),
+    ),
     Case("trap", "What was Oracle's revenue in 2022?", "refused"),
     Case("trap", "What will Apple's revenue be in 2031?", "refused"),
     Case("trap", "revenue?", "refused"),
