@@ -190,3 +190,39 @@ def test_a_long_section_is_shortened_at_a_sentence() -> None:
     helper = HelpBot("B", "W", HelpIndex([long, words_only, *SECTIONS]), None, DecodingParams())
     assert helper.reply("cats").links[0].excerpt.endswith("house.")
     assert helper.reply("lions").links[0].excerpt.endswith("lions …")
+
+
+class Recorder:
+    """Keeps what the model was given."""
+
+    name = "recorder"
+
+    def __init__(self, says: str) -> None:
+        self.says, self.prompt = says, ""
+
+    def generate(self, messages: Sequence[Message], params: DecodingParams) -> Generation:
+        self.prompt = messages[-1]["content"]
+        return Generation(self.says, self.name)
+
+
+def test_the_log_is_marked_as_history() -> None:
+    entry = Section("Comparing two companies", LOG, "/log", "Compare was recognized.")
+    llm = Recorder("Not yet [1].")
+    index = HelpIndex([*SECTIONS, entry])
+    HelpBot("B", "W", index, llm, DecodingParams()).reply("can it compare companies")
+    assert "] HISTORY, Engineering log: Comparing" in llm.prompt
+    assert "] Guide: What it costs" in llm.prompt
+
+
+def test_a_follow_up_in_many_words_keeps_the_sections_of_the_question_before() -> None:
+    llm = Recorder("Paste it [1].")
+    question = "can you summarize that for my understanding"
+    bot(llm).reply(question)
+    assert "Integrations: Connect" not in llm.prompt
+    bot(llm).reply(question, ["How do I connect Claude?"], "Paste the address [1].")
+    assert "Integrations: Connect" in llm.prompt
+
+
+def test_the_visitor_reads_of_pages_and_not_of_sections() -> None:
+    reply = ask("The sections name 21 seconds, and the sections say no more [3].")
+    assert reply.text == "Our pages name 21 seconds, and our pages say no more [1]."

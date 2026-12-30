@@ -36,11 +36,13 @@ built	what happens if a release is broken	answer	back/roll/previous
 built	where does it run	answer	AWS/EC2/server
 built	who made it	answer	Yoga Suhas
 built	is the code open source?	answer	MIT/public
+built	what is the performance claim of finwren?	answer	429+19
 built	what comes next	answer	agent/compar/quarterly/chart
 follow-up	and does that need a credit card?	answer/sections	free/no account/-	is it free?
 follow-up	what if it isn't?	answer/sections	passage/check/-	what does SEC verified mean?
 follow-up	how long does that take?	answer	one to two minutes/1-2 minutes/1–2 minutes/two minutes	how do i add a company?
 follow-up	and for older years?	answer	year	how do i add a company?
+follow-up	can you summarize for my understanding?	answer	429/19	what is the performance claim of finwren?
 follow-up	why not a bigger one?	answer/sections	processor/memory/server/-	which model do you use?
 unknown	how many people work at FinWren?	sections/answer	-
 unknown	what is your phone number	sections	-

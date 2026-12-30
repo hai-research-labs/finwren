@@ -1,4 +1,4 @@
-"""The 50 questions of the help chat and their scoring."""
+"""The questions of the help chat and their scoring."""
 
 from __future__ import annotations
 
@@ -21,8 +21,8 @@ QUESTIONS = load((PROJECT_ROOT / "docs" / "help-questions.tsv").read_text("utf-8
 FREE = HelpQuestion("use", "Is it free?", ("answer",), (("free", "no cost"), ("account",)))
 
 
-def test_the_file_holds_fifty_different_questions() -> None:
-    assert len({q.question for q in QUESTIONS}) == len(QUESTIONS) == 50
+def test_the_file_holds_different_questions() -> None:
+    assert len({q.question for q in QUESTIONS}) == len(QUESTIONS) >= 50
     assert {k for q in QUESTIONS for k in q.kinds} <= {
         "answer",
         "sections",
@@ -93,10 +93,14 @@ def test_the_script_asks_and_keeps_every_answer(
     with ModelServer(answer=answer) as server:
         run(monkeypatch, tmp_path, server.url, "--model", "a/b")
         follow_ups = [b for _, _, b in server.requests if "Your last answer" in str(b)]
-    assert len(follow_ups) == 5
+    assert len(follow_ups) == sum(bool(q.previous) for q in QUESTIONS)
     lines = (tmp_path / "eval" / "r" / "predictions.jsonl").read_text("utf-8").splitlines()
     rows = [json.loads(line) for line in lines]
-    assert len(rows) == 50 and rows[1]["problem"] == "" and rows[1]["model"] == "openrouter:a/b"
+    assert (
+        len(rows) == len(QUESTIONS)
+        and rows[1]["problem"] == ""
+        and rows[1]["model"] == "openrouter:a/b"
+    )
     assert "What the model was given" in (tmp_path / "eval" / "r" / "answers.md").read_text("utf-8")
     printed = capsys.readouterr().out
     assert "total: " in printed and "USD" in printed

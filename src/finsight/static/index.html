@@ -12,6 +12,9 @@
   main { flex:1; }
   .intro { padding:22px 0 4px; }
   .intro h1 { font-size:26px; line-height:1.25; letter-spacing:-.02em; margin:0 0 8px; }
+  .intro h1 img { height:34px; width:auto; margin-right:10px; vertical-align:-5px; }
+  .intro h1 .dark, [data-theme="dark"] .intro h1 .light { display:none; }
+  [data-theme="dark"] .intro h1 .dark { display:inline; }
   .intro p { color:var(--muted); margin:0 0 6px; max-width:860px; }
   .intro p b { color:var(--fg); font-weight:600; }
   .intro .tagline { color:var(--head); font-size:19px; font-weight:600; margin:0 0 6px; }
@@ -176,7 +179,7 @@
 
 <main class="wrap">
   <section class="intro">
-    <h1>{{product}}</h1>
+    <h1><img class="light" src="/brand/bird.svg" alt=""><img class="dark" src="/brand/bird-dark.svg" alt="">{{product}}</h1>
     <p class="tagline">Answers from SEC filings you can verify.</p>
     <p>Ask about any US public company's annual report (Form 10-K, filed with the SEC).</p>
   </section>

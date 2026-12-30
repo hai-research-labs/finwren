@@ -47,7 +47,7 @@ reports. The model is a setting, with a second one for when the first is down.
 whose words we know need no embeddings. For 26 everyday questions
 the right section is among the first four, but they were written together with the guide. Of 37 questions written later,
 the search missed three common ones, such as "how can i report a mistake". The guide is short, so the model now always
-gets all of it, and the search chooses only among the pages and documents. The 50 questions of `docs/help-questions.tsv`
+gets all of it, and the search chooses only among the pages and documents. The questions of `docs/help-questions.tsv`
 test the written answers (`scripts/eval_help.py`), with the real model.
 **First run with the real model** (Claude Haiku 5.5): 48 of 50 as wanted, 5 of 5 follow-ups, and all 50 answers were read
 against the pages. No made-up fact was found. Wrong were: "can it compare apple and microsoft side by side" and "does it
@@ -56,6 +56,13 @@ about what the product can do. Weak were: the reason for the model ("why not a b
 broken release, which only long texts held, and "the sections" as a word that no visitor understands. The rule now names
 the difference, the guide has a part on each of the two subjects, and the log is no longer offered when nothing was found
 ("what is your phone number" had led to an entry on Adobe).
+**Second run and a visitor's test.** One answer was now false: "Yes, FinWren can compare two companies side by side". It
+came from an entry of this log on how such questions are recognized, and the log tells what happened on a date, not what
+the product can do today. Its parts are now marked as history, and the other sections are right when they differ. A
+question about the measured accuracy got no number, because the guide only pointed to the Performance page; it now
+holds the main results, and a test compares them with the README. A follow-up that asked for a summary of that answer
+got one of the whole product, because the search saw only those words; it now also searches with the question before. Both
+are among the test questions, which are 52 now. "The sections", which the model still wrote once, is replaced in code.
 **The window.** One script adds it to every page, at the bottom right, where the open window lies over the
 list of companies and not over the conversation. Its conversation is its own and stays when the
 visitor changes the page. A question about a company can be handed to the main chat with one click, and is never asked

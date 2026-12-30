@@ -182,6 +182,7 @@ _SAME = {
     "github": "source code repository",
     "api": "mcp code",
     "bug": "problem issue",
+    "performance": "accurate accuracy result",
     "mistake": "problem issue",
     "error": "problem issue",
     "feedback": "problem idea issue",
@@ -219,11 +220,15 @@ class HelpIndex:
         weights = {"Guide": 1.5, LOG: 0.8}
         self._weight = np.array([weights.get(s.page, 1.0) for s in self.sections])
 
-    def material(self, question: str) -> list[Section]:
+    def material(self, question: str, before: str = "") -> list[Section]:
         """What the model reads: the whole guide, which is short and answers most questions
-        however they are worded, and the sections of the pages and documents that fit best."""
+        however they are worded, and the sections of the pages and documents that fit best.
+        `before`: the last question, which a follow-up ("can you summarize that?") may be about."""
         guide = [s for s in self.sections if s.guide]
-        return guide + [s for s in self.search(question, k=8) if not s.guide][:5]
+        fit = [s for s in self.search(question, k=8) if not s.guide][:5]
+        if before:
+            fit += [s for s in self.search(before, k=8) if not (s.guide or s in fit)][:3]
+        return guide + fit
 
     def search(self, question: str, k: int = 6) -> list[Section]:
         """The best sections; what the product is, for a question without a word of its own

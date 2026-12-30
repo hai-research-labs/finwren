@@ -490,6 +490,11 @@ def test_the_page_holds_only_what_is_needed_to_ask(page: Page) -> None:
     )
     expect(footer).not_to_contain_text("Limitations")
     expect(page.locator(".intro li")).to_have_count(0)
+    assert footer.evaluate("e => getComputedStyle(e).borderTopWidth") == "0px"
+    bird = page.locator(".intro h1 img:visible")
+    expect(bird).to_have_attribute("src", "/brand/bird.svg")
+    page.locator("#theme").select_option("dark")
+    expect(bird).to_have_attribute("src", "/brand/bird-dark.svg")
 
 
 def test_an_unknown_company_can_be_added_inside_the_chat(page: Page) -> None:

@@ -56,8 +56,8 @@ nav a:hover { color:var(--fg); background:var(--bg); }
 nav a[aria-current="page"] { color:var(--accent); background:var(--accent-soft); }
 
 .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
-footer { border-top:1px solid var(--line); margin-top:36px; padding:16px 0 36px; }
-footer p { font-size:12px; color:var(--muted); line-height:1.7; margin:0 0 8px; }
+footer { margin-top:20px; padding:0 0 28px; text-align:center; }
+footer p { font-size:12px; color:var(--muted); line-height:1.7; margin:0; }
 
 @media (max-width:600px) {
   nav a { padding:6px 7px; font-size:13px; }

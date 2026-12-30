@@ -9,6 +9,7 @@ import pytest
 
 from finsight.brand import site_pages
 from finsight.config import Settings
+from finsight.data.sft import numbers_in
 from finsight.help.sections import (
     MAX_CHARS,
     HelpIndex,
@@ -17,6 +18,7 @@ from finsight.help.sections import (
     read_document,
     read_page,
 )
+from finsight.paths import PROJECT_ROOT
 
 SETTINGS = Settings(
     product_name="Wrenly", site_url="https://site.test", repo_url="https://git.test/r"
@@ -82,6 +84,13 @@ def test_everyday_questions_find_their_section(question: str, title: str) -> Non
     assert any(t.startswith(title) for t in found), found
 
 
+def test_the_results_in_the_guide_are_those_of_the_readme() -> None:
+    guide = next(s for s in INDEX.sections if s.title.startswith("How accurate it is"))
+    readme = (PROJECT_ROOT / "README.md").read_text("utf-8").split("## Results")[1]
+    stated = set(numbers_in(guide.text))
+    assert {"429", "530", "19", "51"} <= stated <= set(numbers_in(readme.split("\n## ")[0]))
+
+
 def test_a_question_that_fits_nothing_gets_the_introduction() -> None:
     for question in ("", "???", "xyzzy", "你好"):
         assert INDEX.search(question)[0].title == "What Wrenly is"
@@ -123,7 +132,6 @@ def test_without_the_documents_the_pages_and_the_guide_are_enough(tmp_path: Path
 def test_the_image_holds_the_documents() -> None:
     """The documents are read from FINSIGHT_HELP_DIR in the image, where the project is not."""
     from finsight.help.sections import DOCUMENTS
-    from finsight.paths import PROJECT_ROOT
 
     dockerfile = (PROJECT_ROOT / "Dockerfile").read_text("utf-8")
     allowed = (PROJECT_ROOT / ".dockerignore").read_text("utf-8").splitlines()

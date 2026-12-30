@@ -19,7 +19,7 @@ Standard figures (revenue, net income, assets, debt, cash flow, dividends), rati
 Link: /architecture#flow
 
 ## What it cannot do
-It does not cover quarterly reports (10-Q), news, share prices, market value, forecasts or companies that file no 10-K, such as most foreign companies. It answers about one company at a time and cannot compare companies yet. It does not give investment advice and does not say whether to buy or sell. The search sometimes misses the right passage, and then the question is declined.
+It cannot compare companies side by side yet, such as Apple with Microsoft: ask about each one separately. It does not know share prices, market values, news or forecasts. It does not cover quarterly reports (10-Q) or companies that file no 10-K, such as most foreign companies. It does not give investment advice and does not say whether to buy or sell. The search sometimes misses the right passage, and then the question is declined.
 Link: /architecture#limits
 
 ## The labels: SEC verified, not SEC verified, withheld
@@ -42,8 +42,8 @@ Link: /architecture#routing
 Every number of an answer must stand in the passage it cites, or be calculated from numbers that do. A calculator written in code does the arithmetic, not the model. Standard figures are compared with the company's SEC data, and the year and the row of a table are checked. An answer that fails a check is withheld. The checks do not catch every mistake, so please check answers that are not SEC verified.
 Link: /architecture#flow
 
-## How accurate it is
-Accuracy is measured on test sets with known answers, and the results are published, also the weak ones. The Performance page gives the current numbers for reading, declining, searching and the whole path from question to answer.
+## How accurate it is, with the numbers
+With the right passages given, the model answered 429 of 530 number questions correctly, on 40 companies that were not in its training data. When the passages did not hold the answer, it invented a number in 13 of 93 cases, against 70 before the training. Finding the right passage is the weaker part: on FinanceBench, a public test set, the whole path from search to answer got 19 of 51 number questions right, and declined or withheld 25. Of the 26 answers shown, 19 were right. Questions about text are often declined. All results, also the weak ones, are published on the Performance and Architecture pages.
 Link: /performance
 
 ## How long an answer takes
