@@ -402,3 +402,40 @@ def test_an_adjusted_figure_is_not_compared_with_the_reported_one() -> None:
     # The inputs of a calculation name what they are, whatever is asked.
     calc = f"Inputs:\nA = {answer}\nFormula: A * 2\nAnswer: $10,128.2 million [Source 1]"
     assert not cross_check(calc, FACTS, adjusted).ok
+
+
+@pytest.mark.parametrize(
+    ("question", "offered"),
+    [
+        ("What was Amazon's US net income in FY2017?", "Amazon Com Inc's net income in 2017"),
+        (
+            "What was Amazon's net income?",
+            "Amazon Com Inc's net income in 2017",
+        ),  # the last one filed
+        ("What was Amazon's US net income in 2031?", "Amazon Com Inc's net income in 2017"),
+        ("Amazon's US net income from 2013 to 2017", "Amazon Com Inc's net income in 2017"),
+        ("What was Amazon's inventory of books in FY2017?", None),  # not in the SEC data here
+        ("What are Amazon's main risks?", None),
+        ("How does Amazon use cash flow hedges in 2017?", None),
+    ],
+)
+def test_a_question_that_can_be_answered_is_offered(question: str, offered: str | None) -> None:
+    result = service(NOT_FOUND).answer(AskRequest(question=question))
+    assert result.refused and not result.from_sec
+    assert result.suggestions == ([f"What was {offered}?"] if offered else [])
+
+
+def test_an_answer_without_a_source_is_written_again_next_time() -> None:
+    app = service("Amazon sells many things.")
+    app.cache_size = 8
+    question = AskRequest(question="What does Amazon sell in the net income of 2017?")
+    assert app.answer(question).reason == "missing_citation"
+    assert not app.answer(question).cached
+    app.llm = FakeLLM(NOT_FOUND)
+    assert not app.answer(question).cached and app.answer(question).cached
+
+
+def test_pasted_text_is_not_shown_again() -> None:
+    request = AskRequest(question="What was net income in 2017?", context="Net income was high.")
+    result = service(NOT_FOUND).answer(request)
+    assert result.refused and not result.passages and not result.suggestions

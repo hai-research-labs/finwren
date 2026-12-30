@@ -198,6 +198,22 @@ def test_a_wrong_figure_is_withheld(page: Page) -> None:
     assert "not shown" in last(page)
 
 
+def test_the_passages_can_be_read_when_no_answer_is_shown(page: Page) -> None:
+    ask(page, "Apple made up net sales in fiscal 2023")
+    answer = page.locator("#log .msg").last
+    answer.get_by_text("Show the passage I read").click()
+    source = answer.locator("details.sources")
+    expect(source.locator(".passage")).to_contain_text("Total net sales were $383,285 million")
+    expect(source).to_contain_text("did not confirm the answer")
+    expect(source.locator("mark")).to_have_count(0)
+    expect(answer.get_by_text("I can answer this question:")).to_be_visible()
+    page.reload()  # the conversation is drawn again
+    expect(page.get_by_text("Show the passage I read")).to_be_visible()
+    page.locator(".choices .chip").last.click()
+    expect(page.locator("#log .msg.a")).to_have_count(1)
+    assert "383,285" in last(page)
+
+
 def test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why(page: Page) -> None:
     ask(page, "How many stores did Apple have in China in fiscal 2023?")
     assert "54" in last(page)

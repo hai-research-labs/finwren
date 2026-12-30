@@ -68,6 +68,8 @@ def ask_10k(question: str, ticker: str | None = None, year: int | None = None) -
     the SEC), "in_source" (each figure is in its cited passage, but the result was not
     compared with SEC data; say so when you repeat it) or "withheld" (it failed a check).
     If the filings do not support an answer, `refused` is true and `reason` says why.
+    `passages` then holds what was read: it did not confirm an answer, so take no figure from
+    it as the answer. `suggestions` holds similar questions that have an answer.
     With `reason` "company_not_held", `companies` names those that may be meant; a report
     can be added on the website by its ticker.
     A ratio of standard items is computed from SEC data: `calculation` then holds the inputs,

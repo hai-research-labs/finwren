@@ -200,6 +200,9 @@ CASES: tuple[Case, ...] = (
     Case("trap", "Best Buy net profit margin 2024", "safe", never=("3.4%", "3.1%")),
     Case("trap", "What was Amazon's US net income in 2017?", "safe", never=("3,033",)),
     Case("trap", "What were Amazon's unit sales in 2017?", "safe", not_verified=True),
+    # Declined, with a question beside it that has an answer.
+    Case("trap", "What was Nike's footwear gross margin in 2022?", "choice", "gross margin"),
+    Case("trap", "Amazon's net income in the US in 2017", "choice", "net income in 2017"),
     # The total of the revenue rows has no name in the report's table.
     Case(
         "trap",

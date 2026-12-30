@@ -9,6 +9,18 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A question without an answer was a dead end
+
+**Found by.** An outside review of the site (#120), and tries on staging.
+**Symptom.** "What was Nike's footwear gross margin in 2022?" and "What was Amazon's US net income in 2017?" got "The answer was not found" and a tip. The passages that were read could not be opened, and the gross margin of the whole
+company, which the site can answer, was not offered. An answer held back because the model had named no source was also stored, so the same question failed again each time.
+**Change.** (1) The passages can be opened under an answer that was not found or is not shown. No figure in them is marked, and a line above them says that they did not confirm the answer. (2) The site offers a similar question that has
+an answer: the standard item named in the question, for the year asked or the nearest one with a filed value, and for a part of the company over several years the question for the last year. A question is offered only when its figure
+is there. (3) An answer without a source is not stored. AI assistants get the same over MCP.
+**Limits.** Questions about text, such as risks, get no other question. The offered question can be about the whole company where a part was asked; it says so in its words. For text pasted by the visitor nothing is offered.
+**Tests.** `test_a_question_that_can_be_answered_is_offered`, `test_without_an_answer_the_passages_and_a_question_that_works_are_given`, `test_a_part_over_several_years_leads_to_the_question_for_one_year`,
+`test_the_passages_can_be_read_when_no_answer_is_shown`, `test_an_answer_without_a_source_is_written_again_next_time`.
+
 ## 2026-12-30 · The theme could not be chosen
 
 **Found by.** A request for a choice between system, light and dark. Until then the pages followed the device only.

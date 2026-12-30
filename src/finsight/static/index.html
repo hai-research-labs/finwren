@@ -533,7 +533,8 @@
     }
     if (data.reason === "model_refused") {
       if (yearSpan(question) > 2) {
-        return "Each annual report covers at most three fiscal years, so a range this long cannot be answered at once. Ask about one year at a time, for example \u201c" + oneYear(question) + "\u201d.";
+        return "Each annual report covers at most three fiscal years, so a range this long cannot be answered at once. Ask about one year at a time"
+          + (data.suggestions && data.suggestions.length ? "." : ", for example \u201c" + oneYear(question) + "\u201d.");
       }
       return "The answer was not found in the passages read from the report." + (data.from_sec ? " " + data.answer : "");
     }
@@ -552,7 +553,7 @@
 
   function refusalHint(data, question) {
     question = question || "";
-    if (yearSpan(question) > 2 || data.from_sec) return null;
+    if (yearSpan(question) > 2 || data.from_sec || (data.suggestions && data.suggestions.length)) return null;
     if (data.reason !== "model_refused" && !NOT_VERIFIED.has(data.reason)) return null;
     if (DESCRIPTIVE.test(question) && !NUMERIC.test(question)) {
       return "Questions that ask for a description, such as risks or strategy, are often declined for now. Questions about a number the report states, such as total revenue in one fiscal year, work best.";
@@ -560,7 +561,7 @@
     const tips = [];
     if ((question.match(/\b(?:19|20)\d{2}\b|\bFY\s?\d{2}\b/gi) || []).length !== 1) tips.push("name one fiscal year, for example \u201cin fiscal 2022\u201d");
     if (/\bprofits?\b|\bbottom line\b|\bearn(?:ed|s)?\b/i.test(question)) tips.push("use the report's own term, for example \u201cnet income\u201d rather than \u201cprofit\u201d");
-    if (!tips.length) return "The search may have missed the right passage. Open \u201cHow this answer was made\u201d to see which passages were read.";
+    if (!tips.length) return "The search may have missed the right passage.";
     return "Tip: " + tips.join(", and ") + ".";
   }
 
@@ -634,9 +635,12 @@
     return wrap;
   }
 
-  function sourcesBlock(citations, figures) {
+  // `read`: passages that were read for an answer that is not shown; they confirm no figure.
+  function sourcesBlock(citations, figures, read) {
     const d = el("details", "sources");
-    d.appendChild(el("summary", "", citations.length === 1 ? "Show the source passage" : "Show the " + citations.length + " source passages"));
+    const several = citations.length > 1 ? citations.length + " " : "", s = several ? "s" : "";
+    d.appendChild(el("summary", "", read ? "Show the " + several + "passage" + s + " I read" : "Show the " + several + "source passage" + s));
+    if (read) d.appendChild(el("div", "note", read));
     for (const c of citations) {
       const p = el("div", "src");
       p.appendChild(el("b", "", c.tag + " \u00b7 " + c.source));
@@ -937,6 +941,8 @@
     if (refused) {
       div.appendChild(el("div", "text", refusalText(data, question, hadContext)));
       if (data.suggestions && data.suggestions.length) {
+        // Beside a list of passages the choices are other questions, not readings of this one.
+        if (data.passages && data.passages.length) div.appendChild(el("div", "hint", data.suggestions.length > 1 ? "I can answer these questions:" : "I can answer this question:"));
         const row = el("div", "choices");
         for (const q of data.suggestions) {
           const b = el("button", "chip", q);
@@ -955,6 +961,11 @@
         div.appendChild(place);
         // After a reload the answer is drawn before the server has said whether it can add reports.
         loadable.then((can) => { if (can) inlineLoad(place, reports); });
+      }
+      if (data.passages && data.passages.length) {
+        div.appendChild(sourcesBlock(data.passages, { numbers: new Set(), words: null },
+          data.verification === "withheld" ? "What I read did not confirm the answer that was written, so it is not shown."
+            : "I found no answer to the question in what I read."));
       }
     } else {
       const head = data.calculation ? headline(data.answer) : null;

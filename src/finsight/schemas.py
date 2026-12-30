@@ -138,6 +138,8 @@ class CompanyChoice(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     citations: list[Citation]
+    # What was read of the report when no answer is shown. It supports no figure.
+    passages: list[Citation] = []
     refused: bool
     reason: str | None
     # None when no answer was written (question declined, or nothing found).
@@ -159,7 +161,8 @@ class AskResponse(BaseModel):
     # What to send as `previous` with the next question. Not always this question: after
     # "why did it fall?" a follow-up is still about the company and item before it.
     carried: str | None = None
-    # Versions of an ambiguous question, or of one with a misspelt company, to choose from.
+    # Versions of an ambiguous question, or of one with a misspelt company, to choose from;
+    # after an answer that was not found or is not shown, a similar question that has one.
     suggestions: list[str] = []
     # The report that has to be added before the question can be answered.
     missing_report: ReportName | None = None

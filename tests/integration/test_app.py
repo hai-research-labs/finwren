@@ -20,6 +20,7 @@ from tests.integration.conftest import Start
 from tests.integration.sec_site import SecSite
 
 NET_SALES = "What was Apple's total net sales in fiscal 2023?"
+NOT_FOUND = "Insufficient verified data in the provided sources."
 
 
 def ask(client: TestClient, question: str, **more: Any) -> dict[str, Any]:
@@ -126,10 +127,49 @@ def test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown(start: 
     assert "54" in ask(client, STORES)["answer"]  # the report for this year is held
 
 
+REVENUE_2023 = "What was Apple Inc.'s total revenue in 2023?"
+
+
+def test_without_an_answer_the_passages_and_a_question_that_works_are_given(start: Start) -> None:
+    for reply, reason in (
+        (NOT_FOUND, "model_refused"),
+        ("Net sales of phones in Texas, 2023: $999,999 million [Source 1]", "ungrounded_numbers"),
+        ("The company sells phones in Texas.", "missing_citation"),
+    ):
+        client = start(lambda _, reply=reply: reply)
+        question = "What were Apple's sales by phone shops in 2023?"
+        for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+            assert (result["refused"], result["reason"]) == (True, reason)
+            assert not result["citations"] and "999,999" not in json.dumps(result)
+            assert any("Total net sales were" in p["text"] for p in result["passages"])
+            assert result["suggestions"] == [REVENUE_2023]
+        answered = ask(start(), result["suggestions"][0])  # the question it offers has an answer
+        assert "383,285" in answered["answer"] and not answered["passages"]
+
+
+def test_a_part_over_several_years_leads_to_the_question_for_one_year(start: Start) -> None:
+    client = start(lambda _: NOT_FOUND)
+    result = ask(client, "Apple's iPhone revenue from 2021 to 2023")
+    first, second = result["suggestions"]
+    assert "200,583" in ask(client, first)["answer"]  # from the report's tags
+    assert second == REVENUE_2023
+
+
+def test_without_the_sec_no_other_question_is_offered(start: Start, sec: SecSite) -> None:
+    client = start(lambda _: NOT_FOUND)
+    sec.down = True
+    result = ask(client, "What were Apple's sales by phone shops in 2023?")
+    assert result["refused"] and result["passages"] and not result["suggestions"]
+
+
 def test_a_hopeless_question_is_answered_at_once_with_the_reason(start: Start) -> None:
     client = start(lambda _: "Total net sales, 2023: $383,285 million [Source 1]")
     for question, words, offered in (
-        ("What was Apple's revenue on Mars in 2023?", 'fiscal 2023 does not mention "Mars"', []),
+        (
+            "What was Apple's revenue on Mars in 2023?",
+            'fiscal 2023 does not mention "Mars"',
+            [REVENUE_2023],
+        ),
         (
             "What will Apple's revenue be in 2060?",
             "past results",
