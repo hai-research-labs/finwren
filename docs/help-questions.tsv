@@ -42,6 +42,7 @@ follow-up	and does that need a credit card?	answer/sections	free/no account/-	is
 follow-up	what if it isn't?	answer/sections	passage/check/-	what does SEC verified mean?
 follow-up	how long does that take?	answer	one to two minutes/1-2 minutes/1–2 minutes/two minutes	how do i add a company?
 follow-up	and for older years?	answer	year	how do i add a company?
+follow-up	tell me in %	answer	81+37	how accurate are you?
 follow-up	can you summarize for my understanding?	answer	429/19	what is the performance claim of finwren?
 follow-up	why not a bigger one?	answer/sections	processor/memory/server/-	which model do you use?
 unknown	how many people work at FinWren?	sections/answer	-

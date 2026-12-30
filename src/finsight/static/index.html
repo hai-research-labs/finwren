@@ -11,13 +11,12 @@
   body { min-height:100vh; display:flex; flex-direction:column; }
   main { flex:1; }
   .intro { padding:22px 0 4px; }
-  .intro h1 { font-size:26px; line-height:1.25; letter-spacing:-.02em; margin:0 0 8px; }
-  .intro h1 img { height:34px; width:auto; margin-right:10px; vertical-align:-5px; }
+  .intro h1 { display:flex; align-items:center; gap:12px; font-size:26px; line-height:1.25; letter-spacing:-.02em; margin:0 0 8px; }
+  .intro h1 img { height:40px; width:auto; }
   .intro h1 .dark, [data-theme="dark"] .intro h1 .light { display:none; }
   [data-theme="dark"] .intro h1 .dark { display:inline; }
   .intro p { color:var(--muted); margin:0 0 6px; max-width:860px; }
   .intro p b { color:var(--fg); font-weight:600; }
-  .intro .tagline { color:var(--head); font-size:19px; font-weight:600; margin:0 0 6px; }
   .stats { list-style:none; margin:14px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; }
   .stats li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; font-size:12.5px; color:var(--muted); line-height:1.4; }
   .statnote { font-size:12.5px; margin:8px 0 0 !important; }
@@ -179,8 +178,7 @@
 
 <main class="wrap">
   <section class="intro">
-    <h1><img class="light" src="/brand/bird.svg" alt=""><img class="dark" src="/brand/bird-dark.svg" alt="">{{product}}</h1>
-    <p class="tagline">Answers from SEC filings you can verify.</p>
+    <h1><img class="light" src="/brand/bird.svg" alt=""><img class="dark" src="/brand/bird-dark.svg" alt="">Answers from SEC filings you can verify.</h1>
     <p>Ask about any US public company's annual report (Form 10-K, filed with the SEC).</p>
   </section>
 

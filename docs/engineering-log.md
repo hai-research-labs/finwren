@@ -62,7 +62,12 @@ the product can do today. Its parts are now marked as history, and the other sec
 question about the measured accuracy got no number, because the guide only pointed to the Performance page; it now
 holds the main results, and a test compares them with the README. A follow-up that asked for a summary of that answer
 got one of the whole product, because the search saw only those words; it now also searches with the question before. Both
-are among the test questions, which are 52 now. "The sections", which the model still wrote once, is replaced in code.
+were added to the test questions. "The sections", which the model still wrote once, is replaced in code.
+**Third run:** 51 of 52, all answers read, none false. The one that failed began with "Section 8 gives the usual reasons":
+the check read 8 as a number without a source and held the answer back. The rule now names that wording. A visitor's
+"tell me in %" was held back for a similar reason: the shares were right, but no page stated them. The guide now gives
+each result with its share, a test calculates them again, and the question is the 53rd of the test. The name stood twice at
+the top of the main page, so the heading is now what the product does, with the bird.
 **The window.** One script adds it to every page, at the bottom right, where the open window lies over the
 list of companies and not over the conversation. Its conversation is its own and stays when the
 visitor changes the page. A question about a company can be handed to the main chat with one click, and is never asked

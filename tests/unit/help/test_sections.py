@@ -87,7 +87,10 @@ def test_everyday_questions_find_their_section(question: str, title: str) -> Non
 def test_the_results_in_the_guide_are_those_of_the_readme() -> None:
     guide = next(s for s in INDEX.sections if s.title.startswith("How accurate it is"))
     readme = (PROJECT_ROOT / "README.md").read_text("utf-8").split("## Results")[1]
-    stated = set(numbers_in(guide.text))
+    shares = re.findall(r"(\d+) of (\d+)[a-z ]* \((\d+)%\)", guide.text)
+    assert len(shares) == guide.text.count("%") == 6
+    assert all(round(100 * int(part) / int(of)) == int(share) for part, of, share in shares)
+    stated = set(numbers_in(re.sub(r"\(\d+%\)", "", guide.text)))
     assert {"429", "530", "19", "51"} <= stated <= set(numbers_in(readme.split("\n## ")[0]))
 
 

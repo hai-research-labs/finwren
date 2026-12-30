@@ -491,6 +491,8 @@ def test_the_page_holds_only_what_is_needed_to_ask(page: Page) -> None:
     expect(footer).not_to_contain_text("Limitations")
     expect(page.locator(".intro li")).to_have_count(0)
     assert footer.evaluate("e => getComputedStyle(e).borderTopWidth") == "0px"
+    # The header holds the name, so the page does not repeat it below.
+    expect(page.locator(".intro h1")).to_have_text("Answers from SEC filings you can verify.")
     bird = page.locator(".intro h1 img:visible")
     expect(bird).to_have_attribute("src", "/brand/bird.svg")
     page.locator("#theme").select_option("dark")

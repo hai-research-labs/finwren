@@ -43,7 +43,7 @@ Every number of an answer must stand in the passage it cites, or be calculated f
 Link: /architecture#flow
 
 ## How accurate it is, with the numbers
-With the right passages given, the model answered 429 of 530 number questions correctly, on 40 companies that were not in its training data. When the passages did not hold the answer, it invented a number in 13 of 93 cases, against 70 before the training. Finding the right passage is the weaker part: on FinanceBench, a public test set, the whole path from search to answer got 19 of 51 number questions right, and declined or withheld 25. Of the 26 answers shown, 19 were right. Questions about text are often declined. All results, also the weak ones, are published on the Performance and Architecture pages.
+With the right passages given, the model answered 429 of 530 number questions (81%) correctly, on 40 companies that were not in its training data. When the passages did not hold the answer, it invented a number in 13 of 93 cases (14%), against 70 of 93 (75%) before the training. Finding the right passage is the weaker part: on FinanceBench, a public test set, the whole path from search to answer got 19 of 51 number questions (37%) right, and declined or withheld 25 of 51 (49%). Of the answers shown, 19 of 26 (73%) were right. Questions about text are often declined. All results, also the weak ones, are published on the Performance and Architecture pages.
 Link: /performance
 
 ## How long an answer takes
