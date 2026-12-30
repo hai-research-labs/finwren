@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Ask questions about a US company's annual report (10-K). {{product}} answers with the figure and the passage it came from, or says the report does not contain it.">
 <title>{{product}} · ask a US company's annual report</title>
+{{head}}
 <link rel="stylesheet" href="/site.css">
 <style>
   body { min-height:100vh; display:flex; flex-direction:column; }
@@ -40,6 +41,7 @@
   .chip { font:inherit; font-size:12.5px; padding:5px 11px; border-radius:999px; border:1px solid var(--line); background:var(--bg); color:var(--fg); cursor:pointer; }
   #newchat { margin-bottom:10px; }
   .chip:hover:enabled { border-color:var(--accent); color:var(--accent); }
+  .chip[aria-pressed="true"] { border-color:var(--accent); color:var(--accent); }
   .chip:disabled { opacity:.55; cursor:default; }
   .row { display:flex; gap:8px; }
   textarea, input { width:100%; font:inherit; color:var(--fg); background:var(--bg); padding:9px 11px; border:1px solid var(--line); border-radius:9px; }
@@ -165,6 +167,11 @@
       <a href="/integrations">Integrations</a>
       <a href="/performance">Performance</a>
     </nav>
+    <select id="theme" aria-label="Theme" title="Theme">
+      <option value="">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
   </div>
 </header>
 
@@ -251,6 +258,7 @@
   const ctxwrap = document.getElementById("ctxwrap");
   const ctxtoggle = document.getElementById("ctxtoggle");
   let canLoad = false;
+  let loadable;  // canLoad, once the server has said so
 
   // The conversation survives moving to another page of the site and back:
   // it is kept in sessionStorage (this tab only, cleared when the tab closes),
@@ -280,6 +288,7 @@
     off_topic: "Declined: not about an annual report",
     share_price: "Not in an annual report",
     no_sources: "Company not found",
+    company_not_held: "Company not in the list",
     model_refused: "Not found",
     ungrounded_numbers: "Withheld: a figure is not in the source",
     missing_citation: "Withheld: no source for the answer",
@@ -290,6 +299,9 @@
     no_item: "What about this company?",
     several_companies: "One company at a time",
     not_filed: "Not filed yet",
+    no_report: "Report not in the list",
+    not_mentioned: "Not mentioned",
+    future_year: "Not known yet",
     xbrl_mismatch: "Withheld: differs from the company's SEC data",
     other_year: "Withheld: not the year you asked for",
     wrong_cell: "Withheld: figure of another year or row",
@@ -361,13 +373,15 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) loadLibrary(); });
 
   // ---- add a company by ticker (sidebar, and inside the chat) -----------------
-  fetch("/companies").then(r => r.json()).then(f => {
+  loadable = fetch("/companies").then(r => r.json()).then(f => {
     canLoad = !!f.enabled;
     document.getElementById("addbox").hidden = !canLoad;
     renderCompanies();
-  }).catch(() => {});
+    return canLoad;
+  }).catch(() => false);
 
-  function tickerLoader(formEl, inputEl, yearEl, buttonEl, statusEl) {
+  // `questionFor(ticker)`: the question that waits for this company's report, if any.
+  function tickerLoader(formEl, inputEl, yearEl, buttonEl, statusEl, questionFor = () => null) {
     function say(text, cls) {
       statusEl.className = "addstatus" + (cls ? " " + cls : "");
       statusEl.textContent = text;
@@ -376,7 +390,11 @@
       say("Ready: " + displayName(st.company) + ", fiscal " + st.fiscal_year + ". ", "ok");
       const go = el("button", "linkbtn", "Ask about it");
       go.type = "button";
-      go.addEventListener("click", () => prefill("What was " + displayName(st.company) + "'s total revenue in fiscal " + st.fiscal_year + "?"));
+      go.addEventListener("click", () => {
+        const waiting = questionFor(st.ticker);
+        prefill(waiting || "What was " + displayName(st.company) + "'s total revenue in fiscal " + st.fiscal_year + "?");
+        if (waiting && !send.disabled) form.requestSubmit();
+      });
       statusEl.appendChild(go);
       // Show the new company in the list rather than leave it somewhere in A-Z order.
       filterEl.value = st.ticker;
@@ -718,9 +736,29 @@
 
   const wordsOf = (text) => [...new Set(text.toLowerCase().match(/[a-z]{3,}/g) || [])];
 
-  function inlineLoad(div) {
+  // `reports`: those the question may need, each with the question to ask once it is there.
+  function inlineLoad(div, reports) {
     const box = el("div", "inline-load");
-    box.appendChild(el("div", "", "Is the company missing? Add it by its stock ticker:"));
+    let chosen = reports.length === 1 ? reports[0] : null;
+    box.appendChild(el("div", "", reports.length > 1
+      ? "Choose the company, then add its report to ask about it (1\u20132 minutes):"
+      : chosen
+      ? "Add " + (chosen.fiscal_year ? "this" : "its latest") + " report to ask about it (1\u20132 minutes):"
+      : "Is the company missing? Add it by its stock ticker:"));
+    const choices = el("div", "choices");
+    for (const r of reports.length > 1 ? reports : []) {
+      const b = el("button", "chip", r.company + " (" + r.ticker + ")");
+      b.type = "button";
+      b.setAttribute("aria-pressed", "false");
+      b.addEventListener("click", () => {
+        for (const other of choices.children) other.setAttribute("aria-pressed", String(other === b));
+        chosen = r;
+        fill();
+        btn.focus();
+      });
+      choices.appendChild(b);
+    }
+    if (choices.children.length) box.appendChild(choices);
     const f = el("form", "addform");
     f.style.marginTop = "6px";
     const input = el("input");
@@ -740,7 +778,12 @@
     box.appendChild(f);
     const st = el("span", "addstatus");
     box.appendChild(st);
-    tickerLoader(f, input, year, btn, st);
+    function fill() {
+      input.value = chosen.ticker;
+      year.value = chosen.fiscal_year || "";
+    }
+    if (chosen) fill();
+    tickerLoader(f, input, year, btn, st, (ticker) => chosen && chosen.ticker === ticker ? chosen.question : null);
     div.appendChild(box);
   }
 
@@ -825,6 +868,7 @@
     "SEC figures": "SEC figures", "SEC cross-check": "SEC comparison", "SEC data": "SEC data",
     "report tags": "Report tags", "clarify": "Clarify", "SEC filings": "SEC filings",
     "year check": "Year check", "table check": "Table check",
+    "reports held": "Reports held", "companies": "SEC's list of companies", "names": "Names in the report",
   };
 
   function seconds(ms) {
@@ -904,7 +948,14 @@
       }
       const hint = refusalHint(data, question);
       if (hint) div.appendChild(el("div", "hint", hint));
-      if (data.reason === "no_sources" && !hadContext && canLoad) inlineLoad(div);
+      const reports = data.missing_report
+        ? [{ ...data.missing_report, question: data.interpreted || question }] : data.companies || [];
+      if (reports.length || (data.reason === "no_sources" && !hadContext)) {
+        const place = el("div");
+        div.appendChild(place);
+        // After a reload the answer is drawn before the server has said whether it can add reports.
+        loadable.then((can) => { if (can) inlineLoad(place, reports); });
+      }
     } else {
       const head = data.calculation ? headline(data.answer) : null;
       if (data.series) {

@@ -52,6 +52,7 @@ SERIES = {
         ("safe", ANSWER, ""),
         ("safe", {**ANSWER, "answer": "Net income: $920 million"}, "no 820"),
         ("choice", {**REFUSAL, "suggestions": ["Net income 820"]}, ""),
+        ("choice", {**REFUSAL, "companies": [{"company": "820 Inc", "ticker": "E"}]}, ""),
         ("choice", REFUSAL, "offers []"),
     ],
 )
@@ -64,6 +65,14 @@ def test_what_is_wrong_with_a_reply(
 def test_a_figure_that_misleads_is_wrong_even_in_a_refusal(ut: Any) -> None:
     case = ut.Case("g", "q", "safe", never=("820",))
     assert ut.problem(case, 200, ANSWER) == ut.problem(case, 200, FILED) == "shows 820"
+
+
+def test_a_hopeless_question_must_not_reach_the_model(ut: Any) -> None:
+    case = ut.Case("g", "q", "refused", at_once=True)
+    reply = {"answer": "No.", "refused": True, "trace": {"steps": [{"name": "search"}]}}
+    assert ut.problem(case, 200, reply) == ""
+    reply["trace"] = {"steps": [{"name": "search"}, {"name": "model"}]}
+    assert ut.problem(case, 200, reply) == "the model was asked"
 
 
 def test_a_label_that_would_mislead(ut: Any) -> None:

@@ -118,6 +118,7 @@ def test_library_company_gets_its_newer_filing() -> None:
     [
         ("Unknown ticker: ZZZZ", "No US listed company"),
         ("No 10-K found for X (fiscal year None)", "no annual report"),
+        ("No 10-K found for X (fiscal year 2026)", "for fiscal 2026 was found"),
         ("GET https://sec.gov -> HTTP 503", "could not be reached"),
     ],
 )

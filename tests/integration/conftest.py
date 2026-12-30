@@ -100,7 +100,7 @@ def settings(
         library_dir=tmp_path / "index",
         qdrant_url="http://qdrant:6333" if request.param == "qdrant" else "",
         min_similarity=0.0,
-        sec_edgar_user_agent="finWren tests tests@example.com",
+        sec_edgar_user_agent="FinWren tests tests@example.com",
         rate_limit_per_minute=1000,
         company_loads_per_hour=100,
         database_file=tmp_path / "state" / "finsight.db",

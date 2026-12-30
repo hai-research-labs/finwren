@@ -12,10 +12,10 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from finsight.checks import calculator
 from finsight.checks.guardrails import (
@@ -27,6 +27,7 @@ from finsight.checks.guardrails import (
     check_output,
     cited_sources,
 )
+from finsight.checks.mentions import names_in, not_mentioned
 from finsight.checks.tables import Claim, Fault, misplaced
 from finsight.checks.units import as_printed, in_asked_unit, in_printed_scale
 from finsight.llm import LLM, DecodingParams
@@ -34,6 +35,7 @@ from finsight.ops.tracing import Tracer
 from finsight.prompts import AnswerFormat, build_messages
 from finsight.rag.normalize import (
     clarify_margin,
+    correct_names,
     correct_spelling,
     name_words,
     suggest_companies,
@@ -44,12 +46,15 @@ from finsight.schemas import (
     AskResponse,
     CalculationInfo,
     Citation,
+    CompanyChoice,
     Filters,
+    ReportName,
     TracePassage,
     Verification,
 )
 
 if TYPE_CHECKING:
+    from finsight.rag.directory import ListedCompanies
     from finsight.sec.asked import Asked
     from finsight.sec.parts import PartsLookup
     from finsight.sec.series import SeriesLookup
@@ -85,6 +90,30 @@ def split_context(context: str, max_passages: int = 6) -> list[Passage]:
     return [Passage(text=c, source="pasted context") for c in chunks]
 
 
+class Answering:
+    """One question on its way to an answer, in two parts, so that only a question that needs
+    the model has to wait for it."""
+
+    def __init__(self, work: Generator[None, None, AskResponse]) -> None:
+        self._work = work
+
+    def before_model(self) -> AskResponse | None:
+        """The answer when it needs no model, else None: call with_model() next."""
+        return self._go_on()
+
+    def with_model(self) -> AskResponse:
+        answer = self._go_on()
+        assert answer is not None  # the work pauses once only
+        return answer
+
+    def _go_on(self) -> AskResponse | None:
+        try:
+            next(self._work)
+        except StopIteration as done:
+            return cast(AskResponse, done.value)
+        return None
+
+
 @dataclass
 class AnswerService:
     llm: LLM
@@ -99,6 +128,7 @@ class AnswerService:
     # Multi-year questions answered from SEC XBRL data (None = off; they are declined).
     series: SeriesLookup | None = None
     parts: PartsLookup | None = None  # figures of segments, products and regions
+    listed: ListedCompanies | None = None  # to suggest a company that the library lacks
     # Check each standard figure of an answer against the company's SEC XBRL
     # data before it is shown (finsight.sec.xbrl_check). Needs `series` for SEC access.
     xbrl_check: bool = False
@@ -109,14 +139,6 @@ class AnswerService:
         default_factory=OrderedDict, init=False, repr=False
     )
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
-
-    def is_stored(self, req: AskRequest) -> bool:
-        """True if this question was answered before and is still in the cache."""
-        if self.cache_size <= 0:
-            return False
-        req, _ = self._normalized(req)
-        with self._lock:
-            return _cache_key(req) in self._cache
 
     def _normalized(self, req: AskRequest) -> tuple[AskRequest, str | None]:
         """The request with misspelt finance terms corrected and what a follow-up leaves out
@@ -129,7 +151,8 @@ class AnswerService:
             from finsight.rag.retriever import name_variants  # rag imports this module
 
             names = [v for t, c in companies.items() for v in name_variants(t, c) if " " not in v]
-        question, _ = correct_spelling(req.question, keep, names)
+        question = correct_names(req.question, self._full_names())
+        question, _ = correct_spelling(question, keep, names)
         if req.previous and companies and not req.context and not req.filters:
             from finsight.rag.followup import complete
 
@@ -137,6 +160,13 @@ class AnswerService:
         changed = question != req.question
         req = req.model_copy(update={"question": question, "previous": None})
         return req, question if changed else None
+
+    def _full_names(self) -> list[tuple[str, str]]:
+        """(ticker, name without "Inc.") of the companies of the library."""
+        from finsight.rag.retriever import short_name  # rag imports this module
+
+        companies = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
+        return [(ticker, short_name(name)) for ticker, name in companies.items()]
 
     def _similar_companies(self, req: AskRequest) -> list[str]:
         """For a question that names no listed company: the same question with each listed
@@ -148,6 +178,42 @@ class AnswerService:
             return []  # the company is known; its filing does not hold the answer
         names = [[v.title() for v in name_variants(t, c)] for t, c in companies.items()]
         return suggest_companies(req.question, names, SHORT_WORDS)
+
+    def _companies_meant(self, req: AskRequest) -> tuple[list[str], list[CompanyChoice]]:
+        """For a question without a company of the library: the question with the name of one
+        that is probably meant, and the listed companies whose report could be added."""
+        similar = self._similar_companies(req)
+        from finsight.rag.directory import question_about  # rag imports this module
+        from finsight.rag.retriever import detect_tickers, detect_year
+
+        held = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
+        ticker = req.filters.ticker if req.filters else None
+        directory = None
+        if ticker not in held and (ticker or not detect_tickers(req.question, held)):
+            directory = self.listed.directory() if self.listed else None
+        if directory is None:
+            return similar, []
+        year = (req.filters.year if req.filters else None) or detect_year(req.question)
+        if year is not None and not 2001 <= year <= datetime.now(UTC).year:
+            year = None
+        if ticker:
+            named = directory.by_ticker(ticker)
+            if named is None:
+                return [], []
+            return [], [_choice(named.ticker, named.name, year, req.question)]
+        found = directory.find(req.question)
+        if similar and not any(f.sure for f in found):
+            return similar, []
+        questions, others = [], []
+        for f in found:
+            name = display_name(f.company.name)
+            holder = next((t for t in f.company.tickers if t in held), None)
+            if holder is not None:
+                questions.append(question_about(req.question, f, display_name(held[holder])))
+            else:
+                about = question_about(req.question, f, name)
+                others.append(_choice(f.company.ticker, name, year, about))
+        return (questions or ([] if others else similar)), others
 
     def _possible_years(self, req: AskRequest) -> list[str]:
         """For a question about one listed company and a year that cannot be meant ("2918"):
@@ -226,6 +292,17 @@ class AnswerService:
         )
 
     def answer(self, req: AskRequest, on_step: StepCallback | None = None) -> AskResponse:
+        """Answer one question in one go."""
+        answering = self.start(req, on_step)
+        return answering.before_model() or answering.with_model()
+
+    def start(self, req: AskRequest, on_step: StepCallback | None = None) -> Answering:
+        """The same in two parts. Nothing runs before the first part is asked for."""
+        return Answering(self._completed(req, on_step))
+
+    def _completed(
+        self, req: AskRequest, on_step: StepCallback | None
+    ) -> Generator[None, None, AskResponse]:
         """Answer one question (see _answer), after correcting its spelling and completing it."""
         from finsight.rag.followup import carried  # rag imports this module
 
@@ -233,11 +310,14 @@ class AnswerService:
         previous = req.previous
         req, interpreted = self._normalized(req)
         keep = None if req.context else carried(req.question, previous, companies)
-        result = self._answer(req, on_step)
+        result = yield from self._answer(req, on_step)
         return result.model_copy(update={"interpreted": interpreted, "carried": keep})
 
-    def _answer(self, req: AskRequest, on_step: StepCallback | None = None) -> AskResponse:
-        """Answer one question. `on_step(key, text)` reports each stage as it
+    def _answer(
+        self, req: AskRequest, on_step: StepCallback | None
+    ) -> Generator[None, None, AskResponse]:
+        """Answer one question. Yields once, before the model is used, and not at all when the
+        answer needs no model. `on_step(key, text)` reports each stage as it
         starts, so a client can show progress during the ~20 s CPU answer.
         The response carries a trace of every stage (finsight.ops.tracing)."""
         start = time.perf_counter()
@@ -341,25 +421,30 @@ class AnswerService:
             )
 
         key = _cache_key(req)
-        if self.cache_size > 0:
+
+        def stored() -> AskResponse | None:
             with self._lock:
-                hit = self._cache.get(key)
-                if hit is not None:
-                    self._cache.move_to_end(key)
-            if hit is not None:
-                with tracer.step("stored answer") as t:
-                    t.detail = "Asked before: the stored answer was returned without the model"
-                trace = tracer.finish(hit.answer, hit.refused, hit.reason)
-                if hit.trace is not None:
-                    trace.passages = hit.trace.passages
-                return hit.model_copy(
-                    update={
-                        "request_id": request_id,
-                        "latency_ms": int((time.perf_counter() - start) * 1000),
-                        "cached": True,
-                        "trace": trace,
-                    }
-                )
+                hit = self._cache.get(key) if self.cache_size > 0 else None
+                if hit is None:
+                    return None
+                self._cache.move_to_end(key)
+            with tracer.step("stored answer") as t:
+                t.detail = "Asked before: the stored answer was returned without the model"
+            trace = tracer.finish(hit.answer, hit.refused, hit.reason)
+            if hit.trace is not None:
+                trace.passages = hit.trace.passages
+            return hit.model_copy(
+                update={
+                    "request_id": request_id,
+                    "latency_ms": int((time.perf_counter() - start) * 1000),
+                    "cached": True,
+                    "trace": trace,
+                }
+            )
+
+        hit = stored()
+        if hit is not None:
+            return hit
 
         if self.series and self.series_answers and not req.context:
             answered = self._from_sec_data(req, tracer, step)
@@ -376,6 +461,14 @@ class AnswerService:
                         update={**update, "verification": "sec_verified"}
                     )
                 return respond(text, [], Verdict(False, Reason.AMBIGUOUS)).model_copy(update=update)
+            future = self._future_year(req)
+            if future is not None:
+                text, choice = future
+                with tracer.step("clarify") as t:
+                    t.ok = False
+                    t.detail = "Asks for the result of a year that has not ended"
+                not_yet = Verdict(ok=False, reason=Reason.FUTURE_YEAR)
+                return respond(text, [], not_yet).model_copy(update={"suggestions": [choice]})
             not_filed = self._not_filed(req, tracer)
             if not_filed is not None:
                 text, choice = not_filed
@@ -406,8 +499,18 @@ class AnswerService:
                 if p.score is not None:
                     t.attributes[f"retrieval.documents.{i}.document.score"] = p.score
         if not passages:
+            suggestions, others = ([], []) if req.context else self._companies_meant(req)
+            if others:
+                with tracer.step("companies") as t:
+                    t.ok = False
+                    t.detail = "On the SEC's list, but not in the library: " + ", ".join(
+                        f"{c.company} ({c.ticker})" for c in others
+                    )
+                not_held = Verdict(False, Reason.COMPANY_NOT_HELD)
+                return respond(_companies_message(others, req), [], not_held).model_copy(
+                    update={"companies": others, "suggestions": suggestions}
+                )
             no_src = Verdict(False, Reason.NO_SOURCES)
-            suggestions = [] if req.context else self._similar_companies(req)
             return respond(no_src.message, [], no_src).model_copy(
                 update={"suggestions": suggestions}
             )
@@ -424,6 +527,44 @@ class AnswerService:
             )
         if not verdict.ok:
             return respond(verdict.message, [], verdict)
+
+        missing = self._missing_report(req, sources)
+        if missing is not None:
+            check = self._filed_value(req, tracer) if self._can_ask_sec(req) else SecCheck()
+            with tracer.step("reports held") as t:
+                t.ok = False
+                t.detail = f"No 10-K of {missing.report.ticker} for {missing.report.fiscal_year}"
+            result = respond(
+                check.message or missing.message, passages, Verdict(False, Reason.NO_REPORT)
+            )
+            # Not stored: the report can be added at any time.
+            return result.model_copy(
+                update={
+                    "from_sec": check.message is not None,
+                    "suggestions": [c for c in [missing.choice] if c != req.question],
+                    "missing_report": missing.report,
+                }
+            )
+
+        unknown = self._not_mentioned(req, passages)
+        if unknown is not None:
+            with tracer.step("names") as t:
+                t.ok = False
+                t.detail = unknown
+            check = self._filed_value(req, tracer) if self._can_ask_sec(req) else SecCheck()
+            nothing = Verdict(False, Reason.NOT_MENTIONED)
+            return respond(check.message or unknown, passages, nothing).model_copy(
+                update={"from_sec": check.message is not None}
+            )
+
+        line = time.perf_counter()
+        yield
+        waited = time.perf_counter() - line
+        start += waited
+        tracer.waited(waited)
+        hit = stored()  # the same question may have been answered while this one waited
+        if hit is not None:
+            return hit
 
         step("generate", "Writing the answer")
         messages = build_messages(req.question, sources, self.answer_format)
@@ -500,7 +641,11 @@ class AnswerService:
                 t.ok = fault is None
                 t.detail = "No figure is out of place in its table"
                 if fault is not None:
-                    t.detail = f"Failed: a figure stands under another {fault[0]} of its table"
+                    t.detail = (
+                        "Failed: the figure is from a report older than the year of the answer"
+                        if fault[0] == "report"
+                        else f"Failed: a figure stands under another {fault[0]} of its table"
+                    )
                     message, out = _cell_message(*fault), Verdict(False, Reason.WRONG_CELL)
         if out.ok:
             text = in_asked_unit(req.question, as_printed(text, sources, req.question))
@@ -634,7 +779,7 @@ class AnswerService:
         """For a figure of a fiscal year after the company's last 10-K: a message that says so,
         and the question for the last year. Only when a figure is asked for: elsewhere a later
         year can be meant, as in "How much debt is due in 2028?"."""
-        from finsight.sec.years import YEAR, years_in
+        from finsight.sec.years import moved, years_in
 
         assert self.series is not None
         ticker = req.filters.ticker if req.filters else None
@@ -658,13 +803,112 @@ class AnswerService:
                 return None
             t.ok = False
             t.detail = f"The last 10-K of {query.ticker} is for fiscal {latest}"
-        # The years move together, so that growth from 2025 to 2026 becomes 2024 to 2025.
-        back = max(years) - latest
-        choice = YEAR.sub(lambda m: str(max(years_in(m.group(0))) - back), req.question)
+        choice = moved(req.question, latest)
         return (
             f"I found no annual report (10-K) of {display_name(query.company)} for fiscal "
             f"{max(years)} yet. The latest one I found is for fiscal {latest}.",
             choice,
+        )
+
+    def _future_year(self, req: AskRequest) -> tuple[str, str] | None:
+        """For the result of a year to come ("What will Apple's revenue be in 2031?"): a message
+        and the question for the latest report. The next year goes to the model, because a
+        report can say what the company expects of it."""
+        from finsight.sec.asked import future_result
+
+        assert self.series is not None
+        company = self.series.company(req.question, req.filters.ticker if req.filters else None)
+        if company is None:
+            return None
+        ticker, name = company
+        asked = future_result(req.question, ticker, {ticker: name})
+        held = self.series.years().get(ticker, set()) if self.series.years else set()
+        if asked is None or not held or asked.year is None:
+            return None
+        if asked.year <= max(*held, datetime.now(UTC).year) + 1:
+            return None
+        name = display_name(name)
+        return (
+            f"Annual reports (10-K) give past results, so I can't say what the {asked.label} of "
+            f"{name} will be in fiscal {asked.year}. The latest report I have is for fiscal "
+            f"{max(held)}.",
+            f"What was {name}'s {asked.label} in fiscal {max(held)}?",
+        )
+
+    def _not_mentioned(self, req: AskRequest, passages: Sequence[Passage]) -> str | None:
+        """For a question with a name ("revenue on Mars") that stands in none of the passages:
+        a message that says so, and whether the whole report was looked through. Not for
+        pasted text, which often leaves out the company's name."""
+        if req.context:
+            return None
+        from finsight.rag.retriever import detect_tickers, without_names  # rag imports this module
+        from finsight.sec.years import listed, report_year
+
+        index = getattr(self.retriever, "index", None)
+        companies = getattr(index, "companies", None) or {}
+        tickers = [req.filters.ticker.upper()] if req.filters and req.filters.ticker else []
+        tickers = tickers or detect_tickers(req.question, companies)
+        if len(tickers) != 1 or tickers[0] not in companies:
+            return None
+        names = names_in(without_names(req.question, tickers, companies))
+        unknown = not_mentioned(names, [p.text for p in passages])
+        if not unknown:
+            return None
+        name = display_name(companies[tickers[0]])
+        years = sorted({y for p in passages if (y := report_year(p.source)) is not None})
+        whole = [text for year in years for text in index.texts(tickers[0], year)] if index else []
+        nowhere = not_mentioned(unknown, whole) if whole else []
+        when = f" for fiscal {listed(years)}" if years else ""
+        if nowhere:
+            subject, verb = ("reports", "do") if len(years) > 1 else ("report", "does")
+            return (
+                f'The annual {subject} of {name}{when} {verb} not mention "{nowhere[0]}", '
+                "so I can't answer this."
+            )
+        return (
+            f'I found no passage about "{unknown[0]}" that could answer this. The annual report '
+            f"of {name}{when} may still cover it, perhaps in other words."
+        )
+
+    def _missing_report(self, req: AskRequest, passages: Sequence[str]) -> MissingReport | None:
+        """For a question about a past year that no held 10-K covers: the report that is
+        missing. The model could only answer with another year. An older report can print the
+        year ("notes due 2023"), but not what happened in it; a newer one can look back."""
+        if req.context:
+            return None
+        from finsight.rag.retriever import (  # rag imports this module
+            LATER_REPORTS,
+            detect_tickers,
+            detect_year,
+        )
+        from finsight.sec.years import ends_early_in, listed, looks_ahead, moved, printed
+
+        year = (req.filters.year if req.filters else None) or detect_year(req.question)
+        if year is None or year > datetime.now(UTC).year or looks_ahead(req.question):
+            return None
+        companies = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
+        named = req.filters.ticker if req.filters else None
+        tickers = [named.upper()] if named else detect_tickers(req.question, companies)
+        library = {str(c["ticker"]): c for c in library_contents(self.retriever)}
+        if len(tickers) != 1 or tickers[0] not in library:
+            return None
+        entry = library[tickers[0]]
+        held = entry["fiscal_years"]
+        if not isinstance(held, list) or not held:
+            return None
+        if any(year <= y <= year + LATER_REPORTS for y in held):
+            return None
+        if year < max(held) and printed(year, passages):
+            return None
+        if year - 1 in held and ends_early_in(year, passages):
+            return None  # "2023" can also mean the year that the company calls 2022
+        nearest = min(held, key=lambda y: (abs(y - year), -y))
+        reports = "report I have is" if len(held) == 1 else "reports I have are"
+        return MissingReport(
+            f"I have no annual report (10-K) of {entry['company']} for fiscal {year}, so I can't "
+            f"answer this. The {reports} for fiscal {listed(held)}.",
+            moved(req.question, nearest),
+            ReportName(ticker=tickers[0], fiscal_year=year),
         )
 
     def _can_ask_sec(self, req: AskRequest) -> bool:
@@ -752,6 +996,13 @@ SEC_UNREACHABLE = "Not checked: the SEC data could not be fetched"
 
 
 @dataclass(frozen=True)
+class MissingReport:
+    message: str
+    choice: str  # the question for the nearest year that is held
+    report: ReportName
+
+
+@dataclass(frozen=True)
 class SecData:
     ticker: str
     company: str
@@ -768,6 +1019,22 @@ class SecCheck:
     sec_reached: bool = True
 
 
+def _choice(ticker: str, name: str, year: int | None, question: str) -> CompanyChoice:
+    return CompanyChoice(
+        ticker=ticker, company=display_name(name), fiscal_year=year, question=question
+    )
+
+
+def _companies_message(companies: Sequence[CompanyChoice], req: AskRequest) -> str:
+    names = [f"{c.company} ({c.ticker})" for c in companies]
+    if req.filters and req.filters.ticker:
+        return f"I have no annual report (10-K) of {names[0]} yet."
+    if len(names) == 1:
+        return f"Are you looking for {names[0]}? I have no annual report (10-K) of it yet."
+    listed = f"{', '.join(names[:-1])} or {names[-1]}"
+    return f"Are you looking for {listed}? I have no annual report (10-K) of them yet."
+
+
 def _years_message(missing: Sequence[int], given: Sequence[int]) -> str:
     from finsight.sec.years import listed
 
@@ -780,6 +1047,11 @@ def _years_message(missing: Sequence[int], given: Sequence[int]) -> str:
 
 def _cell_message(fault: Fault, claim: Claim) -> str:
     asked = f"{claim.label.strip()} in {claim.year}"
+    if fault == "report":
+        return (
+            f"The only figure I found for {asked} is in an older report, which does not give "
+            f"{claim.year}, so I won't show it."
+        )
     where = "another year" if fault == "year" else "another item"
     return (
         f"The only figure I found for {asked} belongs to {where} in the report's table, "
@@ -873,7 +1145,7 @@ def display_name(name: str) -> str:
     for word in _STATE_SUFFIX.sub("", name).split(" "):
         letters = re.sub(r"[^A-Za-z]", "", word)
         keep = not letters or not re.search(r"[AEIOUY]", letters) or re.search(r"[0-9&]", word)
-        words.append(word if keep else word.capitalize())
+        words.append(word if keep else "-".join(p.capitalize() for p in word.split("-")))
     return " ".join(words)
 
 

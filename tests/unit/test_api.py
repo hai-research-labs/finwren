@@ -1,8 +1,10 @@
 from __future__ import annotations
 
+import json
 import threading
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -12,7 +14,8 @@ from finsight.api import build_retriever, create_app
 from finsight.config import Settings
 from finsight.llm import DecodingParams, FakeLLM, Generation
 from finsight.prompts import Message
-from finsight.service import NoRetriever
+from finsight.schemas import Filters
+from finsight.service import NoRetriever, Passage
 
 CTX = "Total net sales were $383,285 million in 2023."
 
@@ -49,7 +52,7 @@ def test_health_reports_what_uses_the_disk(tmp_path: Path) -> None:
 def test_index_serves_chat_page_with_security_headers(client: TestClient) -> None:
     r = client.get("/")
     assert r.status_code == 200
-    assert "finWren" in r.text
+    assert "FinWren" in r.text
     assert r.headers["X-Frame-Options"] == "DENY"
     assert "default-src 'self'" in r.headers["Content-Security-Policy"]
 
@@ -82,6 +85,13 @@ class StuckLLM(FakeLLM):
         self.entered = 0
         self.running = 0
         self.most_at_once = 0
+
+    def __enter__(self) -> StuckLLM:
+        return self
+
+    def __exit__(self, *failure: object) -> None:
+        """Lets the open questions end; a failed test would wait for them for ever."""
+        self.finish.set()
 
     def generate(self, messages: Sequence[Message], params: DecodingParams) -> Generation:
         self.entered += 1
@@ -120,6 +130,74 @@ def test_a_timed_out_answer_keeps_its_slot_until_the_model_is_done() -> None:
         # The slot is free again, and the late answer was stored.
         late = c.post("/ask", json=first)
         assert late.status_code == 200 and late.json()["cached"]
+
+
+def test_only_a_question_that_needs_the_model_waits_for_it() -> None:
+    llm = StuckLLM()
+    settings = Settings(backend="fake", max_queued_requests=1, rate_limit_per_minute=100)
+    app = create_app(settings, llm=llm, retriever=NoRetriever())
+    replies: list[int] = []
+    with TestClient(app) as c, ThreadPoolExecutor(3) as visitors, llm:
+
+        def ask(question: str) -> None:
+            replies.append(c.post("/ask", json={"question": question, "context": CTX}).status_code)
+
+        def until(ready: Callable[[], bool]) -> None:
+            end = time.monotonic() + 15
+            while not ready() and time.monotonic() < end:
+                time.sleep(0.01)
+            assert ready(), f"replies {replies}, {llm.entered} questions at the model"
+
+        # One is being answered. Of the next two one waits, and the other finds the line full.
+        asked = (
+            "What were net sales in 2023?",
+            "What were total net sales in 2023?",
+            "How high were net sales in 2023?",
+        )
+        visitors.submit(ask, asked[0])
+        until(lambda: llm.entered == 1)
+        visitors.map(ask, asked[1:])
+        until(lambda: replies == [503])
+        # Ten visitors whose questions need no model are answered all the same.
+        quick = ["????", "Should I buy Apple stock?", "What was Oracle's revenue in 2022?"] * 3
+        began = time.perf_counter()
+        with ThreadPoolExecutor(10) as pool:
+            done = list(pool.map(lambda q: c.post("/ask", json={"question": q}), quick))
+        assert time.perf_counter() - began < 5
+        assert [r.status_code for r in done] == [200] * 9
+        assert {r.json()["reason"] for r in done} == {"no_sources", "investment_advice"}
+        # The page's own way to ask tells in its last line that the line is full.
+        text = c.post("/ask/stream", json={"question": "Sales, 2023?", "context": CTX}).text
+        busy = json.loads(text.splitlines()[-1])
+        assert busy["status"] == 503 and busy["error"].startswith("Busy")
+        assert c.get("/stats").json()["busy"] >= 2
+        assert replies == [503] and llm.entered == 1
+        llm.finish.set()
+        until(lambda: len(replies) == 3)
+        assert replies == [503, 200, 200] and llm.most_at_once == 1
+
+
+def test_the_work_before_the_model_has_a_limit_too() -> None:
+    searching, hold = threading.Event(), threading.Event()
+
+    class SlowSearch(NoRetriever):
+        def retrieve(self, question: str, filters: Filters | None) -> list[Passage]:
+            searching.set()
+            assert hold.wait(timeout=30)
+            return []
+
+    settings = Settings(
+        backend="fake", max_concurrent_lookups=1, max_queued_lookups=0, rate_limit_per_minute=1000
+    )
+    app = create_app(settings, llm=FakeLLM(), retriever=SlowSearch())
+    with TestClient(app) as c, ThreadPoolExecutor(1) as pool:
+        first = pool.submit(lambda: c.post("/ask", json={"question": "Net sales?"}))
+        assert searching.wait(timeout=10)
+        advice = {"question": "Should I buy Apple stock?"}
+        assert c.post("/ask", json=advice).status_code == 503
+        hold.set()
+        assert first.result(timeout=10).status_code == 200
+        assert c.post("/ask", json=advice).status_code == 200
 
 
 class FailsLate(StuckLLM):
@@ -161,6 +239,7 @@ def test_ask_returns_contract(client: TestClient) -> None:
     assert set(body) == {
         "answer",
         "citations",
+        "missing_report",
         "refused",
         "reason",
         "from_sec",
@@ -175,6 +254,7 @@ def test_ask_returns_contract(client: TestClient) -> None:
         "interpreted",
         "carried",
         "suggestions",
+        "companies",
     }
     assert body["refused"] is False
     # The trace says what happened, in order, without span-only attributes.

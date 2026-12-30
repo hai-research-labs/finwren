@@ -83,6 +83,7 @@ _WRONG_YEAR = re.compile(
 _REAL_YEAR = re.compile(r"\b(?:FY\s?)?(?:19|20)\d\d\b", re.IGNORECASE)
 _FIRST_YEAR = 2009  # the SEC data starts here
 _NAME_WORD = re.compile(r"[A-Za-z0-9&][A-Za-z0-9&.-]*")
+_NEXT_WORD = re.compile(r"\s+([A-Za-z][A-Za-z.-]*)")
 _NAME_LIKENESS = 0.75  # difflib ratio: "oeing" 0.91, "beoing" 0.83, "netfl" 0.83
 _MARGIN = re.compile(r"\bmargins?\b", re.IGNORECASE)
 # A qualifier up to three words before "margin" names the margin: "operating
@@ -129,6 +130,46 @@ def correct_spelling(
         return "net"
 
     return _NET.sub(net, _WORD.sub(fix, question)), changes
+
+
+def correct_names(question: str, names: Iterable[tuple[str, str]]) -> str:
+    """The question with the misspelt rest of a company's name corrected: "YUM brnads". The
+    first word, or the ticker, says which company it is; `names` holds (ticker, name)."""
+    for ticker, name in names:
+        words = name.split()
+        if len(words) < 2:
+            continue
+        start = re.search(rf"\b(?:(?i:{re.escape(words[0])})|{re.escape(ticker)})(?=\s)", question)
+        end = start.end() if start else len(question)
+        for word in words[1:]:
+            typed = _NEXT_WORD.match(question, end)
+            if typed is None or not misspelt(typed[1].lower(), word):
+                break
+            meant = _in_case(word, typed[1])
+            question = question[: typed.start(1)] + meant + question[typed.end(1) :]
+            end = typed.start(1) + len(meant)
+    return question
+
+
+def misspelt(typed: str, word: str) -> bool:
+    """Meant as `word`, or already right."""
+    if _is_name(typed, word):
+        return True
+    if typed in FINANCE_TERMS or typed in _KEEP or typed in _CORRECT:
+        return False
+    likeness = difflib.SequenceMatcher(None, typed, word).ratio()
+    return typed[0] == word[0] and likeness >= _NAME_LIKENESS
+
+
+def _in_case(word: str, typed: str) -> str:
+    if _is_name(typed.lower(), word):
+        return typed
+    return word if typed.islower() else word.title()
+
+
+def _is_name(typed: str, word: str) -> bool:
+    """Also "best buys" and "general millss", for "Best Buy's" and "General Mills'"."""
+    return typed in (word, f"{word}s")
 
 
 def _other_number(word: str, terms: Collection[str]) -> bool:
@@ -197,17 +238,19 @@ def suggest_years(question: str, held: Iterable[int], latest: int, limit: int = 
         return []
     typed = found.group(1)
     reports = sorted(set(held), reverse=True)
-    near = [y for y in range(latest, _FIRST_YEAR - 1, -1) if _one_slip(typed, str(y))]
+    near = [y for y in range(latest, _FIRST_YEAR - 1, -1) if one_slip(typed, str(y))]
     near.sort(key=lambda y: y not in reports)
     years = list(dict.fromkeys([*near[:1], *reports, *near]))[:limit]
     return [question[: found.start(1)] + str(y) + question[found.end(1) :] for y in years]
 
 
-def _one_slip(typed: str, year: str) -> bool:
-    """One wrong digit, or two neighbouring digits swapped."""
-    wrong = [i for i in range(4) if typed[i] != year[i]]
+def one_slip(typed: str, meant: str) -> bool:
+    """One wrong character, or two neighbouring ones swapped."""
+    if len(typed) != len(meant):
+        return False
+    wrong = [i for i in range(len(typed)) if typed[i] != meant[i]]
     if len(wrong) == 2 and wrong[1] == wrong[0] + 1:
-        return typed[wrong[0]] == year[wrong[1]] and typed[wrong[1]] == year[wrong[0]]
+        return typed[wrong[0]] == meant[wrong[1]] and typed[wrong[1]] == meant[wrong[0]]
     return len(wrong) == 1
 
 

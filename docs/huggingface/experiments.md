@@ -1,6 +1,6 @@
 ---
 license: mit
-pretty_name: finWren experiments
+pretty_name: FinWren experiments
 language: [en]
 size_categories: [1K<n<10K]
 task_categories: [question-answering]
@@ -14,9 +14,9 @@ configs:
     data_files: training/e2b-sw-r16/loss.csv
 ---
 
-# finWren experiments
+# FinWren experiments
 
-The tests behind [finWren](https://finwren.yogasuhas.com), a service that answers questions
+The tests behind [FinWren](https://finwren.yogasuhas.com), a service that answers questions
 about SEC 10-K reports with a small fine-tuned model: what was tried, what failed, what was
 kept, and the answer to every question. The code is at
 <https://github.com/hai-research-labs/finwren>, and the model is

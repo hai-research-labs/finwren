@@ -1,7 +1,7 @@
 ---
 license: other
 license_name: sec-filings-public-records
-pretty_name: finWren 10-K passages
+pretty_name: FinWren 10-K passages
 language: [en]
 size_categories: [10K<n<100K]
 task_categories: [text-retrieval, question-answering]
@@ -11,10 +11,10 @@ configs:
     data_files: chunks.jsonl
 ---
 
-# finWren 10-K passages
+# FinWren 10-K passages
 
 Annual reports (SEC Form 10-K) of US companies, split into passages, with an embedding for each
-passage. [finWren](https://finwren.yogasuhas.com) searches them to answer questions. The code is at
+passage. [FinWren](https://finwren.yogasuhas.com) searches them to answer questions. The code is at
 [hai-research-labs/finwren](https://github.com/hai-research-labs/finwren).
 
 This version holds {{passages}} passages from {{reports}} reports of {{companies}} companies, for

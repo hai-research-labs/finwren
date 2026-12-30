@@ -8,6 +8,7 @@ import pytest
 
 from finsight.rag.normalize import (
     clarify_margin,
+    correct_names,
     correct_spelling,
     name_words,
     suggest_companies,
@@ -163,3 +164,35 @@ def test_unqualified_margin_offers_three_questions() -> None:
 )
 def test_qualified_margin_needs_no_clarification(question: str) -> None:
     assert clarify_margin(question) == []
+
+
+FULL_NAMES = [
+    ("YUM", "yum brands"),
+    ("BBY", "best buy"),
+    ("AXP", "american express"),
+    ("COST", "costco wholesale"),
+    ("AWK", "american water works"),
+    ("AAPL", "apple"),
+    ("X", ""),
+]
+
+
+@pytest.mark.parametrize(
+    ("question", "expected"),
+    [
+        ("YUM brnads revenue 2025", "YUM brands revenue 2025"),
+        ("Yum Brnads revenue 2025", "Yum Brands revenue 2025"),
+        ("costco wholsale revenue", "costco wholesale revenue"),
+        ("american watr wrks revenue", "american water works revenue"),
+        # Already right, or another word.
+        ("best buys revenue", "best buys revenue"),
+        ("American Express's revenue", "American Express's revenue"),
+        ("American expenses in 2022", "American expenses in 2022"),
+        ("Yum revenue 2025", "Yum revenue 2025"),
+        ("yum", "yum"),
+        ("Apple brnads", "Apple brnads"),
+        ("", ""),
+    ],
+)
+def test_the_misspelt_rest_of_a_name_is_corrected(question: str, expected: str) -> None:
+    assert correct_names(question, FULL_NAMES) == expected

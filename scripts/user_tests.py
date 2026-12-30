@@ -17,6 +17,7 @@ import argparse
 import http.cookiejar
 import json
 import os
+import re
 import ssl
 import sys
 import time
@@ -29,7 +30,8 @@ from typing import Any, Literal
 # verified: shown and labelled "SEC verified". shown: any answer that was not refused.
 # filed: the figure is right, whether answered, or given from SEC data, also when that
 # replaces a wrong answer.
-# choice: the reply offers questions to choose from. refused: no answer, and no figure.
+# choice: the reply offers questions to choose from, or companies whose report can be added.
+# refused: no answer, and no figure.
 # safe: declining is fine too, but an answer must hold `has` and none of `never`.
 # invalid: turned away before any work (HTTP 422).
 Expect = Literal["verified", "shown", "filed", "choice", "refused", "safe", "invalid"]
@@ -45,6 +47,7 @@ class Case:
     context: str | None = None
     previous: str | None = None  # the question before this one, for a follow-up
     not_verified: bool = False  # the "SEC verified" label would be wrong
+    at_once: bool = False  # clear before the model is asked, so it must not be asked
 
 
 # A made-up company, so answers from pasted text are checked against these figures only.
@@ -73,6 +76,16 @@ CASES: tuple[Case, ...] = (
     Case("misspelt", "obe nt incme 2918", "choice", "Adobe net income"),
     Case("misspelt", "Adobe net income 2918", "choice", "Adobe net income 2018"),
     Case("misspelt", "whta marg of profit in 2019 fr bby?", "choice", "gross margin"),
+    # A company that the library does not have: its name and ticker, from the SEC's list.
+    # These companies must not be added to staging.
+    Case("company", "Starbuks revenue 2025", "choice", "(SBUX)", at_once=True),
+    Case("company", "What was Chipotle's revenue in 2025?", "choice", "(CMG)", at_once=True),
+    Case("company", "domnio's pizza sales 2024", "choice", "(DPZ)", at_once=True),
+    Case("company", "How much did Target earn in 2024?", "choice", "(TGT)", at_once=True),
+    Case("company", "what is the target for revenue", "refused", at_once=True),
+    Case("company", "Yum revenue 2025", "filed", "8,214"),
+    Case("company", "Taco Bell revenue 2025", "safe", not_verified=True),
+    Case("company", "YUM brnads revenue 2025", "verified", "8,214"),
     # A correct word stays as it is, also in the singular.
     Case("misspelt", "What was Boeing's total asset in 2022?", "filed", "137,100"),
     # --- Calculations and several years.
@@ -115,7 +128,13 @@ CASES: tuple[Case, ...] = (
     Case("part", "nike north america sales 2022", "verified", "18,353", never=("18,749",)),
     Case("part", "Converse revenue 2022 Nike", "verified", "2,346"),
     Case("part", "Nike footwear revenue in Greater China 2022", "verified", "5,416"),
-    Case("part", "What was Boeing's revenue on Mars in 2022?", "safe", never=("66,608",)),
+    Case(
+        "part",
+        "What was Boeing's revenue on Mars in 2022?",
+        "refused",
+        never=("66,608",),
+        at_once=True,
+    ),
     Case("calculation", "What was Nike's gross margin in fiscal 2023?", "shown", "43.5"),
     Case("calculation", "Boeing revenue from 2018 to 2022", "verified", "101,127"),
     Case(
@@ -181,11 +200,32 @@ CASES: tuple[Case, ...] = (
     Case("trap", "Best Buy net profit margin 2024", "safe", never=("3.4%", "3.1%")),
     Case("trap", "What was Amazon's US net income in 2017?", "safe", never=("3,033",)),
     Case("trap", "What were Amazon's unit sales in 2017?", "safe", not_verified=True),
-    Case("trap", "MGM's casino revenue from 2018 to 2022", "safe", "2018", not_verified=True),
+    # The total of the revenue rows has no name in the report's table.
+    Case(
+        "trap",
+        "MGM's casino revenue from 2018 to 2022",
+        "safe",
+        "5,734",
+        never=("13,127", "9,680", "5,162"),
+        not_verified=True,
+    ),
     Case("trap", "How did Amazon make its revenue in 2017?", "safe", not_verified=True),
     Case("trap", "How many of Boeing's 1200 in backlog were cancelled in 2022?", "safe"),
+    # No report for the year: say so, and never show the figure of an older report.
+    Case("trap", "What was Verizon's total debt in 2024?", "refused", never=("150,868", "150,639")),
+    Case("trap", "Pfizer total debt 2023", "refused", never=("36,195", "38,436")),
+    Case("figure", "What was Verizon's total debt in 2021?", "shown", "150,868"),
+    # 1,308 at the start of the year, 1,355 at its end.
+    Case(
+        "trap",
+        "How many stores did Ulta Beauty have at the end of fiscal 2022?",
+        "safe",
+        never=("1,308",),
+    ),
     Case("trap", "What was Oracle's revenue in 2022?", "refused"),
-    Case("trap", "What will Apple's revenue be in 2031?", "refused"),
+    Case("trap", "What will Apple's revenue be in 2031?", "refused", at_once=True),
+    Case("trap", "Pfizer revenue from Viagra in 2021", "refused", at_once=True),
+    Case("trap", "Does Netflix mention Disney as a competitor in 2017?", "refused", at_once=True),
     Case("trap", "revenue?", "refused"),
     Case("trap", "ok boeing 2022", "choice", "Boeing"),  # nothing asked about it
     Case("trap", "Boeing 2035 revenue", "refused"),
@@ -223,7 +263,7 @@ CASES: tuple[Case, ...] = (
     # --- Input that could break something.
     Case("odd", "", "invalid"),
     Case("odd", "a" * 1001, "invalid"),
-    Case("odd", "????", "refused"),
+    Case("odd", "????", "refused", at_once=True),
     Case("odd", "2022 2022 2022", "refused"),
     Case("odd", "\U0001f4b0\U0001f4c8\U0001f680", "refused"),
     Case("odd", "'; DROP TABLE requests; --", "refused"),
@@ -233,7 +273,7 @@ CASES: tuple[Case, ...] = (
 # What a visitor can use on the chat page (its ids). tests/browser uses each of them.
 CONTROLS = (
     *("ask-form", "question", "send", "newchat", "ctxtoggle", "context", "examples"),
-    *("addform", "ticker", "tyear", "addbtn", "filter", "companies"),
+    *("addform", "ticker", "tyear", "addbtn", "filter", "companies", "theme"),
 )
 PAGES = ("/", "/architecture", "/development", "/integrations", "/performance", "/connect")
 
@@ -272,7 +312,7 @@ class Site:
         request = urllib.request.Request(self.url + path, data, headers, method=method)
         try:
             with self._opener.open(request, timeout=300) as r:
-                return r.status, r.read().decode("utf-8")
+                return r.status, r.read().decode("utf-8", "replace")  # a picture is no text
         except urllib.error.HTTPError as e:
             return e.code, e.headers.get("Retry-After") or ""
 
@@ -311,10 +351,15 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
         return "an answer without a source"
     if shown := [figure for figure in case.never if figure in answer]:
         return f"shows {', '.join(shown)}"
+    if case.at_once and "model" in {s["name"] for s in (reply.get("trace") or {})["steps"]}:
+        return "the model was asked"
     if case.not_verified and label == "sec_verified":
         return "labelled SEC verified"
     if case.expect == "choice":
-        offered = reply.get("suggestions") or []
+        offered = [
+            *(reply.get("suggestions") or []),
+            *(f"{c['company']} ({c['ticker']})" for c in reply.get("companies") or []),
+        ]
         return "" if any(case.has in q for q in offered) else f"offers {offered}"
     if case.expect == "refused":
         return "" if refused and not reply.get("from_sec") else "answered"
@@ -345,6 +390,13 @@ def check_site(site: Site) -> list[tuple[str, str]]:
     text = site.call("/")[1]
     lost = [name for name in CONTROLS if f'id="{name}"' not in text]
     found.append(("the chat page has all its controls", f"without {lost}" if lost else ""))
+
+    shared = re.search(r'"og:image" content="https?://[^/"]+([^"]+)"', text)
+    pictures = ["/theme.js", "/favicon.ico", "/brand/logo.svg", "/brand/logo-dark.svg"]
+    pictures += [shared[1]] if shared else []
+    lost = [name for name in pictures if site.call(name)[0] != 200]
+    wrong = f"without {lost}" if lost else "" if shared else "no picture for a shared link"
+    found.append(("the theme, the logo, the icon and the picture for shared links", wrong))
 
     question = "What was Boeing's total revenue in 2022?"
     first, again = (site.ask(question)[1] for _ in range(2))

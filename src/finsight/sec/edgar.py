@@ -130,6 +130,10 @@ class EdgarClient:
             self._after_start[cik] = named_after_start(facts)
         return self._after_start[cik]
 
+    def listed(self) -> list[tuple[str, int, str]]:
+        """(ticker, CIK, name) of every company on the SEC's list, the largest first."""
+        return [(ticker, cik, name) for ticker, (cik, name) in self._listed().items()]
+
     def largest(self, count: int) -> list[tuple[str, int, str]]:
         """(ticker, CIK, name) of the first companies on the SEC's list, which begins with
         the largest ones. A company with several share classes appears once."""

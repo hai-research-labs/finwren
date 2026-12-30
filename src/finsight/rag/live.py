@@ -14,6 +14,7 @@ of the 20k library chunks) and searches stay as fast as before.
 from __future__ import annotations
 
 import logging
+import re
 import threading
 import time
 from collections import OrderedDict
@@ -128,6 +129,13 @@ class CompositeIndex:
         for index in self._added.values():
             out.update(index.companies)
         return out
+
+    def texts(self, ticker: str, year: int) -> list[str]:
+        return [
+            text
+            for index in (self.base, *self._added.values())
+            for text in index.texts(ticker, year)
+        ]
 
     def search(
         self, query: str, k: int = 4, tickers: Iterable[str] | None = None, **kwargs: object
@@ -285,7 +293,11 @@ class CompanyLoader:
             if fiscal_year is None:
                 raise
             # The visitor may name a year ending in January differently from the company.
-            return edgar.find_10k(ticker, fiscal_year + 1)
+            try:
+                return edgar.find_10k(ticker, fiscal_year + 1)
+            except EdgarError:
+                pass
+            raise
 
     def _run(self, key: str, on_done: Callable[[LoadStatus], None] | None = None) -> None:
         start = time.perf_counter()
@@ -378,6 +390,11 @@ def _limit(chunks: Sequence[Chunk], max_chunks: int) -> list[Chunk]:
 def _friendly(error: str) -> str:
     if error.startswith("Unknown ticker"):
         return "No US listed company with that ticker was found on SEC EDGAR."
+    if year := re.match(r"No 10-K found for \S+ \(fiscal year (\d+)\)", error):
+        return (
+            f"No annual report (10-K) of this company for fiscal {year[1]} was found on SEC "
+            "EDGAR. Leave the year empty to add the latest one."
+        )
     if error.startswith("No 10-K"):
         return "This company has no annual report (10-K) on SEC EDGAR."
     return "SEC EDGAR could not be reached or returned an error. Please try again later."

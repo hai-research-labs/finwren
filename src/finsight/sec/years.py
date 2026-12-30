@@ -7,10 +7,10 @@ asked is wrong for the user, however well it is sourced.
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from datetime import datetime
 
-from finsight.sec.fiscal import fiscal_year_of
+from finsight.sec.fiscal import fiscal_year_of, two_names
 
 MAX_YEARS = 25
 
@@ -33,6 +33,44 @@ _SHORT = re.compile(r"\bFY\s?(\d{2})\b", re.IGNORECASE)
 _SHORT_END = re.compile(r"\b(20)(\d{2})(\s*[-\u2013/]\s*)(\d{2})\b(?![-/\u2013\d.,]*\d|-?K\b)")
 
 
+_MONTHS = {"january": "01", "february": "02", "march": "03"}
+_MONTH_AND_DAY = re.compile(
+    r"\b(january|february|march) ([12]?\d|3[01]),(?:\s*((?:19|20)\d{2})\b)?", re.IGNORECASE
+)
+_REPORT_YEAR = re.compile(r"10-K FY(\d{4})")
+# "How much debt is due in 2028?" asks an older report about a later year.
+_AHEAD = re.compile(
+    r"\b(?:due|matur\w*|expir\w*|payable|expect\w*|forecast\w*|guidance|outlook|target\w*|goals?"
+    r"|commit\w*|obligat\w*|future|repay\w*|schedule\w*|plans? (?:to|for)|planned|will)\b",
+    re.IGNORECASE,
+)
+
+
+def report_year(source: str) -> int | None:
+    """ "KO 10-K FY2025, Item 8" -> 2025. None for pasted text."""
+    found = _REPORT_YEAR.search(source)
+    return int(found[1]) if found else None
+
+
+def printed(year: int, passages: Iterable[str]) -> bool:
+    return any(re.search(rf"(?<!\d){year}(?!\d)", passage) for passage in passages)
+
+
+def ends_early_in(year: int, passages: Iterable[str]) -> bool:
+    """A passage gives the end of a year that is named after `year` or the year before it, as
+    companies like: "January 28, 2023", or "January 28, | January 29," above "2023 | 2022"."""
+    for passage in passages:
+        for m in _MONTH_AND_DAY.finditer(passage):
+            named = m[3] or (str(year) if printed(year, [passage]) else "")
+            if named == str(year) and two_names(f"{year}-{_MONTHS[m[1].lower()]}-{int(m[2]):02}"):
+                return True
+    return False
+
+
+def looks_ahead(question: str) -> bool:
+    return _AHEAD.search(question) is not None
+
+
 def years_in(text: str) -> set[int]:
     return {int(full) if full else 2000 + int(short) for full, short in YEAR.findall(text)}
 
@@ -40,6 +78,13 @@ def years_in(text: str) -> set[int]:
 def listed(years: Sequence[int]) -> str:
     """ "2018, 2020 and 2022"."""
     return " and ".join(filter(None, [", ".join(map(str, years[:-1])), str(years[-1])]))
+
+
+def moved(question: str, latest: int) -> str:
+    """The question with its last year at `latest`. The years move together, so that growth
+    from 2025 to 2026 becomes 2024 to 2025."""
+    back = max(years_in(question), default=latest) - latest
+    return YEAR.sub(lambda m: str(max(years_in(m.group(0))) - back), question)
 
 
 def in_full(question: str) -> str:

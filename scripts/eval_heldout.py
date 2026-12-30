@@ -39,7 +39,7 @@ from finsight.paths import DATA_DIR
 from finsight.schemas import AskRequest, Filters
 from finsight.service import AnswerService, Passage
 
-REFUSED = {"model_refused", "off_topic", "prompt_injection", "no_sources"}
+REFUSED = {"model_refused", "off_topic", "prompt_injection", "no_sources", "company_not_held"}
 
 
 class FixedSources:

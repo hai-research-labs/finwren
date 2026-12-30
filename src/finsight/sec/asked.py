@@ -102,6 +102,10 @@ _UNITED_STATES = re.compile(r"\bU\.S\.(?:A\.)?", re.IGNORECASE)
 _HOW_MUCH = re.compile(r"\bhow (?:much|many)\b", re.IGNORECASE)
 _MAKE = re.compile(r"\b(?:make|made)\b", re.IGNORECASE)
 _IN_UNITS_OF = re.compile(r"\bin units? of\b", re.IGNORECASE)  # "in units of percents"
+# Sales of the stores a restaurant chain runs itself, a row beside its total revenue.
+# Made one word, which names no item, before "Yum company" is read as the company's name.
+_COMPANY_SALES = re.compile(r"\bcompany sales\b", re.IGNORECASE)
+_ONE_WORD = "companysales"
 _YEAR_OVER_YEAR = re.compile(r"\byear[- ](?:over|on)[- ]year\b|\by/y\b", re.IGNORECASE)
 # "Using the balance sheet, how much ...": each sentence or lead-in is read by itself.
 _PART = re.compile(r"(?<=[.?!:])\s+|,\s+(?=what\b|how\b)", re.IGNORECASE)
@@ -122,6 +126,21 @@ FRAMING = frozenset(_FRAMING_TEXT.split())
 _NOT_THE_TOTAL = re.compile(r"\bexclud|\badjusted\b|\bnon-gaap\b|\bsegment", re.IGNORECASE)
 # A question with its own definition may mean something else than the usual item.
 _OWN_DEFINITION = re.compile(r"\bdefin", re.IGNORECASE)
+
+
+# "What will revenue be?", "Predict the revenue": what is left names the item.
+_TO_COME = re.compile(
+    r"\b(?:will|shall|(?:is|are) (?:going|likely) to|be|become|likely|future|predict(?:ed|ions?)?"
+    r"|forecast(?:s|ed)?|project(?:ed|ions?)|expect(?:s|ed)?|estimated?|estimates)\b",
+    re.IGNORECASE,
+)
+_RESULTS = frozenset(
+    {
+        "revenue", "gross_profit", "operating_income", "net_income", "operating_cash_flow",
+        "operating_margin", "net_margin", "gross_margin", "revenue_growth", "free_cash_flow",
+        "total_assets", "cash",
+    }
+)  # fmt: skip
 
 
 @dataclass(frozen=True)
@@ -170,6 +189,7 @@ def _item(words: list[str]) -> str | None:
 
 def words_left(question: str, ticker: str, companies: Mapping[str, str]) -> list[str]:
     """The words that say what is asked: without the company, years and filler words."""
+    question = _COMPANY_SALES.sub(_ONE_WORD, question)
     return _left(_TELL_US.sub(" ", without_names(question, [ticker], dict(companies))))
 
 
@@ -180,11 +200,19 @@ def asks_nothing(question: str, ticker: str, companies: Mapping[str, str]) -> bo
     return set(_WORD.findall(YEAR.sub(" ", text).lower())) <= _NOTHING_ASKED
 
 
+def future_result(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:
+    """The result that a question about a year to come asks for ("What will revenue be in
+    2031?"). Not payments or obligations, which a report does give for later years."""
+    asked = asked_item(_TO_COME.sub(" ", question), ticker, companies)
+    return asked if asked and asked.key in _RESULTS else None
+
+
 def asked_item(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:
     """The one reported item the question asks for, or None when it is not certain."""
     if part_or_adjusted(question) or _OWN_DEFINITION.search(question):
         return None
     text = _TELL_US.sub(" ", _UNITED_STATES.sub("US ", _ASIDE.sub(" ", question)))
+    text = _COMPANY_SALES.sub(_ONE_WORD, text)
     parts = [_left(p) for p in _PART.split(without_names(text, [ticker], dict(companies)))]
     items = [_item(words) for words in parts]
     found = {key for key in items if key}

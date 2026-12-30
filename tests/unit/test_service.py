@@ -1,3 +1,4 @@
+import time
 from collections.abc import Sequence
 from types import SimpleNamespace
 
@@ -380,3 +381,148 @@ def test_a_very_long_text_is_cut_around_the_figure(before: int) -> None:
 def test_without_a_figure_to_find_the_beginning_is_shown(answer: str) -> None:
     [cited] = _citations(answer, [Passage("word " * 2_000, "pasted")])
     assert cited.text.startswith("word word") and cited.text.endswith("...")
+
+
+DEBT = (
+    "(dollars in millions)\nAt December 31, | 2021 | 2020\nTotal debt | 150,868 | 129,062\n"
+    "2025 | 6,903"
+)
+
+
+class VerizonRetriever:
+    """Reports for fiscal 2018, 2021 and 2022, and one passage of the 2021 report."""
+
+    def __init__(self, text: str = DEBT) -> None:
+        self.text = text
+        self.index = SimpleNamespace(
+            companies={"VZ": "VERIZON COMMUNICATIONS INC"},
+            catalog=lambda: {"VZ": ("VERIZON COMMUNICATIONS INC", {2018, 2021, 2022})},
+        )
+
+    def retrieve(self, question: str, filters: Filters | None) -> list[Passage]:
+        return [Passage(self.text, "VZ 10-K FY2021, Item 8", 0.8)]
+
+
+@pytest.mark.parametrize(
+    ("question", "year", "choice"),
+    [
+        ("What was Verizon's total debt in 2023?", 2023, "What was Verizon's total debt in 2022?"),
+        ("verizon total debt FY24", 2024, "verizon total debt 2022"),
+        ("What are Verizon's main risks in 2024?", 2024, "What are Verizon's main risks in 2022?"),
+        # Years before the oldest report and its three years, and in a gap between reports.
+        ("Verizon total debt in 2012", 2012, "Verizon total debt in 2018"),
+    ],
+)
+def test_a_missing_report_is_named_without_calling_the_model(
+    question: str, year: int, choice: str
+) -> None:
+    llm = FakeLLM(reply="Total debt, 2023: $150,868 million [Source 1]")
+    service = AnswerService(llm=llm, retriever=VerizonRetriever())
+    for _ in range(2):  # not stored: the report can be added in between
+        result = service.answer(AskRequest(question=question))
+        assert (result.refused, result.reason, result.cached) == (True, "no_report", False)
+    assert llm.calls == []
+    assert f"Verizon Communications Inc for fiscal {year}" in result.answer
+    assert "2018, 2021 and 2022" in result.answer and "150,868" not in result.answer
+    assert result.missing_report is not None
+    assert (result.missing_report.ticker, result.missing_report.fiscal_year) == ("VZ", year)
+    assert result.suggestions == [choice]
+
+
+@pytest.mark.parametrize(
+    ("question", "text"),
+    [
+        ("What was Verizon's total debt in 2021?", DEBT),
+        ("What was Verizon's total debt in 2020?", DEBT),  # in the report of the year after
+        ("What was Verizon's total debt in 2016?", DEBT),  # in the 2018 report
+        ("What was Verizon's total debt?", DEBT),
+        ("How much of Verizon's debt is due in 2025?", DEBT),
+        ("Verizon's debt in 2013", "Debt was $93,591 million in 2013."),  # a look back
+        ("Verizon stores in 2023", "Stores at January 28, 2023 | 1,355"),  # its own name: 2022
+        ("What was Verizon's total debt in 2060?", DEBT),  # no report to add
+    ],
+)
+def test_a_report_is_missing_only_when_the_question_needs_it(question: str, text: str) -> None:
+    llm = FakeLLM(reply="Insufficient verified data in the provided sources.")
+    service = AnswerService(llm=llm, retriever=VerizonRetriever(text))
+    assert service.answer(AskRequest(question=question)).reason == "model_refused"
+    assert len(llm.calls) == 1
+
+
+def mentions(whole: list[str], passage: str = DEBT) -> VerizonRetriever:
+    retriever = VerizonRetriever(passage)
+    retriever.index.texts = lambda ticker, year: whole if (ticker, year) == ("VZ", 2021) else []
+    return retriever
+
+
+@pytest.mark.parametrize(
+    ("question", "filters"),
+    [
+        ("What was Verizon's revenue on Mars in 2021?", None),
+        ("Revenue on Mars?", Filters(ticker="vz", year=2021)),
+    ],
+)
+def test_a_name_that_is_not_in_the_report_needs_no_model(
+    question: str, filters: Filters | None
+) -> None:
+    llm = FakeLLM(reply="Total debt, 2021: $150,868 million [Source 1]")
+    service = AnswerService(llm=llm, retriever=mentions([DEBT, "Wireless revenue"]), cache_size=8)
+    for _ in range(2):
+        result = service.answer(AskRequest(question=question, filters=filters))
+        assert (result.refused, result.reason, result.cached) == (True, "not_mentioned", False)
+    assert llm.calls == []
+    assert 'for fiscal 2021 does not mention "Mars"' in result.answer
+
+
+def test_a_name_elsewhere_in_the_report_is_not_called_absent() -> None:
+    llm = FakeLLM()
+    service = AnswerService(llm=llm, retriever=mentions([DEBT, "Our stores on Mars"]))
+    result = service.answer(AskRequest(question="Verizon stores on Mars in 2021"))
+    assert result.reason == "not_mentioned" and llm.calls == []
+    assert 'no passage about "Mars"' in result.answer and "does not mention" not in result.answer
+
+
+@pytest.mark.parametrize(
+    ("question", "passage", "context"),
+    [
+        ("What was Verizon's revenue on Mars in 2021?", "Revenue on Mars: 5", None),
+        ("What was Verizon Communications Inc's debt in 2021?", DEBT, None),  # its own name
+        ("What was Oracle's debt in 2021?", DEBT, DEBT),  # pasted text often has no name
+    ],
+)
+def test_a_name_does_not_stop_a_question_that_can_be_answered(
+    question: str, passage: str, context: str | None
+) -> None:
+    llm = FakeLLM(reply="Insufficient verified data in the provided sources.")
+    service = AnswerService(llm=llm, retriever=mentions([], passage))
+    assert service.answer(AskRequest(question=question, context=context)).reason == "model_refused"
+    assert len(llm.calls) == 1
+
+
+def test_a_question_that_waits_for_the_model_says_so_and_does_not_count_the_wait() -> None:
+    llm = FakeLLM(reply="Total debt, 2021: $150,868 million [Source 1]")
+    service = AnswerService(llm=llm, retriever=VerizonRetriever(), cache_size=8)
+    request = AskRequest(question="What was Verizon's total debt in 2021?")
+    first, second = service.start(request), service.start(request)
+    assert first.before_model() is None and second.before_model() is None
+    assert llm.calls == []
+    time.sleep(0.3)
+    answer = first.with_model()
+    assert "150,868" in answer.answer and answer.latency_ms < 300
+    # The same question was answered while the second one waited.
+    assert second.with_model().cached and len(llm.calls) == 1
+
+
+def test_the_year_of_a_filter_names_the_missing_report_too() -> None:
+    service = AnswerService(llm=FakeLLM(), retriever=VerizonRetriever())
+    request = AskRequest(question="Total debt?", filters=Filters(ticker="vz", year=2024))
+    result = service.answer(request)
+    assert result.reason == "no_report" and result.suggestions == []
+
+
+def test_an_old_figure_is_not_shown_for_a_later_year() -> None:
+    llm = FakeLLM(reply="Total debt, 2025: $150,868 million [Source 1]")
+    service = AnswerService(llm=llm, retriever=VerizonRetriever())
+    result = service.answer(AskRequest(question="Verizon total debt expected in 2025"))
+    assert (result.refused, result.reason) == (True, "wrong_cell")
+    assert "older report" in result.answer and "150,868" not in result.answer

@@ -22,6 +22,13 @@ class OneSource:
         return [Passage(CTX, "AAPL 10-K FY2024, Item 8. Financial Statements", score=0.81)]
 
 
+def test_time_in_line_is_not_part_of_the_answer() -> None:
+    tracer = tracing.Tracer("q")
+    tracer._start -= 30
+    tracer.waited(29.5)
+    assert 500 <= tracer.finish("a", False, None).total_ms < 5_000
+
+
 def test_trace_of_an_answer() -> None:
     llm = FakeLLM(reply="Net sales were $391,035 million [Source 1].")
     result = AnswerService(llm, retriever=OneSource()).answer(

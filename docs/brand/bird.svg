@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -6 132 122" role="img" aria-labelledby="title desc">
+<title id="title">FinWren bird</title><desc id="desc">Standalone bird symbol, light-background version.</desc>
+<g id="bird">
+<path id="bird-body" fill="#14283F" d="M 13,70 C 24,46 32,9 65,4 C 84,0 98,11 105,27 L 118,29 L 107,39 C 107,75 82,105 49,108 C 24,111 7,95 7,81 Z"/>
+<path id="bird-wing" fill="#0B5CAD" stroke="#FFFFFF" stroke-width="3.5" stroke-linejoin="round" d="M 4,74 C 13,56 34,42 56,40 C 70,38 78,44 76,54 C 71,74 47,91 23,92 C 9,92 0,85 4,74 Z"/>
+<circle id="bird-eye" cx="83" cy="26" r="6.5" fill="#FFFFFF"/>
+</g>
+</svg>

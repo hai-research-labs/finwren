@@ -43,6 +43,79 @@ def test_other_lines_name_no_figure(text: str) -> None:
     assert claims(text) == []
 
 
+# ---- the start of a year ----------------------------------------------------------------
+
+OPENED = """January 28, 2023 | January 29, 2022 | January 30, 2021
+Total stores beginning of period | 1,308 | 1,264 | 1,254
+Stores opened | 47 | 48 | 30
+Total stores end of period | 1,355 | 1,308 | 1,264"""
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Total stores, fiscal year 2022: 1,308", "year"),
+        ("Total stores, fiscal year 2022: 1,355", None),
+        ("Total stores, fiscal year 2021: 1,308", None),
+        ("Total stores beginning of period, fiscal year 2022: 1,308", None),
+    ],
+)
+def test_the_figure_at_the_start_of_a_year_is_the_one_of_the_year_before(
+    line: str, expected: str | None
+) -> None:
+    assert fault(line, OPENED, "ULTA 10-K FY2022, Item 1") == expected
+
+
+# ---- a report older than the year -------------------------------------------------------
+
+DEBT = """At December 31, | Maturities | Interest Rates % | 2021 | 2020
+Verizon Communications | < 5 Years | 0.75 - 5.82 | $ | 23,929 | $ | 18,406
+Total debt | 150,868 | 129,062
+Maturities of long-term debt
+Years | (dollars in millions)
+2023 | 6,133
+2024 | 10,014"""
+
+
+@pytest.mark.parametrize(
+    ("line", "source", "expected"),
+    [
+        ("Total debt, 2023: $150,868 million", "VZ 10-K FY2021, Item 8", "report"),
+        ("A = Total debt, FY2024: $150,868 million", "VZ 10-K FY2021, Item 8", "report"),
+        ("Total debt, 2021: $150,868 million", "VZ 10-K FY2021, Item 8", None),
+        ("Total debt, 2020: $129,062 million", "VZ 10-K FY2021, Item 8", None),
+        ("Long-term debt due, 2023: $6,133 million", "VZ 10-K FY2021, Item 8", None),
+        ("Long-term debt due, 2023: $10,014 million", "VZ 10-K FY2021, Item 8", "report"),
+        # Text without the name of a report can be of any year.
+        ("Total debt, 2023: $150,868 million", "Provided context", None),
+    ],
+)
+def test_an_older_report_gives_no_figure_for_a_later_year(
+    line: str, source: str, expected: str | None
+) -> None:
+    assert fault(line, DEBT, source) == expected
+
+
+@pytest.mark.parametrize(
+    "passage",
+    [
+        "Years | Amount\n2025 | 12,500\n2026 | 9,100",
+        "We expect capital expenditures of between $12,500 million and $13,000 million in 2025.",
+    ],
+)
+def test_a_later_year_that_the_older_report_prints_is_fine(passage: str) -> None:
+    line = "Debt due, 2025: $12,500 million"
+    assert fault(line, passage, "VZ 10-K FY2021, Item 8") is None
+    assert fault(line, passage.replace("2025", "2024"), "VZ 10-K FY2021, Item 8") == "report"
+
+
+def test_a_newer_report_among_those_cited_decides() -> None:
+    sources = ["VZ 10-K FY2021, Item 8", "VZ 10-K FY2023, Item 8"]
+    answer = "Total debt, 2023: $150,868 million [Source 1] [Source 2]"
+    found = misplaced(answer, [DEBT, "Total debt | 150,868"], sources)
+    assert found is None or found[0] != "report"
+
+
 # ---- another year -----------------------------------------------------------------------
 
 
@@ -183,6 +256,65 @@ def test_a_total_without_a_label_is_not_part_of_the_row_above() -> None:
         ("", ("10,529", "9,825")),
     ]
     assert fault("Total assets, 2024: $10,529 million", table) == "year"
+
+
+MGM = """Year Ended December 31,
+2022 | 2021 | 2020
+Revenues
+Casino | $ | 5,734,173 | $ | 5,362,912 | $ | 2,871,720
+Rooms | 3,057,145 | 1,690,037 | 830,382
+13,127,485 | 9,680,140 | 5,162,082
+Expenses
+Casino | 2,746,576 | 2,551,169 | 1,701,783
+Rooms | 937,272 | 600,942 | 419,156
+11,527,900 | 7,486,264 | 5,847,454
+Operating income (loss) | 1,439,372 | 2,278,699 | (642,434)
+Inventories
+Raw materials | 40 | 30 | 20
+Finished goods | 60 | 50 | 45
+100 | 80 | 65"""
+MGM_REPORT = "MGM 10-K FY2022, Item 8"
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Casino revenue, 2022: $13,127,485 thousand [Source 1]", "row"),
+        ("Casino revenue, 2020: $5,162,082 thousand [Source 1]", "row"),
+        # A limit: no row is called "Casino expense", so the table does not contradict it.
+        ("Casino expense, 2022: $11,527,900 thousand [Source 1]", None),
+        ("Casino, 2022: $11,527,900 thousand [Source 1]", "row"),
+        ("Casino revenue, 2022: $5,734,173 thousand [Source 1]", None),
+        ("Casino revenue, 2022: $5,362,912 thousand [Source 1]", "year"),
+        # The total under its own name, or under the name of the group.
+        ("Total revenue, 2022: $13,127,485 thousand [Source 1]", None),
+        ("Net revenues, 2022: $13,127,485 thousand [Source 1]", None),
+        ("Total casino and rooms revenue, 2022: $13,127,485 thousand [Source 1]", None),
+        ("Inventories, 2022: $100 thousand [Source 1]", None),
+        ("Finished goods, 2022: $100 thousand [Source 1]", "row"),
+        # The item stands in another group than the total.
+        ("Operating income, 2022: $13,127,485 thousand [Source 1]", None),
+    ],
+)
+def test_the_total_without_a_name_is_not_the_figure_of_one_part(
+    line: str, expected: str | None
+) -> None:
+    assert fault(line, MGM, MGM_REPORT) == expected
+
+
+def test_the_total_of_a_group_is_right_when_the_name_stands_in_another_table() -> None:
+    cash_flow = "\nChanges in\nInventories | (20) | (15) | (5)"
+    line = "Inventories, 2022: $100 thousand [Source 1]"
+    assert fault(line, MGM + cash_flow, MGM_REPORT) is None
+
+
+def test_the_rest_after_a_deduction_is_not_the_total_above_it() -> None:
+    table = (
+        "December 31,\n2025 | 2024\nLease liability | 207 | 171\nTotal deferred tax assets"
+        " | 1,868 | 1,883\nLess: valuation allowance | (241) | (220)\n$ | 1,627 | $ | 1,663"
+    )
+    line = "Deferred tax assets, net, 2025: $1,627 million [Source 1]"
+    assert fault(line, table, "NOW 10-K FY2025, Item 8") is None
 
 
 def test_long_input_is_read_quickly() -> None:

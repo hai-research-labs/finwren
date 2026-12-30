@@ -208,6 +208,33 @@ def test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why(page: Pa
     )
 
 
+def test_a_missing_report_can_be_added_from_the_answer(page: Page) -> None:
+    question = "How many stores did Apple have in China in fiscal 2025?"
+    ask(page, question)
+    expect(page.locator(".refused .label").last).to_have_text("Report not in the list")
+    assert "for fiscal 2025" in last(page) and "54" not in last(page)
+    box = page.locator(".inline-load").last
+    expect(box.get_by_label("Stock ticker")).to_have_value("AAPL")
+    expect(box.get_by_label("Fiscal year (optional)")).to_have_value("2025")
+    box.get_by_role("button", name="Add").click()
+    box.get_by_role("button", name="Ask about it").click()  # asks the question again
+    expect(page.locator("#log .q")).to_have_count(2)
+    expect(page.locator("#log .q").last).to_have_text(question)
+    expect(page.locator("#log .msg.refused")).to_have_count(2)  # this library stays as it is
+    page.locator(".choices .chip").last.click()
+    expect(page.locator("#log .q").last).to_contain_text("fiscal 2023")
+
+
+def test_a_hopeless_question_says_why_and_offers_what_can_be_asked(page: Page) -> None:
+    ask(page, "What was Apple's revenue on Mars in 2023?")
+    expect(page.locator(".refused .label").last).to_have_text("Not mentioned")
+    assert 'does not mention "Mars"' in last(page)
+    ask(page, "What will Apple's revenue be in 2060?")
+    expect(page.locator(".refused .label").last).to_have_text("Not known yet")
+    page.locator(".choices .chip").last.click()
+    expect(page.locator("#log .q").last).to_contain_text("fiscal 2023")
+
+
 def test_a_choice_is_asked_with_one_click(page: Page) -> None:
     ask(page, "What was Apple's margin in fiscal 2023?")
     choices = page.locator(".choices .chip")
@@ -283,6 +310,38 @@ def test_an_unknown_company_can_be_added_inside_the_chat(page: Page) -> None:
     box.get_by_label("Stock ticker").fill("TSLA")
     box.get_by_role("button", name="Add").click()
     expect(box).to_contain_text("Ready: Tesla, Inc.")
+
+
+def test_a_misspelt_company_is_suggested_added_and_asked_about(page: Page) -> None:
+    ask(page, "Starbuks revenue 2023")
+    expect(page.locator(".refused .label").last).to_have_text("Company not in the list")
+    assert "Are you looking for Starbucks Corp (SBUX)?" in last(page)
+    page.reload()  # the offer is still there
+    box = page.locator(".inline-load")
+    expect(box.get_by_label("Stock ticker")).to_have_value("SBUX")
+    expect(box.get_by_label("Fiscal year (optional)")).to_have_value("2023")
+    box.get_by_role("button", name="Add").click()
+    box.get_by_role("button", name="Ask about it").click()
+    expect(page.locator("#log .q").last).to_have_text("Starbucks Corp revenue 2023")
+    expect(page.locator("#log .msg.a")).to_have_count(1)
+
+
+def test_several_companies_of_one_name_are_offered(page: Page) -> None:
+    ask(page, "How much revenue did Target have?")
+    box = page.locator(".inline-load")
+    expect(box.locator(".chip")).to_have_text(["Target Corp (TGT)", "Target Group Inc. (CBDY)"])
+    expect(box.get_by_label("Stock ticker")).to_have_value("")
+    box.get_by_role("button", name="(CBDY)").click()
+    expect(box.get_by_label("Stock ticker")).to_have_value("CBDY")
+    box.get_by_role("button", name="(TGT)").click()
+    expect(box.get_by_role("button", name="(TGT)")).to_have_attribute("aria-pressed", "true")
+    expect(box.get_by_role("button", name="(CBDY)")).to_have_attribute("aria-pressed", "false")
+    expect(box.get_by_label("Stock ticker")).to_have_value("TGT")
+    # Another ticker than the ones offered: the waiting question is not about that company.
+    box.get_by_label("Stock ticker").fill("TSLA")
+    box.get_by_role("button", name="Add", exact=True).click()
+    box.get_by_role("button", name="Ask about it").click()
+    expect(page.locator("#question")).to_have_value(re.compile("Tesla, Inc.'s total revenue"))
 
 
 # ---- the page as a whole ----------------------------------------------------------------

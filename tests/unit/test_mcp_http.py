@@ -72,3 +72,13 @@ def test_can_be_turned_off() -> None:
     with TestClient(app) as c:
         r = c.post("/mcp", headers=HEADERS, content="{}")
         assert r.status_code in (404, 405)
+
+
+def test_the_server_gives_its_icon(client: TestClient) -> None:
+    hello = {
+        "protocolVersion": "2025-11-25",
+        "capabilities": {},
+        "clientInfo": {"name": "test", "version": "1"},
+    }
+    (icon,) = rpc(client, "initialize", hello)["result"]["serverInfo"]["icons"]
+    assert icon["src"] == "https://finwren.yogasuhas.com/brand/icon-192.png"

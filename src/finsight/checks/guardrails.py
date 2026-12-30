@@ -29,6 +29,7 @@ class Reason(StrEnum):
     SHARE_PRICE = "share_price"
     OFF_TOPIC = "off_topic"
     NO_SOURCES = "no_sources"
+    COMPANY_NOT_HELD = "company_not_held"
     MODEL_REFUSED = "model_refused"
     UNGROUNDED_NUMBERS = "ungrounded_numbers"
     MISSING_CITATION = "missing_citation"
@@ -39,6 +40,9 @@ class Reason(StrEnum):
     NO_ITEM = "no_item"
     SEVERAL_COMPANIES = "several_companies"
     NOT_FILED = "not_filed"
+    NO_REPORT = "no_report"
+    NOT_MENTIONED = "not_mentioned"
+    FUTURE_YEAR = "future_year"
     XBRL_MISMATCH = "xbrl_mismatch"
     OTHER_YEAR = "other_year"
     WRONG_CELL = "wrong_cell"
@@ -54,7 +58,11 @@ MESSAGES: dict[Reason, str] = {
         "I can only answer about one company at a time for now. "
         "Please ask about each company separately."
     ),
+    Reason.COMPANY_NOT_HELD: "The library has no annual report (10-K) of this company yet.",
     Reason.NOT_FILED: "I found no annual report (10-K) of the company for this year yet.",
+    Reason.NO_REPORT: "The library has no annual report (10-K) of the company for this year.",
+    Reason.NOT_MENTIONED: "The report does not mention what the question names.",
+    Reason.FUTURE_YEAR: "Annual reports give past results, not those of future years.",
     Reason.PROMPT_INJECTION: "This request looks like an attempt to change my instructions.",
     Reason.INVESTMENT_ADVICE: (
         "I summarise what companies report in their SEC filings. "

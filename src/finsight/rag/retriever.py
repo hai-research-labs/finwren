@@ -31,16 +31,36 @@ ALIASES: dict[str, tuple[str, ...]] = {
     "PEP": ("pepsi",),
     "JPM": ("jpmorgan", "jp morgan"),
     "XYZ": ("square",),
+    "BAC": ("bofa",),
+    "C": ("citi", "citibank"),
+    "DE": ("john deere",),
+    "PG": ("p&g", "procter and gamble"),
     "MMM": ("3m",),
+    "RTX": ("raytheon",),
 }
 # Products and services that belong to one company only. They name it when the question names
 # no company, and stay in the question, because the question is about them.
 BRANDS: dict[str, tuple[str, ...]] = {
-    "AAPL": ("iphone", "ipad"),
-    "AMZN": ("aws",),
-    "GOOGL": ("youtube",),
-    "MSFT": ("azure", "linkedin", "xbox"),
+    "AAPL": ("iphone", "ipad", "macbook", "airpods"),
+    "AMZN": ("aws", "whole foods", "kindle"),
+    "BRK-B": ("geico",),
+    "CRM": ("tableau", "mulesoft"),
+    "DIS": ("espn", "hulu", "pixar"),
+    "GAP": ("old navy", "banana republic", "athleta"),
+    "GIS": ("cheerios",),
+    "GOOGL": ("youtube", "waymo"),
+    "KO": ("fanta",),
+    "MDLZ": ("oreo",),
     "META": ("instagram", "whatsapp"),
+    "MSFT": ("azure", "linkedin", "xbox", "github"),
+    "PEP": ("gatorade", "doritos"),
+    "PG": ("gillette", "pampers"),
+    "PYPL": ("venmo",),
+    "TJX": ("tj maxx", "t.j. maxx"),
+    "TPR": ("kate spade",),
+    "WMT": ("sam's club",),
+    "XYZ": ("cash app", "afterpay"),
+    "YUM": ("taco bell", "kfc", "pizza hut"),
 }
 # First words too common to identify a company on their own.
 _GENERIC_FIRST = {"american", "general", "united", "international", "national", "first", "best"}
@@ -108,7 +128,7 @@ _WORD_TICKERS = {
 # Common three-letter words, which a lower-case three-letter ticker must not be
 # ("cat" is Caterpillar only as "CAT"; "awk" is American Water Works either way).
 _SHORT_WORDS_TEXT = """
-    ups dow met peg reg hon luv yum wat jan feb mar apr jun jul aug sep oct nov dec
+    ups dow met peg reg hon luv wat jan feb mar apr jun jul aug sep oct nov dec
     the and for are but not you all any can had her was one our out day get has him his
     how man new now old see two way who did its let put say she too use per net low key
     big cat car pay top buy sum tax fee gap hum dis yes off own end far few why ask run
@@ -150,14 +170,19 @@ def without_names(question: str, tickers: Iterable[str], companies: dict[str, st
     return out if re.search(r"[A-Za-z]{2}|[A-Za-z]&[A-Za-z]", out) else question
 
 
+@lru_cache(maxsize=256)
+def _brand(brands: tuple[str, ...]) -> re.Pattern[str]:
+    names = "|".join(re.escape(b) for b in brands)
+    return re.compile(rf"(?<![a-z0-9])(?:{names})(?!['\u2019]?[a-rt-z0-9])", re.IGNORECASE)
+
+
 def detect_tickers(question: str, companies: dict[str, str]) -> list[str]:
     """Tickers whose symbol, name or alias appear in the question (mention), else those of
     the brands in it: "AWS revenue in 2024" is about Amazon."""
     named = [t for t, company in companies.items() if mention(t, company).search(question)]
     if named:
         return named
-    words = set(re.findall(r"[a-z]+", question.lower()))
-    return [t for t, brands in BRANDS.items() if t in companies and words.intersection(brands)]
+    return [t for t, brands in BRANDS.items() if t in companies and _brand(brands).search(question)]
 
 
 def detect_year(question: str) -> int | None:

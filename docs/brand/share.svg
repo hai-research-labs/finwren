@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+<title>FinWren</title>
+<rect width="1200" height="630" fill="#14283F"/>
+<svg x="90" y="205" width="640" height="142" viewBox="454 216 1318 293"><g><path fill="#FFFFFF" d="M468 229 H624 V260 H502 V333 H619 V364 H502 V491 H468 Z"/><path fill="#FFFFFF" d="M672 303 H705 V491 H672 Z"/><path fill="#FFFFFF" d="M753 303 H784 V327 C798 308 818 298 845 298 C892 298 920 327 920 379 V491 H888 V383 C888 348 873 329 842 329 C808 329 785 352 785 385 V491 H753 Z"/></g><g transform="translate(669 230) scale(.40)"><g>
+<path fill="#FFFFFF" d="M 13,70 C 24,46 32,9 65,4 C 84,0 98,11 105,27 L 118,29 L 107,39 C 107,75 82,105 49,108 C 24,111 7,95 7,81 Z"/>
+<path fill="#5AA2F0" stroke="#14283F" stroke-width="3.5" stroke-linejoin="round" d="M 4,74 C 13,56 34,42 56,40 C 70,38 78,44 76,54 C 71,74 47,91 23,92 C 9,92 0,85 4,74 Z"/>
+<circle cx="83" cy="26" r="6.5" fill="#14283F"/>
+</g></g><g><path fill="#5AA2F0" d="M917 229 H952 L1019 426 L1080 229 H1101 L1168 426 L1230 229 H1265 L1180 491 H1157 L1090 296 L1026 491 H1004 Z"/><path fill="#5AA2F0" d="M1270 303 H1300 V328 C1316 306 1333 298 1354 298 C1362 298 1370 300 1378 303 L1373 332 C1364 329 1357 328 1349 328 C1319 328 1301 351 1301 385 V491 H1270 Z"/><path fill="#5AA2F0" fill-rule="evenodd" d="M1564 403 H1412 C1416 442 1443 465 1481 465 C1505 465 1524 455 1542 435 L1559 451 C1538 481 1511 495 1478 495 C1421 495 1379 453 1379 397 C1379 341 1418 298 1475 298 C1534 298 1564 340 1564 397 Z M1412 381 H1533 C1529 349 1508 329 1475 329 C1443 329 1418 349 1412 381 Z"/><path fill="#5AA2F0" d="M1591 303 H1622 V327 C1636 308 1656 298 1683 298 C1730 298 1758 327 1758 379 V491 H1726 V383 C1726 348 1711 329 1680 329 C1646 329 1623 352 1623 385 V491 H1591 Z"/></g></svg>
+<text x="96" y="415" font-family="Inter, sans-serif" font-size="33" font-weight="500" fill="#FFFFFF">Answers from SEC filings you can verify.</text>
+<svg x="800" y="165" width="330" height="305" viewBox="-6 -6 132 122"><g>
+<path fill="#FFFFFF" d="M 13,70 C 24,46 32,9 65,4 C 84,0 98,11 105,27 L 118,29 L 107,39 C 107,75 82,105 49,108 C 24,111 7,95 7,81 Z"/>
+<path fill="#5AA2F0" stroke="#14283F" stroke-width="3.5" stroke-linejoin="round" d="M 4,74 C 13,56 34,42 56,40 C 70,38 78,44 76,54 C 71,74 47,91 23,92 C 9,92 0,85 4,74 Z"/>
+<circle cx="83" cy="26" r="6.5" fill="#14283F"/>
+</g></svg>
+</svg>

@@ -1,7 +1,7 @@
 """Abuse protection for a public, login-free demo.
 
 - RateLimiter: per-client sliding window (e.g. 10 questions/minute per IP).
-- GenerationGate: at most N answers generating at once, plus a short queue.
+- Gate: at most N answers generating at once, plus a short queue.
   Generation is CPU-heavy; without this, a burst of requests would make every
   request slow and could exhaust memory.
 
@@ -45,11 +45,12 @@ class RateLimiter:
         return max(1, int(self.window_s - (self._clock() - hits[0])) + 1)
 
 
-class GenerationGate:
-    """Concurrency cap with a bounded waiting line.
+class Gate:
+    """Concurrency cap with a bounded waiting line. The app has two: one for the work before
+    the model (search, SEC data), one for the model.
 
     try_enter()/leave() admit a request into the line (or refuse it when the
-    line is full); acquire()/release() wrap the generation itself and report
+    line is full); acquire()/release() wrap the work itself and report
     the request's place in the line while it waits."""
 
     def __init__(self, max_concurrent: int, max_queued: int, typical_s: float = 20.0) -> None:

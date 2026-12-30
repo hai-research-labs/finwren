@@ -22,12 +22,12 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
 from finsight import __version__
-from finsight.brand import product_id, render
+from finsight.brand import manifest, media_type, pictures, product_id, render
 from finsight.config import Settings, get_settings
 from finsight.llm import LLM, DecodingParams, build_llm
 from finsight.ops import identity
 from finsight.ops.identity import Identity, Tenant, load_secret
-from finsight.ops.limits import GenerationGate, RateLimiter
+from finsight.ops.limits import Gate, RateLimiter
 from finsight.ops.meter import Entry, Meter, MeteredLLM
 from finsight.ops.metrics import Metrics
 from finsight.ops.storage import Store
@@ -43,6 +43,7 @@ from finsight.service import (
 if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
 
+    from finsight.rag.directory import ListedCompanies
     from finsight.rag.live import CompanyLoader
     from finsight.rag.store import QdrantIndex
     from finsight.sec.parts import PartsLookup
@@ -156,6 +157,16 @@ def build_parts(settings: Settings) -> PartsLookup | None:
     return PartsLookup(lambda: EdgarClient(settings.sec_edgar_user_agent), directory)
 
 
+def build_listed(settings: Settings) -> ListedCompanies | None:
+    """The SEC's list of companies, to suggest one that the library does not hold."""
+    if "@" not in settings.sec_edgar_user_agent:
+        return None
+    from finsight.rag.directory import ListedCompanies
+    from finsight.sec.edgar import EdgarClient
+
+    return ListedCompanies(lambda: EdgarClient(settings.sec_edgar_user_agent))
+
+
 def build_service(
     settings: Settings, llm: LLM | None = None, retriever: Retriever | None = None
 ) -> AnswerService:
@@ -171,6 +182,7 @@ def build_service(
     )
     service.series = build_series(settings, retriever)
     service.parts = build_parts(settings)
+    service.listed = build_listed(settings)
     service.xbrl_check = settings.xbrl_check
     return service
 
@@ -184,18 +196,23 @@ def disk_used_pct(path: str = "/") -> int:
     return round(100 * usage.used / usage.total) if usage.total else 0
 
 
+BUSY = "Busy. Please try again shortly."
+
+
 class RunFailed(HTTPException):
     """A run that ended without an answer. `late` is the work itself when it is still
-    going on after a timeout."""
+    going on after a timeout. `busy`: the line for the model was full."""
 
     def __init__(
         self,
         status_code: int,
         detail: str,
-        late: asyncio.Task[AskResponse] | None = None,
+        late: asyncio.Task[Any] | None = None,
+        busy: bool = False,
     ) -> None:
         super().__init__(status_code=status_code, detail=detail)
         self.late = late
+        self.busy = busy
 
 
 def disk_report(path: Path | None) -> dict[str, Any] | None:
@@ -255,41 +272,22 @@ def create_app(
     )
     limiter = RateLimiter(settings.rate_limit_per_minute)
     load_limiter = RateLimiter(settings.company_loads_per_hour, window_s=3600)
-    gate = GenerationGate(settings.max_concurrent_generations, settings.max_queued_requests)
+    lookups = Gate(settings.max_concurrent_lookups, settings.max_queued_lookups)
+    gate = Gate(settings.max_concurrent_generations, settings.max_queued_requests)
     metrics = Metrics(state_file=settings.metrics_file)
     db_file = settings.database_file
     store = Store(db_file)
     meter = Meter(store, release=settings.git_sha, keep_days=settings.usage_retention_days)
     ids = Identity(load_secret(db_file.with_name("identity.key") if db_file else None))
-    static = files("finsight").joinpath("static")
-    pages = {
-        name: render(static.joinpath(name).read_text(encoding="utf-8"), settings)
-        for name in (
-            "index.html",
-            "how.html",
-            "story.html",
-            "connect.html",
-            "status.html",
-            "site.css",
-        )
-    }
-
-    @app.middleware("http")
-    async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
-        response = await call_next(request)
-        response.headers.update(SECURITY_HEADERS)
-        return response
-
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    def index() -> str:
-        return pages["index.html"]
-
-    # Information pages, and the addresses they had before, so old links still work.
-    info_pages = {
+    # The pages by address, and the addresses they had before, so old links still work.
+    page_files = {
+        "/": "index.html",
         "/architecture": "how.html",
         "/development": "story.html",
         "/integrations": "connect.html",
         "/performance": "status.html",
+        "/site.css": "site.css",
+        "/theme.js": "theme.js",
     }
     old_paths = {
         "/how-it-works": "/architecture",
@@ -298,15 +296,27 @@ def create_app(
         "/use-from-claude": "/integrations",
         "/status": "/performance",
     }
+    static = files("finsight").joinpath("static")
+    pages = {
+        path: render(static.joinpath(name).read_text(encoding="utf-8"), settings, path)
+        for path, name in page_files.items()
+    }
 
-    def page(name: str) -> Callable[[], HTMLResponse]:
-        return lambda: HTMLResponse(pages[name])
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+    def page(path: str) -> Callable[[], HTMLResponse]:
+        return lambda: HTMLResponse(pages[path])
 
     def moved(target: str) -> Callable[[], RedirectResponse]:
         return lambda: RedirectResponse(target, status_code=301)
 
-    for path, name in info_pages.items():
-        app.add_api_route(path, page(name), methods=["GET"], include_in_schema=False)
+    for path, name in page_files.items():
+        if name.endswith(".html"):
+            app.add_api_route(path, page(path), methods=["GET"], include_in_schema=False)
     for old, target in old_paths.items():
         app.add_api_route(old, moved(target), methods=["GET"], include_in_schema=False)
 
@@ -318,7 +328,29 @@ def create_app(
 
     @app.get("/site.css", include_in_schema=False)
     def stylesheet() -> Response:
-        return Response(pages["site.css"], media_type="text/css")
+        return Response(pages["/site.css"], media_type="text/css")
+
+    @app.get("/theme.js", include_in_schema=False)
+    def theme() -> Response:
+        return Response(pages["/theme.js"], media_type="text/javascript")
+
+    @app.get("/brand/{name}", include_in_schema=False)
+    def picture(name: str) -> Response:
+        """The logo and the icons (static/brand)."""
+        if name not in pictures():
+            raise HTTPException(status_code=404, detail="No such picture.")
+        day = {"Cache-Control": "public, max-age=86400"}
+        return Response(pictures()[name], media_type=media_type(name), headers=day)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        """Browsers and search engines also ask for this address without reading a page."""
+        return picture("favicon.ico")
+
+    @app.get("/site.webmanifest", include_in_schema=False)
+    def webmanifest() -> Response:
+        content = json.dumps(manifest(settings))
+        return Response(content, media_type="application/manifest+json")
 
     @app.get("/health")
     def health(request: Request) -> dict[str, object]:
@@ -363,7 +395,9 @@ def create_app(
 
         def done(t: asyncio.Task[AskResponse]) -> None:
             error = None if t.cancelled() else t.exception()
-            if t.cancelled() or error is not None:
+            if isinstance(error, RunFailed) and error.busy:
+                entry.ended("busy")
+            elif t.cancelled() or error is not None:
                 entry.ended("failed", "shared" if shared else "new")
                 if not shared and isinstance(error, RunFailed) and error.late is not None:
                     # The model still works on it: write the full cost when it stops.
@@ -407,58 +441,70 @@ def create_app(
             )
 
     def admit(request: Request) -> None:
-        """Rate limit per client, then a bounded queue for the single model."""
+        """Rate limit per client, then a bounded queue. The one for the model comes later, for
+        the questions that need it (see run)."""
         rate_limit(request)
-        if not gate.try_enter():
+        if not lookups.try_enter():
             metrics.record_failure("busy")
-            raise HTTPException(status_code=503, detail="Busy. Please try again shortly.")
+            raise HTTPException(status_code=503, detail=BUSY)
 
     async def run(
         req: AskRequest, service: AnswerService, on_step: StepCallback | None = None
     ) -> AskResponse:
-        """Answer off the event loop (generation blocks for seconds). Caller has
-        passed admit(); run() leaves the gate itself when the work is done, so neither a
-        closed browser tab nor a timeout frees the slot while the model still works."""
+        """Answer in two parts, each off the event loop. Search and SEC data come first; only
+        a question that needs the model then waits for it. The caller has passed admit()."""
 
         def waiting(ahead: int, eta_s: int) -> None:
             if on_step is not None:
                 plural = "s" if ahead != 1 else ""
                 on_step("queue", f"{ahead} question{plural} ahead of yours, about {eta_s} s")
 
-        worker: asyncio.Task[AskResponse] | None = None
-        started: float | None = None  # when this run got the model
+        answering = service.start(req, on_step)
+        early = await in_line(lookups, answering.before_model)
+        if early is not None:
+            return finish(early)
+        if not gate.try_enter():
+            metrics.record_failure("busy")
+            raise RunFailed(503, BUSY, busy=True)
+        return finish(await in_line(gate, answering.with_model, waiting))
+
+    async def in_line[T: AskResponse | None](
+        line: Gate, work: Callable[[], T], on_wait: Callable[[int, int], None] | None = None
+    ) -> T:
+        """Wait for a place of `line`, then do the work in a thread. The caller has entered
+        the line; it is left here when the work is done, so neither a closed browser tab nor
+        a timeout frees the slot while the model still works."""
+        worker: asyncio.Task[T] | None = None
+        started = 0.0
 
         def failed(status: int, detail: str) -> RunFailed:
             metrics.record_failure("failed")
             return RunFailed(status, detail, late=worker if status == 504 else None)
 
-        def free_slot(w: asyncio.Task[AskResponse]) -> None:
+        def free_slot(w: asyncio.Task[T]) -> None:
             """Called when the thread ends, also when that is after the timeout."""
-            ok = not w.cancelled() and w.exception() is None
-            fresh = ok and started is not None and not w.result().cached
-            gate.release(time.perf_counter() - (started or 0.0) if fresh else None)
-            gate.leave()
+            result = None if w.cancelled() or w.exception() is not None else w.result()
+            fresh = result is not None and not result.cached
+            line.release(time.perf_counter() - started if fresh else None)
+            line.leave()
 
         try:
-            if service.is_stored(req):
-                # Asked before: no model work, so it does not wait in line.
-                return finish(await asyncio.to_thread(service.answer, req, on_step))
-            await gate.acquire(waiting)
+            await line.acquire(on_wait)
             started = time.perf_counter()
-            worker = asyncio.create_task(asyncio.to_thread(service.answer, req, on_step))
+            worker = asyncio.create_task(asyncio.to_thread(work))
             worker.add_done_callback(free_slot)
             # Not wait_for: that would give up on the thread, which cannot be stopped, and
             # the next question would reach a model that is still busy with this one.
             await asyncio.wait({worker}, timeout=settings.request_timeout_s)
             if worker.done():
-                return finish(worker.result())
+                return worker.result()
         except Exception as e:
             # e.g. the model server is down: tell the user, keep the details in the log.
             log.exception("ask failed")
             raise failed(503, "The model is unavailable. Please try again shortly.") from e
         finally:
-            if worker is None:  # else free_slot leaves the gate
-                gate.leave()
+            if worker is None:  # else free_slot leaves the line
+                line.leave()
         log.warning("ask timed out after %.0f s", settings.request_timeout_s)
         raise failed(504, "This took too long. Please ask again in a minute.")
 
@@ -523,10 +569,10 @@ def create_app(
             task = inflight.get(key)
             shared = task is not None
             if task is None:
-                if not gate.try_enter():
+                if not lookups.try_enter():
                     metrics.record_failure("busy")
                     entry.ended("busy")
-                    raise mcp_http.ToolRefused("Busy. Please try again shortly.")
+                    raise mcp_http.ToolRefused(BUSY)
                 task = start(key, req, app.state.service, None)
             meter_run(entry, task, shared)
             try:
@@ -535,7 +581,12 @@ def create_app(
                 raise mcp_http.ToolRefused(str(e.detail)) from e
 
         mcp_server, mcp_route = mcp_http.build(
-            lambda: app.state.service, mcp_ask, mcp_allow, mcp_search, name=product_id(settings)
+            lambda: app.state.service,
+            mcp_ask,
+            mcp_allow,
+            mcp_search,
+            name=product_id(settings),
+            icon=f"{settings.site_url.rstrip('/')}/brand/icon-192.png",
         )
         app.router.routes.append(mcp_route)
 

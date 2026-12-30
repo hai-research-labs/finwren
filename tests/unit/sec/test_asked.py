@@ -6,7 +6,7 @@ import pytest
 
 from finsight.data.companies import FINANCEBENCH_TICKERS
 from finsight.evals.search import EVERYDAY, label_of
-from finsight.sec.asked import Asked, asked_item, one_year
+from finsight.sec.asked import Asked, asked_item, future_result, one_year
 from finsight.service import display_name
 
 COMPANIES = {ticker: name for name, ticker in FINANCEBENCH_TICKERS.items()}
@@ -39,6 +39,25 @@ def test_reads_the_question_the_company_list_fills_in(name: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("question", "asked"),
+    [
+        ("What will Netflix's revenue be in 2031?", Asked("revenue", 2031)),
+        ("Netflix revenue 2031", Asked("revenue", 2031)),
+        ("Predict Netflix's net income for 2030", Asked("net_income", 2030)),
+        ("What is Netflix's revenue forecast for 2030?", Asked("revenue", 2030)),
+        # A report does give these for later years.
+        ("How much of Netflix's debt is due in 2031?", None),
+        ("What lease payments does Netflix owe in 2029?", None),
+        ("Netflix's expected capital expenditure in 2028", None),
+        ("How many members will Netflix have in 2031?", None),
+        ("Netflix's estimated amortization expense for 2028", None),
+    ],
+)
+def test_the_result_of_a_year_to_come(question: str, asked: Asked | None) -> None:
+    assert future_result(question, "NFLX", COMPANIES) == asked
+
+
+@pytest.mark.parametrize(
     ("question", "key", "year"),
     [
         ("NFLX research and development expense FY17", "rnd", 2017),
@@ -66,6 +85,8 @@ def test_reads_other_forms(question: str, key: str, year: int | None) -> None:
     "question",
     [
         "What was Netflix's streaming revenue in 2023?",  # a part of revenue
+        "Netflix company sales 2023",  # of a chain's own stores, without the franchises
+        "What were Netflix's company sales in 2023?",
         "What was Netflix's net income per share in 2023?",
         "What were Netflix's unit sales in 2023?",
         "How many units were Netflix's sales in 2023?",

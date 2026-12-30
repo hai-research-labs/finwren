@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Live figures from the {{product}} server (answers, declines, errors, response times) and the results of its accuracy tests.">
 <title>Performance · {{product}}</title>
+{{head}}
 <link rel="stylesheet" href="/site.css">
 <style>
   main { padding:26px 0 10px; }
@@ -44,6 +45,11 @@
       <a href="/integrations">Integrations</a>
       <a href="/performance" aria-current="page">Performance</a>
     </nav>
+    <select id="theme" aria-label="Theme" title="Theme">
+      <option value="">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
   </div>
 </header>
 
@@ -121,6 +127,7 @@
   // Values are set with textContent only.
   const REASONS = {
     no_sources: "No matching passage in the reports",
+    company_not_held: "Asked about a company that is not in the library yet",
     model_refused: "The passages did not contain the answer",
     off_topic: "Not about a company's reports",
     investment_advice: "Asked for investment advice",
@@ -135,6 +142,9 @@
     no_item: "Asked what to look up",
     several_companies: "Asked about several companies at once",
     not_filed: "No report filed for this year yet",
+    no_report: "The report for this year is not in the library",
+    not_mentioned: "Asked about a name that was not found in the report",
+    future_year: "Asked for the results of a future year",
     xbrl_mismatch: "Blocked: a figure differed from the company's SEC data",
     other_year: "Blocked: the figures were for another year",
     wrong_cell: "Blocked: a figure stood in another column or row of its table",

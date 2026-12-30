@@ -9,6 +9,113 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The theme could not be chosen
+
+**Found by.** A request for a choice between system, light and dark. Until then the pages followed the device only.
+**Change.** A control at the top of every page. The choice is kept in the visitor's browser, holds on every page and in other open tabs, and "System" follows the device as before. `theme.js` sets it before the page is drawn, so a dark
+page does not start white. The colours stay in one place, `site.css`.
+The open list has the rounded look of the site where the browser allows it, as Chrome and Edge do.
+**Limits.** Browsers that do not allow it draw the open list in their own way. In a browser without JavaScript the pages are light, also on a dark device. When the browser blocks storage, the choice ends with the page.
+**Tests.** `test_the_theme_is_the_one_of_the_system_until_the_visitor_chooses`, `test_the_theme_is_known_before_the_page_is_drawn`, `test_a_theme_chosen_in_one_tab_shows_in_the_others`,
+`test_the_theme_works_with_a_wrong_or_no_stored_choice`, `test_a_chat_goes_on_when_the_theme_changes`.
+
+## 2026-12-30 · The total was shown as the figure of one part
+
+**Found by.** Trying questions on staging (#153): "MGM's casino revenue from 2018 to 2022" gave $13,127,485 thousand for 2022.
+**Symptom.** That is the total revenue. The report gives 5,734,173 for the casinos. The same figures of the total were shown for 2021 and 2020.
+**Cause.** In the report's table the row of the total has no name: "13,127,485 | 9,680,140 | 5,162,082". The model gave it the name that was asked for, and the check of rows left a row without a name alone, because it could not be
+compared. The user test for this question looked only for the year 2018 in the answer.
+**Change.** A row without a name is the total of the rows above it. When one of these has the name asked for and another figure, the answer is withheld. An item that is itself called "total", or has only a general name such as
+"net sales", is left alone, since the total can be meant. The user test now fails when a figure of the total is shown.
+**Result.** In the 42 development reports, 461 of 503 totals given for one of the three rows above them are stopped. Of 199 totals under their own name 1 is stopped by mistake: KLA calls both a group and a part of it "Other current assets".
+The test of 2,940 right figures stops 5, as before.
+**Limits.** The answer is withheld, not corrected: the model still reads the wrong row. An answer that says "casino expense" is not stopped, because no row has that name. For one year the question is answered from the tags of the report.
+**Tests.** `test_the_total_without_a_name_is_not_the_figure_of_one_part`, `test_the_total_of_a_group_is_right_when_the_name_stands_in_another_table`, `test_the_rest_after_a_deduction_is_not_the_total_above_it`,
+`test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue` (whole app).
+
+## 2026-12-30 · A test of the queue sometimes waited for itself
+
+**Found by.** Running all tests beside the browser tests: twice the run stood still, without a failure, after about 1,300 tests.
+**Cause.** `test_only_a_question_that_needs_the_model_waits_for_it` (#140) fills the line for the model with two questions and then asks a third to see that the line is full. On a busy computer the third question sometimes came before the
+second. It then stood in line itself, for a model that answers only later in the same test. The site was right; the test was not. It could have stopped a release check at random.
+**Change.** The test waits until the first question is being answered, sends the two others together, and expects that one of them is turned away. It now stops with a message instead of standing still.
+**Result.** Before, 2 of 6 runs side by side stood still; after, none of 24.
+
+## 2026-12-30 · The logo, and one spelling of the name
+
+**Found by.** The first logo was ready (#142). Until then the site had no icon in the browser tab, and a shared link showed no picture.
+**Change.** The logo stands at the top of every page and of the README, in a light and a dark version. The browser tab shows the bird alone, a phone's home screen the letters with the bird, and a shared link a wide picture with the logo.
+AI assistants get the icon over MCP. All files are in `static/brand/`, and `brand.py` puts them into the pages. The product is now written FinWren, as in the logo, instead of finWren; addresses and settings stay the same.
+**Decisions.** (1) The name in the picture is compared with the setting `product_name`; when they differ, the name is written as text, so an old logo never stands beside a new name. (2) When the picture does not load, the name is shown
+in its place. (3) The bird alone in the tab, because the letters cannot be read at 16 pixels.
+**Limits.** Sites that show shared links keep an old preview for some days. The picture for shared links has its line of text drawn in, so a new line needs a new picture (`docs/brand/README.md`).
+**Tests.** `test_every_page_shows_the_logo_in_light_and_dark`, `test_without_the_picture_the_name_is_shown_and_still_leads_home`, `test_every_page_has_the_logo_the_icons_and_a_picture_for_shared_links`.
+
+## 2026-12-30 · A company outside the library had to be added by its ticker
+
+**Found by.** A request to suggest the company or its ticker (#141), and tries on staging.
+**Symptom.** "Starbuks revenue 2025", "What was Chipotle's revenue in 2025?" and "Taco Bell revenue 2025" got "I couldn't find this in the 10-K library" and an empty field for a ticker. "Yum revenue 2025" got the same, although
+the report of Yum Brands is there. "YUM brnads revenue 2025" got the right figure without the label "SEC verified".
+**Cause.** Names were compared only with the companies of the library. "Yum" was on the list of short words that are no company. The misspelt "brnads" stayed in the question as a word that could change what is asked.
+**Change.** (1) When a question names no company of the library, `rag/directory.py` looks for one in the SEC's list of about 8,000 companies: by ticker, name, part of a name, brand, or a name that looks alike. The answer asks "Are
+you looking for Starbucks Corp (SBUX)?" and the page offers to add the report of the year in the question; one click then asks the question again with the right name. Up to three companies are offered, and none is added without a click. Programs
+get the same in `companies` over MCP. (2) Words such as "target", "gap" or "now" count as a name only with a capital letter in a sentence. (3) A short list of brands (Taco Bell and KFC are Yum) is kept by hand, because the SEC's list has none.
+(4) "Yum" names the company, and the misspelt rest of a known name is corrected and shown as "Interpreted as". (5) A report that cannot be found for one year says which year, and how to get the latest one.
+**Result.** On the SEC's list of 2026-12-30: of 60 new questions about companies outside the library, some misspelt, 52 gave the right company first before any change made for them, and 58 after; the other two are
+not on the list under that name. Of 945 questions with the company's name taken out, 9 still found a company ("Safety Services" gives Safety Insurance Group). The search takes a few milliseconds.
+**Found on the way.** With "Yum" recognised, the trap questions showed two wrong labels: "Yum company sales 2023" was answered with the total revenue, $7,076 million, instead of the sales of its own restaurants, $2,142 million. The word "company"
+was read as part of the name. "Yum Brands company sales" was read this way before too. "Company sales" is now an item of its own, which is not compared with the total. The 662 trap questions give no wrong label.
+**Limits.** The word lists were made with the library's reports and the 945 questions, so new everyday words can still be taken for a name; the visitor sees the name before anything is added. Brands outside the short list are not known.
+A company that files no 10-K, such as a foreign one, is offered too, and the page then says that there is no report.
+**Tests.** `tests/unit/rag/test_directory.py`, `test_the_misspelt_rest_of_a_name_is_corrected`, `test_a_misspelt_company_is_suggested_added_and_asked_about` (whole app, and in the browser), `test_several_companies_of_one_name_are_offered`,
+and the group "company" of the user tests.
+
+## 2026-12-30 · Questions without a possible answer waited for the model
+
+**Found by.** The user tests of v0.5.8 and a remark that some questions take long and then fail (#140).
+**Symptom.** "????" took 23 seconds. "What was Boeing's revenue on Mars in 2022?" took 21 seconds and "What will Apple's revenue be in 2031?" 30 seconds, and both ended with "Insufficient verified data".
+**Cause.** (1) Every new question waited in one line for the model before any work began, also when it needed no model: SEC figures, a missing report, a misspelt year, "????". On staging "?????" took 8.2 seconds next
+to another question, and the work itself 1 millisecond. (2) A name that stands nowhere in the report, or a year to come, went to the model, which reads for about 20 seconds to find nothing.
+**Change.** (1) An answer is made in two parts (`Answering` in `service.py`). The search and the SEC data come first, up to 4 questions at a time; only a question that needs the model then waits for it. When the line for the model
+is full, questions without the model are still answered. The time in line is left out of the time of the answer, as before. (2) A name in the question (a word with a capital inside a sentence, or words in
+quotes) that stands in none of the passages is told at once: "does not mention" when it is nowhere in the whole report, else "I found no passage about". (3) A question about a result of a year after the next one is told that annual reports
+give past results, with the same question for the latest report.
+**Result.** With a stand-in model of 5 seconds and two questions before it, a question without the model took 9.5 seconds before and 0.01 seconds after. On the saved answers of the 196 discussion questions, the rule for names
+stops 14 of the 57 that the model declined and none of the 126 others; on FinanceBench it stops none of the 62 answers that were shown. The 662 trap questions still give no wrong label.
+**Limits.** 43 of the 57 still wait for the model and are then declined. Names in small letters ("boeing revenue on mars") and short forms ("EMEA") are not looked up. The rule was made with the questions it was measured on.
+**Tried and dropped.** Stopping the model as soon as it begins to decline: nearly all of the time goes into reading.
+**Tests.** `test_only_a_question_that_needs_the_model_waits_for_it`, `test_the_work_before_the_model_has_a_limit_too`, `test_a_name_that_is_not_in_the_report_needs_no_model`, `test_a_name_elsewhere_in_the_report_is_not_called_absent`,
+`test_the_result_of_a_year_to_come`, `test_a_hopeless_question_is_answered_at_once_with_the_reason`; the user tests fail when such a question reaches the model.
+
+## 2026-12-30 · The number of stores at the start of a year was given for its end
+
+**Found by.** Work on #152: "How many stores did Ulta Beauty have at the end of fiscal 2022?" was answered with 1,308.
+**Symptom.** 1,308 is the number at the start of that year. At its end there were 1,355.
+**Cause.** The table has the rows "Total stores beginning of period | 1,308 | 1,264" and "Total stores end of period | 1,355 | 1,308". The model took 1,308 from one of them, and the year check found it under 2022 in the
+first row.
+**Change.** A figure in a row for the beginning of a period counts as the one of the year before, unless the answer itself says "beginning".
+**Result.** The wrong answer is withheld. Of 2,940 right figures 5 are stopped by mistake, as before.
+**Limits.** The answer is withheld, not corrected: the model still reads the wrong cell.
+**Tests.** `test_the_figure_at_the_start_of_a_year_is_the_one_of_the_year_before`, and the question itself in the user tests.
+**Lesson.** The answer had been called right after the release without a look at the report's table.
+
+## 2026-12-30 · The figure of an older report was shown for a later year
+
+**Found by.** The review of v0.5.8: "What was Verizon's total debt in 2023?" was answered with $150,868 million (#152).
+**Symptom.** This is the figure for 2021. The newest Verizon report in the library is for fiscal 2022. Similar questions about Pfizer, General Mills, Ulta Beauty and MGM were declined, but only
+after 11 to 22 seconds, and without the reason.
+**Cause.** When no report covers the year, the search goes on in all reports of the company. The year check could not help: the heading "Maturities | Interest Rates % | 2021 | 2020" has more cells than
+the row "Total debt", so the row was read without years. The number 2023 was in the passages too, in "notes due 2023".
+**Change.** Two rules. (1) A question about a past year that no held report covers is answered at once with the reports there are, the same question for the nearest year, and a form that adds the
+missing report. The model is not asked. Questions that look ahead ("debt due in 2025") still go to the model. (2) An answer for a later year than its report is shown only when the report gives the
+figure for that year itself, in the same row, heading or sentence.
+**Result.** Of 18 questions about a year without a report, 17 now get the reason at once; "Yum" alone is not recognised as a company. Of FinanceBench's 150 questions 9 get this answer; they ask about quarters or
+events after the newest report. Of 2,940 right figures 5 are stopped by mistake, as before.
+**Limits.** A year that ends in January has two names (Ulta Beauty's fiscal 2022 ended in January 2023). When a passage gives such a date, the question goes to the model as before.
+**Tests.** `test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown`, `test_an_older_report_gives_no_figure_for_a_later_year`, `test_a_missing_report_can_be_added_from_the_answer`,
+`test_a_report_is_missing_only_when_the_question_needs_it`.
+**Lesson.** The first version asked only whether the passages print the year. The invented test passages passed; the real Verizon passages print it in the names of the notes.
+
 ## 2026-12-29 · Parts of the cash flow statement stood under the wrong group
 
 **Found by.** FinanceBench with the rebuilt library: 18 of 51 number questions right, 21 with the old library (3 lost, none won, which can be chance).
@@ -19,7 +126,7 @@ also stood above the investing and financing rows, and "Current assets:" above t
 **Result, without the model.** Of the 196 discussion questions on the development reports, 132 get the right row (128 before) and 129 also its years (125 before). For FinanceBench the page with the
 answer is among the four passages for 57% of the 112 questions, with the old library for 55%.
 **Result with the model** (`rag-qdrant-before`, `rag-qdrant-fixed`): 21 of 51 number questions right with the old library, 19 with the new one, 2 lost and none won (p = 0.50). Read one by one: Adobe's ratio of 2017 is
-declined, but the site calculates it from SEC data. 3M's net property is shown as $-7,397 million, because the model takes the net figure for the gross one and subtracts the depreciation again; no check stops that yet. American Water
+declined, but the site calculates it from SEC data. 3M's net property came out as $-7,397 million in this run, because the model takes the net figure for the gross one and subtracts the depreciation again; the site answers the same question with $8.74 billion. American Water
 Works' dividends are found now ($0.389 billion; the reference says $0.40, so it does not count), and a wrong margin for Netflix is no longer shown. Of the 61 text questions 15 are answered, before 19; the six answers that disappeared
 were wrong or mixed up two years, and one new answer is right. The new library is used.
 The 502 development questions were not asked again after this correction; only the search was measured.

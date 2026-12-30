@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # ---- product (finsight.brand) ---------------------------------------------
     # The name and addresses shown on the pages, in the API and by the MCP server.
-    product_name: str = "finWren"
+    product_name: str = "FinWren"
     site_url: str = "https://finwren.yogasuhas.com"
     repo_url: str = "https://github.com/hai-research-labs/finwren"
     experiments_url: str = "https://huggingface.co/datasets/yogasuhas/finwren-experiments"
@@ -112,6 +112,10 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 10
     max_concurrent_generations: int = 1
     max_queued_requests: int = 4
+    # The work before the model (search, SEC data) takes well under a second. Many questions
+    # end there, so they do not wait for the model. 4 leaves threads free for the rest.
+    max_concurrent_lookups: int = 4
+    max_queued_lookups: int = 16
     # Answers kept in memory for repeated questions (0 = off). A CPU answer takes
     # ~20 s; decoding is greedy (temperature 0), so a repeat gets the same answer.
     answer_cache_size: int = 256

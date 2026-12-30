@@ -117,7 +117,13 @@ def main() -> None:
                 errors.append({"id": ex.id, "error": f"{type(e).__name__}: {e}"[:300]})
                 print(f"[{i}/{len(examples)}] ERROR {type(e).__name__}: skipped")
                 continue
-            refused = res.reason in {"model_refused", "off_topic", "prompt_injection", "no_sources"}
+            refused = res.reason in {
+                "model_refused",
+                "off_topic",
+                "prompt_injection",
+                "no_sources",
+                "company_not_held",
+            }
             row = Scored(
                 id=ex.id,
                 group=ex.question_type,

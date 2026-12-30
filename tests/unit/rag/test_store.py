@@ -9,7 +9,7 @@ import pytest
 
 from finsight.rag import store as store_module
 from finsight.rag.index import HybridIndex
-from finsight.rag.live import CompanyLoader
+from finsight.rag.live import CompanyLoader, CompositeIndex
 from finsight.rag.retriever import LibraryRetriever
 from finsight.rag.store import QdrantIndex, bm25_document, bm25_query, connect
 from finsight.service import library_contents
@@ -138,3 +138,16 @@ def test_a_library_made_with_another_embedding_model_is_refused(library: Path) -
     store = QdrantIndex(connect(":memory:"), "filings", Other())
     with pytest.raises(ValueError, match="another-model"):
         store.sync_library(library)
+
+
+def test_all_passages_of_one_report(library: Path) -> None:
+    memory = HybridIndex.load(library, HashEmbedder())
+    index = make(library)
+    report = memory.chunks[0]
+    expected = memory.texts(report.ticker, report.fiscal_year)
+    assert expected
+    assert sorted(index.texts(report.ticker, report.fiscal_year)) == sorted(expected)
+    assert sorted(CompositeIndex(memory).texts(report.ticker, report.fiscal_year)) == sorted(
+        expected
+    )
+    assert index.texts(report.ticker, 1999) == memory.texts("NONE", report.fiscal_year) == []

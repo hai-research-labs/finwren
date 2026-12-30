@@ -15,8 +15,10 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from finsight.rag.parse import is_statement_title
+from finsight.sec.years import printed, report_year
 
-Fault = Literal["year", "row"]
+# "report": every report cited is older than the year, and gives no such figure for it.
+Fault = Literal["year", "row", "report"]
 
 
 @dataclass(frozen=True)
@@ -56,7 +58,6 @@ _CLAIM = re.compile(
     re.MULTILINE,
 )
 _SOURCE = re.compile(r"Source (\d+)")
-_REPORT_YEAR = re.compile(r"10-K FY(\d{4})")
 
 
 def claims(answer: str) -> list[Claim]:
@@ -199,6 +200,10 @@ _ASIDE = re.compile(
 )
 
 
+# "Total stores beginning of period | 1,308 | 1,264"
+_AT_THE_START = re.compile(r"\b(?:beginning|start|opening)\b", re.IGNORECASE)
+
+
 def _larger(row: str, item: str) -> bool:
     """The row "Subscription and support" is not the item "Support", but more than it."""
     parts = re.split(r"\band\b|&|,", row.lower())
@@ -211,6 +216,23 @@ def _same_start(row: str, item: str) -> bool:
     return row.lower().startswith(item.strip().lower())
 
 
+_TOTAL = re.compile(r"\btotal\b", re.IGNORECASE)
+
+
+def _total_of(total: Row, table: Sequence[Row], item: str) -> bool:
+    """A row without a name is the total of the rows above it. When the item asked for is one
+    of these, the total is not its figure: "Casino | 5,734", "Rooms | 3,057", "8,791"."""
+    if _TOTAL.search(item) or _words(item) <= _FILLER:
+        return False  # "Net sales" can be a row and also what the whole group is called
+    above = table[: next(i for i, r in enumerate(table) if r is total)]
+    for row in reversed(above):
+        if not row.label or row.years != total.years or _TOTAL.search(row.label):
+            return False
+        if _words(row.label) == _words(item):
+            return True
+    return False
+
+
 def _words(label: str) -> frozenset[str]:
     text = _ASIDE.sub(" ", label.lower())
     words = {re.sub(r"(?<!s)s$", "", w) for w in re.findall(r"[a-z\d&]+", text)}
@@ -220,12 +242,19 @@ def _words(label: str) -> frozenset[str]:
 def misplaced(
     answer: str, passages: Sequence[str], sources: Sequence[str]
 ) -> tuple[Fault, Claim] | None:
-    """The first figure that its own table gives for another year or another row. `sources`
+    """The first figure that its own table gives for another year or another row, or that an
+    older report cannot give for the year of the answer. `sources`
     are the names of the passages, "KO 10-K FY2025, Item 8"."""
     tables = [rows(p) for p in passages]
     for claim in claims(answer):
         cited = [i - 1 for i in claim.sources if 0 < i <= len(passages)]
-        if not cited or _in_text(claim.value, [passages[i] for i in cited]):
+        if not cited:
+            continue
+        reports = [report_year(sources[i]) for i in cited]
+        older = all(year is not None and year < claim.year for year in reports)
+        if older and not any(_given_for(claim, passages[i], tables[i]) for i in cited):
+            return "report", claim
+        if _in_text(claim.value, [passages[i] for i in cited]):
             continue
         hits = [(i, r) for i in cited for r in tables[i] if claim.value in r.values]
         if not hits:
@@ -233,20 +262,34 @@ def misplaced(
         same = [(i, r) for i in cited for r in tables[i] if _words(r.label) == _words(claim.label)]
         right_row = [hit for hit in hits if hit in same]
         if not right_row and (same or all(_larger(r.label, claim.label) for _, r in hits)):
-            if all(r.label and not _same_start(r.label, claim.label) for _, r in hits):
+            if all(
+                not _same_start(r.label, claim.label)
+                if r.label
+                else _total_of(r, tables[i], claim.label)
+                for i, r in hits
+            ):
                 return "row", claim
             continue
         possible: set[int] = set()
         for i, row in right_row or hits:
-            report = _REPORT_YEAR.search(sources[i])
-            found = _column_years(row, claim.value, int(report[1]) if report else None)
+            found = _column_years(row, claim.value, report_year(sources[i]))
             if not found:
                 break
+            if _AT_THE_START.search(row.label) and not _AT_THE_START.search(claim.label):
+                found = {year - 1 for year in found}  # the figure at the end of the year before
             possible |= found
         else:
             if claim.year not in possible:
                 return "year", claim
     return None
+
+
+def _given_for(claim: Claim, passage: str, table: Iterable[Row]) -> bool:
+    """The passage gives the figure for the year itself, as in "Notes due 2028 | 2,550"."""
+    rows_with_it = [r for r in table if claim.value in r.values]
+    if any(claim.year in r.years or printed(claim.year, [r.label]) for r in rows_with_it):
+        return True
+    return any(claim.value in line and printed(claim.year, [line]) for line in passage.split("\n"))
 
 
 def _in_text(value: str, passages: Iterable[str]) -> bool:
