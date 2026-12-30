@@ -9,6 +9,30 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · Design: a help chat that can only repeat our own pages
+
+**Need.** Visitors ask what the product is, why a question was declined, and how it was built. The answers
+exist, but on five pages and in three documents (issue #138). The chat page lists limits at the bottom that few read.
+**Decision.** A second, small chat with work of its own. A large model of an outside provider writes the
+answers, because the small model on our server answers one question at a time and was trained to read annual
+reports. The model is a setting, with a second one for when the first is down.
+**What holds it.** Code, not trust in the model:
+- The search reads the pages as they are served, so the help and the pages cannot disagree. Short answers to common
+  questions are in one file, `help/guide.md`.
+- The model sees at most six sections and must cite them. An answer without a valid citation, or with a number or a
+  web address that the sections do not hold, is not shown.
+- A question about a company's figures goes to the main chat, where figures are checked.
+- Without a key, at a limit, or when the provider is down, the visitor gets the matching sections.
+**Search.** By keywords, with a short list of what visitors say ("price", "login", "llm"). A few hundred short texts
+whose words we know need no embeddings. 26 everyday questions are a test: the right section is among the first four.
+They were written together with the guide, so they show that nothing broke, not how good the search is for new questions.
+**Storage.** The meter counts the large model's tokens and what the provider charged, apart from our own model.
+The text of help questions is kept for 30 days to see what the pages do not answer, and goes with `DELETE /me`.
+**Limits.** The check compares numbers and addresses, not the meaning of a sentence. The window on the pages, a test of
+the written answers, and the page for the operator follow.
+**Tests.** `unit/help/test_bot.py`, `unit/help/test_sections.py`, `test_the_help_chat_answers_from_the_pages_and_is_metered`,
+`test_the_limits_of_the_help_chat`, `test_the_help_chat_works_without_a_key_a_provider_or_the_database`.
+
 ## 2026-12-30 · The average number of shares was averaged once more
 
 **Found.** An audit of staging: Coca-Cola's "average diluted shares outstanding in 2022".

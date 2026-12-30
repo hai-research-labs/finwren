@@ -80,7 +80,10 @@ def sec(monkeypatch: pytest.MonkeyPatch) -> SecSite:
     client = httpx.Client
     monkeypatch.setattr(
         "finsight.sec.edgar.httpx.Client",
-        lambda **kw: client(transport=httpx.MockTransport(site), **kw),
+        # The module is httpx's own, so this also reaches the clients of the models' servers.
+        lambda **kw: (
+            client(**kw) if "base_url" in kw else client(transport=httpx.MockTransport(site), **kw)
+        ),
     )
     return site
 

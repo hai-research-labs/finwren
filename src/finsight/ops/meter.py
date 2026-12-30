@@ -40,11 +40,16 @@ class ModelCost(TypedDict, total=False):
     small_model_ms: int
     small_prompt_tokens: int
     small_output_tokens: int
+    large_model: str | None
+    large_prompt_tokens: int
+    large_output_tokens: int
+    large_cost_usd: float
 
 
 class ModelUse:
-    """What one request has used of the model. The thread that runs the model writes it,
-    and the event loop reads it, also while the model is still working."""
+    """What one request has used of our own small model (time and tokens) and of a large one
+    (tokens and what its provider charged). The thread that runs the model writes it, and the
+    event loop reads it, also while the model is still working."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
@@ -52,6 +57,9 @@ class ModelUse:
         self._seconds = 0.0
         self._since: float | None = None  # set while the model works
         self._tokens_in = self._tokens_out = 0
+        self._large_model: str | None = None
+        self._large_in = self._large_out = 0
+        self._large_usd = 0.0
 
     def begin(self, model: str) -> None:
         with self._lock:
@@ -67,6 +75,15 @@ class ModelUse:
                 self._tokens_in += generation.prompt_tokens or 0
                 self._tokens_out += generation.completion_tokens or 0
 
+    def add_large(self, model: str, generation: Generation | None) -> None:
+        """`generation` None: the call failed, and what it cost is not known."""
+        with self._lock:
+            self._large_model = generation.model if generation else model
+            if generation is not None:
+                self._large_in += generation.prompt_tokens or 0
+                self._large_out += generation.completion_tokens or 0
+                self._large_usd += generation.cost_usd or 0.0
+
     def cost(self) -> ModelCost:
         with self._lock:
             running = time.perf_counter() - self._since if self._since is not None else 0.0
@@ -75,6 +92,10 @@ class ModelUse:
                 "small_model_ms": int((self._seconds + running) * 1000),
                 "small_prompt_tokens": self._tokens_in,
                 "small_output_tokens": self._tokens_out,
+                "large_model": self._large_model,
+                "large_prompt_tokens": self._large_in,
+                "large_output_tokens": self._large_out,
+                "large_cost_usd": self._large_usd,
             }
 
 
@@ -83,20 +104,26 @@ _current: ContextVar[ModelUse | None] = ContextVar("model_use", default=None)
 
 
 class MeteredLLM:
-    """A model that charges its time and tokens to the request that called it."""
+    """A model that charges what it uses to the request that called it. `large`: a model of
+    an outside provider, which charges for tokens and not for our server's time."""
 
-    def __init__(self, llm: LLM) -> None:
+    def __init__(self, llm: LLM, large: bool = False) -> None:
         self._llm = llm
+        self._large = large
         self.name = llm.name
 
     def generate(self, messages: Sequence[Message], params: DecodingParams) -> Generation:
         use = _current.get() or ModelUse()
         generation: Generation | None = None
-        use.begin(self.name)
+        if not self._large:
+            use.begin(self.name)
         try:
             generation = self._llm.generate(messages, params)
         finally:
-            use.end(generation)
+            if self._large:
+                use.add_large(self.name, generation)
+            else:
+                use.end(generation)
         if generation.prompt_tokens is None or generation.completion_tokens is None:
             log.warning("%s gave no token counts: metered as 0", self.name)
         return generation
@@ -107,6 +134,7 @@ class Meter:
     store: Store
     release: str
     keep_days: int
+    keep_help_days: int = 30
     _cleaned: float = field(default=0.0, init=False)
     _unsaved: dict[Entry, RequestRow] = field(default_factory=dict, init=False)
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False)
@@ -164,6 +192,7 @@ class Meter:
         self._cleaned = time.time()
         try:
             self.store.delete_older_than(self.keep_days)
+            self.store.delete_help_older_than(self.keep_help_days)
         except sqlite3.Error:
             log.exception("could not delete old meter rows")
 
@@ -189,11 +218,11 @@ class Entry:
         outcome: Outcome = "declined" if result.refused else "answered"
         self._write(outcome, source, reason=result.reason, run_id=result.request_id)
 
-    def ended(self, outcome: Outcome, source: Source = "none") -> None:
+    def ended(self, outcome: Outcome, source: Source = "none", reason: str | None = None) -> None:
         """A request with no AskResponse: refused at the door, failed, a search or an
         added company. Call it again when a run that was given up on has really stopped:
         by then it has cost more."""
-        self._write(outcome, source)
+        self._write(outcome, source, reason=reason)
 
     def _write(
         self,

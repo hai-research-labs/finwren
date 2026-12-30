@@ -25,6 +25,8 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response, Streamin
 from finsight import __version__
 from finsight.brand import manifest, media_type, pictures, product_id, render
 from finsight.config import Settings, get_settings
+from finsight.help import routes as help_routes
+from finsight.help.sections import load_sections
 from finsight.llm import LLM, DecodingParams, build_llm, stop_signal
 from finsight.ops import identity
 from finsight.ops.identity import Identity, Tenant, load_secret
@@ -245,6 +247,7 @@ def create_app(
     settings: Settings | None = None,
     llm: LLM | None = None,
     retriever: Retriever | None = None,
+    help_llm: LLM | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     if settings.otel_endpoint:
@@ -292,7 +295,12 @@ def create_app(
     metrics = Metrics(state_file=settings.metrics_file)
     db_file = settings.database_file
     store = Store(db_file)
-    meter = Meter(store, release=settings.git_sha, keep_days=settings.usage_retention_days)
+    meter = Meter(
+        store,
+        release=settings.git_sha,
+        keep_days=settings.usage_retention_days,
+        keep_help_days=settings.help_retention_days,
+    )
     ids = Identity(load_secret(db_file.with_name("identity.key") if db_file else None))
     # The pages by address, and the addresses they had before, so old links still work.
     page_files = {
@@ -403,6 +411,20 @@ def create_app(
                 samesite="lax",
             )
         return tenant
+
+    def held_companies() -> dict[str, str]:
+        held = library_contents(app.state.service.retriever)
+        return {str(c["ticker"]): str(c["company"]) for c in held}
+
+    help_endpoint = help_routes.build_endpoint(
+        settings,
+        load_sections(settings, {p: pages[p] for p, n in page_files.items() if ".html" in n}),
+        held_companies,
+        meter,
+        visitor,
+        help_llm,
+    )
+    app.add_api_route("/help", help_endpoint, methods=["POST"])
 
     def watch(entry: Entry, run: Run, shared: bool, ask_id: str | None = None) -> None:
         """Write the entry when the run ends, also if the visitor has left by then. A request

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -12,10 +13,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from finsight import mcp_server
 from finsight.api import create_app
 from finsight.config import Settings
+from finsight.llm import FakeLLM
+from finsight.ops.storage import Store
 from finsight.prompts import Message
 from tests.helpers import ModelServer, load_script
 from tests.integration.conftest import Start, read_the_passage
@@ -607,3 +611,101 @@ def test_each_visitor_sees_only_their_own_use_also_after_a_restart(start: Start)
     again.cookies.update(cookie)  # even with the old cookie nothing comes back
     assert again.get("/me").json()["requests"] == 0
     assert again.get("/stats").json()["all_visitors"]["questions"] == 3
+
+
+def written_from_the_pages(body: dict[str, Any]) -> dict[str, Any]:
+    """The provider of the large model: answers from the first section it was given."""
+    asked = body["messages"][-1]["content"].rsplit("Question: ", 1)[-1]
+    text = "NOT_FOUND" if "weather" in asked else "It is free to use, without an account [1]."
+    return {
+        "model": "small/cheap",
+        "choices": [{"message": {"content": text}}],
+        "usage": {"prompt_tokens": 1_000, "completion_tokens": 20, "cost": 0.0002},
+    }
+
+
+def help_app(settings: Settings, url: str, **more: Any) -> TestClient:
+    key = SecretStr("secret-key")
+    update = {"help_api_key": key, "openrouter_url": url, "help_models": "a/b, c/d", **more}
+    return TestClient(create_app(settings.model_copy(update=update), llm=FakeLLM(read_the_passage)))
+
+
+def stored(settings: Settings, sql: str) -> list[tuple[Any, ...]]:
+    assert settings.database_file is not None
+    db = sqlite3.connect(settings.database_file)
+    rows = db.execute(sql).fetchall()
+    db.close()
+    return rows
+
+
+def test_the_help_chat_answers_from_the_pages_and_is_metered(
+    settings: Settings, sec: SecSite
+) -> None:
+    with (
+        ModelServer(answer=written_from_the_pages) as provider,
+        help_app(settings, provider.url) as client,
+    ):
+        free = client.post("/help", json={"question": "is it free?"}).json()
+        assert (free["kind"], free["links"][0]["url"]) == ("answer", "/")
+        other = client.post("/help", json={"question": "how is the weather?"}).json()
+        assert (other["kind"], other["reason"]) == ("sections", "not_found")
+        # A figure of a company is for the main chat, which still works.
+        figure = client.post("/help", json={"question": "Apple's net sales in 2023"}).json()
+        assert (figure["kind"], len(provider.requests)) == ("main_chat", 2)
+        assert "383,285" in ask(client, NET_SALES)["answer"]
+        assert client.get("/me").json()["requests"] == 4
+        path, headers, body = provider.requests[0]
+        assert path == "/chat/completions" and body["models"] == ["a/b", "c/d"]
+        assert headers["authorization"] == "Bearer secret-key"
+
+        costs = "SELECT large_model, large_prompt_tokens, large_cost_usd, small_model_ms"
+        costs += " FROM requests WHERE action = 'help' ORDER BY id"
+        assert stored(settings, costs) == [
+            ("openrouter:small/cheap", 1_000, 0.0002, 0),
+            ("openrouter:small/cheap", 1_000, 0.0002, 0),
+            (None, 0, 0.0, 0),
+        ]
+        kept = stored(settings, "SELECT question, kind, links FROM help_questions")
+        assert kept[0] == ("is it free?", "answer", "/") and len(kept) == 3
+        assert client.delete("/me").json() == {"deleted": 4}
+        assert stored(settings, "SELECT * FROM help_questions") == []
+
+
+def test_the_limits_of_the_help_chat(settings: Settings, sec: SecSite) -> None:
+    def kinds(client: TestClient, times: int) -> list[str]:
+        replies = [client.post("/help", json={"question": "is it free?"}) for _ in range(times)]
+        return [r.json()["kind"] if r.status_code == 200 else str(r.status_code) for r in replies]
+
+    with ModelServer(answer=written_from_the_pages) as provider:
+        with help_app(settings, provider.url, help_per_session=2, help_per_minute=5) as client:
+            assert kinds(client, 3) == ["answer", "answer", "sections"]
+            client.cookies.clear()  # another browser of the same address
+            assert kinds(client, 3) == ["answer", "answer", "429"]
+            assert client.post("/help", json={"question": "x y"}).headers["retry-after"]
+        for limit in ("help_per_address_a_day", "help_a_day"):
+            with help_app(settings, provider.url, **{limit: 1}) as client:
+                assert kinds(client, 2) == ["answer", "sections"]
+
+
+def test_the_help_chat_works_without_a_key_a_provider_or_the_database(
+    start: Start, settings: Settings, sec: SecSite, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = start()
+    reply = client.post("/help", json={"question": "is it free?"}).json()
+    assert (reply["kind"], reply["reason"]) == ("sections", "off")
+    assert "free" in reply["links"][0]["excerpt"]
+    for wrong in ("", " ", "x", "x" * 501):
+        assert client.post("/help", json={"question": wrong}).status_code == 422
+    too_many = {"question": "is it free?", "previous": ["ab"] * 4}
+    assert client.post("/help", json=too_many).status_code == 422
+
+    with ModelServer(answer=written_from_the_pages) as provider:
+        url = provider.url
+    with help_app(settings, url) as client:  # nobody listens there any more
+        assert client.post("/help", json={"question": "is it free?"}).json()["reason"] == "busy"
+
+    def full(*_: object) -> None:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(Store, "add_help_question", full)
+    assert start().post("/help", json={"question": "is it free?"}).status_code == 200

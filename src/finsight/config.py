@@ -10,9 +10,10 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-from finsight.paths import DATA_DIR, MODELS_DIR
+from finsight.paths import DATA_DIR, MODELS_DIR, PROJECT_ROOT
 
 
 class Settings(BaseSettings):
@@ -127,6 +128,28 @@ class Settings(BaseSettings):
     # All-time question counts for the Performance page ("All visitors"), kept on
     # a volume so they survive releases. Empty: counted since start only.
     metrics_file: Path | None = None
+    # ---- help chat (finsight.help) ---------------------------------------------
+    # Questions about the product itself, answered from our own pages by a large model. Without
+    # a key it shows the matching sections of the pages instead.
+    help_name: str = "Wren Bot"
+    # Where README.md and docs/ are; the pages of the site are part of the package.
+    help_dir: Path = PROJECT_ROOT
+    openrouter_url: str = "https://openrouter.ai/api/v1"
+    help_api_key: SecretStr = SecretStr("")
+    # OpenRouter's names, best first; the next one answers when the first is down. Another
+    # model is this one setting.
+    help_models: str = "anthropic/claude-haiku-5.5,deepseek/deepseek-v4.1-flash"
+    help_max_tokens: int = 400
+    help_timeout_s: float = 30.0
+    # Written answers for one browser in half an hour, for one address a day, and for all a day.
+    # After that the matching sections are shown. Each question counts for help_per_minute.
+    help_per_minute: int = 20
+    help_per_session: int = 15
+    help_per_address_a_day: int = 40
+    help_a_day: int = 300
+    # Questions to the help chat are kept to see what it cannot answer yet.
+    help_retention_days: int = 30
+
     # Database of what belongs to visitors (finsight.ops.storage): today, the meter of
     # each request. The secret that signs visitor ids is kept beside it. Empty: in
     # memory, so both are lost on restart.

@@ -1,0 +1,91 @@
+## What {{product}} is
+{{product}} answers questions about the annual reports (Form 10-K) that US listed companies file with the SEC, the US Securities and Exchange Commission. Each answer shows the figure, the passage of the report it was read from, and a label that says how far it was checked. When the report does not support an answer, {{product}} says so instead of guessing.
+Link: /
+
+## Who it is for
+It is built for an analyst at a small investment firm who follows 20 to 40 companies and has to trust each number. Students, journalists and anyone else who reads annual reports can use it too. AI assistants and other programs can use it through the Model Context Protocol (MCP).
+Link: {{repo_url}}/blob/main/docs/product.md#customer
+
+## What it costs, and whether an account is needed
+{{product}} is free to use. There is no account, no sign-in and no installation: open the page and ask. Paid plans and accounts do not exist.
+Link: /
+
+## How to ask a question
+Type a question about one company in the main chat, with the company, the figure and the fiscal year, for example "What was Apple's total net sales in fiscal 2026?". Everyday words and small spelling mistakes are fine. Standard figures such as revenue or net income can cover several years, for example "Walmart's net income from 2018 to 2026". A follow-up such as "and in 2024?" uses the question before it.
+Link: /
+
+## What can be asked
+Standard figures (revenue, net income, assets, debt, cash flow, dividends), ratios and growth (margins, return on assets, growth between years), the figures of a segment, product or region (such as revenue in Greater China), and other figures printed in the report. Questions about text, such as risk factors, can be asked but are often declined.
+Link: /architecture#flow
+
+## What it cannot do
+It does not cover quarterly reports (10-Q), news, share prices, market value, forecasts or companies that file no 10-K, such as most foreign companies. It answers about one company at a time and cannot compare companies yet. It does not give investment advice and does not say whether to buy or sell. The search sometimes misses the right passage, and then the question is declined.
+Link: /architecture#limits
+
+## The labels: SEC verified, not SEC verified, withheld
+"SEC verified" means that the figure equals what the company itself filed as data with the SEC for the item and year asked. "Found in the filing, not SEC verified" means that the figure stands in the passage shown, but was not compared with SEC data, so please check the passage. "Withheld" means that an answer was written but failed a check, so it is not shown.
+Link: {{repo_url}}/blob/main/docs/product.md#features
+
+## Why a question was declined or withheld
+Usual reasons: the company or the year is not in the list, the report does not give the figure, the search did not find the right passage, the question covers several companies, or a check failed. It helps to name the company, the figure and the fiscal year, to use the words of the report, and to add the missing report. The answer says which reason applies.
+Link: /performance#checks-at-work
+
+## How to add a company, such as Tesla, or an older report
+In the Companies panel beside the chat, type the stock ticker (such as TSLA for Tesla), and a fiscal year for an older report, and press Add. The report is fetched from the SEC in one to two minutes, and covers that year and the two before it. The {{max_added}} most recently added reports are kept; older additions are removed. Each visitor can add {{loads_per_hour}} reports an hour.
+Link: /
+
+## Where the figures come from
+From two sources. Standard figures come from the data that each company files with the SEC together with its report (XBRL). Everything else is read from the text and the tables of the 10-K itself. Each answer links to the report on sec.gov.
+Link: /architecture#routing
+
+## How wrong or made-up numbers are prevented
+Every number of an answer must stand in the passage it cites, or be calculated from numbers that do. A calculator written in code does the arithmetic, not the model. Standard figures are compared with the company's SEC data, and the year and the row of a table are checked. An answer that fails a check is withheld. The checks do not catch every mistake, so please check answers that are not SEC verified.
+Link: /architecture#flow
+
+## How accurate it is
+Accuracy is measured on test sets with known answers, and the results are published, also the weak ones. The Performance page gives the current numbers for reading, declining, searching and the whole path from question to answer.
+Link: /performance
+
+## How long an answer takes
+Answers from SEC data need no language model and come quickly. An answer that the language model reads from the report takes about 20 seconds, because the model runs on an ordinary processor without a graphics card. Questions that need the model are answered one at a time, so there can be a short wait.
+Link: /performance
+
+## Which model it uses
+The main chat uses Gemma 4 E2B, a small open model that was fine-tuned for reading annual reports. It runs on the project's own server. {{help_name}}, this help chat, uses a different, larger model from an outside provider through OpenRouter, because it answers questions about {{product}} and not about company figures.
+Link: /architecture#model
+
+## Privacy: what is stored
+No account and no name is needed. An anonymous id in a cookie counts how much each browser uses. Questions and pasted text in the main chat may be kept for about five weeks to find errors. Questions to {{help_name}} are sent to an outside AI provider to write the answer, and are kept on the server for {{help_days}} days to improve the help. Please leave out private information in both.
+Link: /performance
+
+## Using it from Claude, Cursor, VS Code or your own code
+{{product}} is a public MCP server at {{site_url}}/mcp, without sign-in. In Claude: Settings, Connectors, Add custom connector, then paste the address. The Integrations page shows the steps for other assistants and an example in Python.
+Link: /integrations
+
+## The source code, and how to run it yourself
+The code, the tests and the records of all experiments are public under the MIT licence. The README explains how to run it on your own computer.
+Link: {{repo_url}}
+
+## Who built it
+{{product}} is an independent project by Yoga Suhas. It is not connected with the SEC or with any of the companies.
+Link: /development
+
+## How it was built
+The Development page tells the story step by step: a first version with a baseline, fine-tunes that failed and why, the choice of the base model by measurement, targeted training on a laptop, the calculator, the search, the checks against SEC data, and the delivery to the server. The engineering log on GitHub describes every problem with its cause and its test.
+Link: /development
+
+## What comes next
+The plan in the repository lists the next features: more figures checked against the report, what changed between two annual reports, comparison of companies, an agent for whole tasks, charts, then quarterly reports and a watchlist.
+Link: /development#next
+
+## Reporting a problem or an idea
+Please open an issue in the repository on GitHub, with the question you asked and what you expected.
+Link: {{repo_url}}/issues
+
+## New chat, stopping, copying and the theme
+"New chat" clears the conversation of the main chat. "Stop" ends a question that is being answered. "Copy" copies an answer with its sources, and a table over several years can be downloaded. The selector at the top right changes between the system, light and dark theme.
+Link: /
+
+## Asking about your own text
+"Paste report text instead" below the main chat opens a field for a section of an annual report, up to 12,000 characters. The answer then uses only that text. PDF files cannot be uploaded yet.
+Link: /

@@ -11,7 +11,9 @@ Rules, so that adding accounts later changes no data layout:
   rollback. The file is copied before each migration.
 
 The first table, `requests`, is the meter: one row for each accepted request,
-with what it cost. It holds no question or answer text.
+with what it cost. It holds no question or answer text. `help_questions` holds the text
+of questions to the help chat, which are about the product, so that we see what it cannot
+answer; they are deleted after a while, and with the visitor's other data.
 """
 
 from __future__ import annotations
@@ -54,10 +56,27 @@ MIGRATIONS: tuple[str, ...] = (
     CREATE INDEX requests_by_tenant ON requests (tenant_id, at);
     CREATE INDEX requests_by_time ON requests (at);
     """,
+    """
+    ALTER TABLE requests ADD COLUMN large_cost_usd REAL NOT NULL DEFAULT 0;
+    CREATE TABLE help_questions (
+        id INTEGER PRIMARY KEY,
+        at REAL NOT NULL,
+        tenant_id TEXT NOT NULL,
+        user_id TEXT NOT NULL,
+        question TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        reason TEXT,
+        answer TEXT NOT NULL,
+        links TEXT NOT NULL
+    );
+    CREATE INDEX help_by_tenant ON help_questions (tenant_id);
+    CREATE INDEX help_by_time ON help_questions (at);
+    """,
 )
 
 Channel = Literal["web", "mcp", "check"]  # check: our own tests of a release
-Action = Literal["question", "search", "add_company"]  # briefs and screens join these later
+# help: a question about the product. Briefs and screens join these later.
+Action = Literal["question", "search", "add_company", "help"]
 # running: not ended yet. interrupted: the server stopped while it was running, so
 # what it had used by then is not known. stopped: by the visitor.
 Outcome = Literal[
@@ -92,9 +111,25 @@ class RequestRow:
     small_model_ms: int = 0
     small_prompt_tokens: int = 0
     small_output_tokens: int = 0
-    large_model: str | None = None  # the agent's model (Phase A5)
+    large_model: str | None = None  # of an outside provider: the help chat, later the agent
     large_prompt_tokens: int = 0
     large_output_tokens: int = 0
+    large_cost_usd: float = 0.0
+
+
+@dataclass(frozen=True)
+class HelpRow:
+    """One question to the help chat and what it was given (finsight.help.bot.Reply)."""
+
+    question: str
+    kind: str
+    reason: str | None
+    answer: str
+    links: str  # the addresses, one a line
+
+
+# So that a flood of questions cannot fill the disk before they are deleted by age.
+MAX_HELP_ROWS = 20_000
 
 
 class Store:
@@ -171,6 +206,28 @@ class Store:
             )
             return cursor.rowcount
 
+    def add_help_question(self, tenant: Tenant, row: HelpRow) -> None:
+        with self._lock:
+            cursor = self._db.execute(
+                "INSERT INTO help_questions"
+                " (at, tenant_id, user_id, question, kind, reason, answer, links)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    time.time(),
+                    tenant.tenant_id,
+                    tenant.user_id,
+                    row.question,
+                    row.kind,
+                    row.reason,
+                    row.answer,
+                    row.links,
+                ),
+            )
+            self._db.execute(
+                "DELETE FROM help_questions WHERE id <= ?",
+                ((cursor.lastrowid or 0) - MAX_HELP_ROWS,),
+            )
+
     def usage(self, tenant: Tenant) -> dict[str, int]:
         """What one tenant has used."""
         with self._lock:
@@ -197,12 +254,20 @@ class Store:
                 " WHERE tenant_id = ?",
                 (tenant.tenant_id,),
             )
+            self._db.execute("DELETE FROM help_questions WHERE tenant_id = ?", (tenant.tenant_id,))
             return cursor.rowcount
 
     def delete_older_than(self, days: int) -> int:
         with self._lock:
             cursor = self._db.execute(
                 "DELETE FROM requests WHERE at < ?", (time.time() - days * 86_400,)
+            )
+            return cursor.rowcount
+
+    def delete_help_older_than(self, days: int) -> int:
+        with self._lock:
+            cursor = self._db.execute(
+                "DELETE FROM help_questions WHERE at < ?", (time.time() - days * 86_400,)
             )
             return cursor.rowcount
 
@@ -220,7 +285,8 @@ class Store:
                        SUM(small_prompt_tokens) AS small_prompt_tokens,
                        SUM(small_output_tokens) AS small_output_tokens,
                        SUM(large_prompt_tokens) AS large_prompt_tokens,
-                       SUM(large_output_tokens) AS large_output_tokens
+                       SUM(large_output_tokens) AS large_output_tokens,
+                       SUM(large_cost_usd) AS large_cost_usd
                 FROM requests WHERE at >= ?
                 GROUP BY channel, action, source ORDER BY channel, action, source
                 """,
