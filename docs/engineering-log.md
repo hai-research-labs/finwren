@@ -9,6 +9,18 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · Texts on the pages were out of date (issue #107)
+
+**Found.** A review of the live and staging pages, compared with the code.
+**Symptom.** The pages promised or counted things that no longer held: "Enterprise-grade", one company
+and one year at a time, "more than 500 tests".
+**Change.** Most points of the list were done with earlier changes: the tagline, the examples (a figure,
+a ratio, several years, growth), the staging label, what is kept from a question, and tables and
+report links in the passages. Now the number of tests is gone from the Development and Performance
+pages, and the Performance page says that its total also counts questions turned away or stopped,
+while the share of answers is of those answered or declined.
+**Tests.** `test_no_page_counts_the_tests`, `test_the_performance_page_shows_the_counts`.
+
 ## 2026-12-30 · An answer could not be taken along (issue #123)
 
 **Found.** By yoga, listing what the page lacks.

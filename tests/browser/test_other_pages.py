@@ -45,6 +45,7 @@ def test_the_performance_page_shows_the_counts(page: Page, site: Site) -> None:
     expect(page.locator("#t-questions")).to_have_text("1,200")
     expect(page.locator("#t-stored")).to_have_text("200 asked before")
     expect(page.locator("#t-answered-x")).to_have_text("75% of 1,200 answered or declined")
+    expect(page.locator("#all-since")).to_contain_text("also those turned away or stopped")
     expect(page.locator("#t-failed")).to_have_text("7")
     expect(page.locator("#lat tr").first).to_contain_text("21.4 s")
     expect(page.locator("#lat tr").last).to_contain_text("\u2013")  # none yet
@@ -54,6 +55,13 @@ def test_the_performance_page_shows_the_counts(page: Page, site: Site) -> None:
     expect(checks).to_contain_text("Asked for a share price")
     expect(checks.locator("tr", has_text="Stopped by the visitor")).to_contain_text("4")
     expect(checks).not_to_contain_text("ungrounded_numbers")
+
+
+def test_no_page_counts_the_tests(page: Page, site: Site) -> None:
+    """Such a number is out of date with the next change."""
+    for path in ("/", "/architecture", "/development", "/integrations", "/performance"):
+        page.goto(site.url + path)
+        assert not re.search(r"\d\+? (automated )?tests\b", page.content()), path
 
 
 def test_the_performance_page_works_with_the_real_counts(page: Page, site: Site) -> None:

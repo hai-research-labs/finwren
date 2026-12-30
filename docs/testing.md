@@ -97,6 +97,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #102 | A right figure in another unit was scored as wrong | `test_value_match` |
 | #104 | Inputs in different units gave a wrong result | `test_inputs_are_brought_to_one_unit` |
 | #105 | Right calculations were withheld when inputs had no letters | `test_inputs_without_letters` |
+| #107 | Outdated or unclear texts on the pages | `test_no_page_counts_the_tests` `test_the_performance_page_shows_the_counts` `test_an_example_is_asked_with_one_click` |
 | #111 | An older report was searched for a later year | `test_a_year_without_a_report_yet_is_named_and_the_latest_offered` `test_without_sec_data_a_later_year_is_searched_in_the_reports` |
 | #115 | A table of a ratio linked to the wrong report | `test_each_row_of_a_table_links_to_the_report_it_was_calculated_from` |
 | #116 | Two companies in one question waited for the model | `test_a_comparison_of_companies_is_offered_one_by_one_without_the_model` |
