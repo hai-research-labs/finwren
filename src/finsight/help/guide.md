@@ -54,6 +54,10 @@ Link: /performance
 The main chat uses Gemma 4 E2B, a small open model that was fine-tuned for reading annual reports. It runs on the project's own server. {{help_name}}, this help chat, uses a different, larger model from an outside provider through OpenRouter, because it answers questions about {{product}} and not about company figures.
 Link: /architecture#model
 
+## Why this model and not a bigger one, or Llama
+Several open models answered the same questions. Llama 3.2 3B, the first choice, read single figures poorly, and four fine-tunes did not make it more accurate. Gemma 4 E2B read single figures well, was fast, and had one clear weakness, calculations in several steps, that training could fix. After the training it answered as many questions correctly as a model twice its size, with no significant difference. A bigger model would answer more slowly on the same server, because reading the report takes most of the time.
+Link: /architecture#model
+
 ## Privacy: what is stored
 No account and no name is needed. An anonymous id in a cookie counts how much each browser uses. Questions and pasted text in the main chat may be kept for about five weeks to find errors. Questions to {{help_name}} are sent to an outside AI provider to write the answer, and are kept on the server for {{help_days}} days to improve the help. Please leave out private information in both.
 Link: /performance
@@ -73,6 +77,10 @@ Link: /development
 ## How it was built
 The Development page tells the story step by step: a first version with a baseline, fine-tunes that failed and why, the choice of the base model by measurement, targeted training on a laptop, the calculator, the search, the checks against SEC data, and the delivery to the server. The engineering log on GitHub describes every problem with its cause and its test.
 Link: /development
+
+## How a new version is released, and what happens if it is broken
+Every change is tested automatically and first runs on a separate test site. A version tag then moves the same build to the public site. The server checks that the new version works, and goes back to the version before by itself when it does not.
+Link: /development#process
 
 ## What comes next
 The plan in the repository lists the next features: more figures checked against the report, what changed between two annual reports, comparison of companies, an agent for whole tasks, charts, then quarterly reports and a watchlist.

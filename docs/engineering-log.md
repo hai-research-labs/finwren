@@ -28,7 +28,14 @@ whose words we know need no embeddings. For 26 everyday questions
 the right section is among the first four, but they were written together with the guide. Of 37 questions written later,
 the search missed three common ones, such as "how can i report a mistake". The guide is short, so the model now always
 gets all of it, and the search chooses only among the pages and documents. The 50 questions of `docs/help-questions.tsv`
-test the written answers (`scripts/eval_help.py`); that needs the real model and has not been run yet.
+test the written answers (`scripts/eval_help.py`), with the real model.
+**First run with the real model** (Claude Haiku 5.5): 48 of 50 as wanted, 5 of 5 follow-ups, and all 50 answers were read
+against the pages. No made-up fact was found. Wrong were: "can it compare apple and microsoft side by side" and "does it
+know share prices" went to the main chat, because the rule for the model did not tell a question about a company from one
+about what the product can do. Weak were: the reason for the model ("why not a bigger one?") and what happens after a
+broken release, which only long texts held, and "the sections" as a word that no visitor understands. The rule now names
+the difference, the guide has a part on each of the two subjects, and the log is no longer offered when nothing was found
+("what is your phone number" had led to an entry on Adobe).
 **The window.** One script adds it to every page, at the bottom right, where the open window lies over the
 list of companies and not over the conversation. Its conversation is its own and stays when the
 visitor changes the page. A question about a company can be handed to the main chat with one click, and is never asked

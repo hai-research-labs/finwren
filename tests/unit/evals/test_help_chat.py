@@ -11,7 +11,7 @@ import pytest
 
 from finsight.brand import site_pages
 from finsight.config import Settings
-from finsight.evals.help_chat import HelpQuestion, load, problem, summary
+from finsight.evals.help_chat import HelpQuestion, load, missing, problem, summary
 from finsight.help.bot import Reply
 from finsight.help.sections import HelpIndex, load_sections
 from finsight.paths import PROJECT_ROOT
@@ -41,7 +41,7 @@ def test_the_search_gives_the_model_what_it_needs() -> None:
     for q in QUESTIONS:
         if q.kinds == ("answer",):
             text = "\n".join(s.text for s in index.material(" ".join([*q.previous, q.question])))
-            if problem(q, Reply("answer", text)):
+            if missing(q, text):
                 missed.append(q.question)
     assert missed == []
 
@@ -56,6 +56,7 @@ def test_the_search_gives_the_model_what_it_needs() -> None:
             Reply("sections", "It is free, no account.", reason="busy"),
             "sections (busy), not answer",
         ),
+        (Reply("answer", "The sections say: free, no account [1]."), 'speaks of "the sections"'),
         (Reply("main_chat", "x"), "main_chat (no reason), not answer"),
     ],
 )

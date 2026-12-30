@@ -8,7 +8,7 @@ from collections.abc import Sequence
 import pytest
 
 from finsight.help.bot import MAX_CALLS, HelpBot, Reply
-from finsight.help.sections import HelpIndex, Section
+from finsight.help.sections import LOG, HelpIndex, Section
 from finsight.llm import LLM, DecodingParams, FakeLLM, Generation
 from finsight.prompts import Message
 
@@ -68,6 +68,15 @@ def test_an_address_and_a_number_of_the_pages_or_the_question_may_be_shown() -> 
     question = "How do I paste it in Claude 4?"
     assert ask("Paste https://site.test/mcp. [1]", question).kind == "answer"
     assert ask("In Claude 4, paste the address [1].", question).kind == "answer"
+
+
+def test_the_log_is_not_offered_when_the_pages_hold_no_answer() -> None:
+    log = Section("Seconds of a phone call", LOG, "/log", "The phone number took seconds.")
+    index = HelpIndex([*SECTIONS, log])
+    chat = HelpBot("Helper", "TestProduct", index, FakeLLM("NOT_FOUND"), DecodingParams(), dict)
+    reply = chat.reply("phone call seconds")
+    assert reply.reason == "not_found" and reply.links
+    assert "/log" not in [link.url for link in reply.links]
 
 
 def test_what_the_pages_do_not_say() -> None:

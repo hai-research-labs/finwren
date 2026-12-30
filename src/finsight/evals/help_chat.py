@@ -45,7 +45,13 @@ def problem(asked: HelpQuestion, reply: Reply) -> str:
         return f"{reply.kind} ({reply.reason or 'no reason'}), not {'/'.join(asked.kinds)}"
     if reply.kind != "answer":
         return ""
-    text = reply.text.lower()
+    if "the sections" in reply.text.lower():  # the visitor sees none
+        return 'speaks of "the sections"'
+    return missing(asked, reply.text)
+
+
+def missing(asked: HelpQuestion, text: str) -> str:
+    text = text.lower()
     for words in asked.words:
         if "-" not in words and not any(word.lower() in text for word in words):
             return f"without {'/'.join(words)}"

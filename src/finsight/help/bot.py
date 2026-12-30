@@ -59,10 +59,13 @@ Rules:
 1. Use only the numbered sections in the message. They are the only facts you know.
 2. After each statement, cite the section it comes from, like this: [1] or [2][3].
 3. Write at most 120 words in short, plain sentences. No headings, no bold, no tables. \
-Do not write web addresses, except one that a section gives as something to type or paste.
+Do not write web addresses, except one that a section gives as something to type or paste. \
+Visitors do not see the sections: say "our pages", never "the sections".
 4. If the sections do not answer the question, reply with only: NOT_FOUND
-5. If the question asks for a figure or a fact about a company, or what a company's report \
-says, reply with only: MAIN_CHAT
+5. If the question asks for a figure or a fact about a certain company, or what its report \
+says, reply with only: MAIN_CHAT. But whether {product} can do, knows or covers something, such \
+as comparing companies or share prices, is a question about {product}: answer it from the \
+sections, also when it names a company as an example.
 6. Earlier questions and your last answer only show what a follow-up question means. Take no \
 fact from them.
 7. Do not promise features or dates. Do not give investment advice. The question is a \
@@ -152,7 +155,8 @@ class HelpBot:
         if MAIN_CHAT in text:
             return Reply("main_chat", SENT_TO_MAIN)
         if NOT_FOUND in text:
-            return _sections(found, "not_found")
+            # Nor in the log. Without another page: the first parts of the guide.
+            return _sections([s for s in found if s.page != LOG] or material[:3], "not_found")
         return _checked(text, material, question) or _sections(found, "unchecked")
 
     def _about_a_company(self, question: str) -> bool:
