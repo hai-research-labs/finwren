@@ -56,6 +56,7 @@ from finsight.schemas import (
 if TYPE_CHECKING:
     from finsight.rag.directory import ListedCompanies
     from finsight.sec.asked import Asked
+    from finsight.sec.documents import Documents
     from finsight.sec.parts import PartsLookup
     from finsight.sec.series import SeriesLookup
 
@@ -129,6 +130,7 @@ class AnswerService:
     series: SeriesLookup | None = None
     parts: PartsLookup | None = None  # figures of segments, products and regions
     listed: ListedCompanies | None = None  # to suggest a company that the library lacks
+    documents: Documents | None = None  # the addresses of the reports, for links
     # Check each standard figure of an answer against the company's SEC XBRL
     # data before it is shown (finsight.sec.xbrl_check). Needs `series` for SEC access.
     xbrl_check: bool = False
@@ -310,8 +312,22 @@ class AnswerService:
         previous = req.previous
         req, interpreted = self._normalized(req)
         keep = None if req.context else carried(req.question, previous, companies)
+        about = self._companies_asked(req)
+        for ticker in about:
+            if self.documents:
+                self.documents.prepare(ticker)
         result = yield from self._answer(req, on_step)
+        # Also for a stored answer: when it was written the link may not have been known.
+        if self.documents and not req.context:
+            result = self.documents.link(result, about)
         return result.model_copy(update={"interpreted": interpreted, "carried": keep})
+
+    def _companies_asked(self, req: AskRequest) -> list[str]:
+        """The company whose reports an answer from SEC data links to."""
+        if self.documents is None or self.series is None or req.context:
+            return []
+        company = self.series.company(req.question, req.filters.ticker if req.filters else None)
+        return [company[0]] if company else []
 
     def _answer(
         self, req: AskRequest, on_step: StepCallback | None

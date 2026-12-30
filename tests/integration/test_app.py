@@ -16,7 +16,7 @@ from finsight import mcp_server
 from finsight.config import Settings
 from finsight.prompts import Message
 from tests.helpers import load_script
-from tests.integration.conftest import Start
+from tests.integration.conftest import Start, read_the_passage
 from tests.integration.sec_site import SecSite
 
 NET_SALES = "What was Apple's total net sales in fiscal 2023?"
@@ -248,6 +248,37 @@ def test_filed_figures_need_no_model(start: Start, question: str, figure: str) -
     result = ask(start(no_model), question)
     assert figure in result["answer"] and result["verification"] == "sec_verified"
     assert "https://www.sec.gov/Archives/edgar/data/320193/" in json.dumps(result)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Apple revenue from 2021 to 2023",  # a table
+        "Apple net margin in fiscal 2023",  # a ratio
+        "Apple iPhone sales 2023",  # a part
+        NET_SALES,  # read by the model
+        "What were Apple's sales by phone shops in 2023?",  # no answer
+    ],
+)
+def test_a_link_opens_the_report_itself(start: Start, question: str) -> None:
+    client = start(
+        lambda m: NOT_FOUND if "phone shops" in m[-1]["content"] else read_the_passage(m)
+    )
+    document = r"https://www\.sec\.gov/Archives/edgar/data/320193/00003201932[123]000001/[^\"]*"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        found = re.findall(document, json.dumps(result))
+        assert found and all(link.endswith("/report.htm") for link in found)
+
+
+def test_without_the_list_of_filings_the_links_go_to_the_folder(
+    start: Start, sec: SecSite, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def gone(self: object, ticker: str) -> None:
+        raise OSError("no list")
+
+    monkeypatch.setattr("finsight.sec.edgar.EdgarClient.reports", gone)
+    points = ask(start(), "Apple revenue from 2021 to 2023")["series"]["points"]
+    assert all(p["filing_url"].endswith("000001/") for p in points)
 
 
 def test_a_conversation(start: Start) -> None:

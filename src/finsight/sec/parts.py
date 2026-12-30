@@ -36,7 +36,6 @@ from finsight.sec.asked import WITHOUT_MEANING, words_left
 from finsight.sec.edgar import EdgarError, FilingRef
 from finsight.sec.fiscal import fiscal_year_of
 from finsight.sec.inline import TaggedFact, labels, read_facts
-from finsight.sec.ratios import filing_url
 from finsight.sec.years import in_full, years_in
 
 log = logging.getLogger(__name__)
@@ -618,7 +617,6 @@ def parts_info(found: Found, company: str, ref: FilingRef) -> SeriesInfo:
     in several ways, each row says which one it is."""
     several = len(found.figures) > 1
     kinds = {f.kind for f in found.figures}
-    url = filing_url(ref.cik, ref.accession)
     item = ITEMS[found.item][0]
     ways = Counter((f.kind, f.own_measure) for f in found.figures)
     # Different words for two figures say more than how they are tagged.
@@ -642,7 +640,7 @@ def parts_info(found: Found, company: str, ref: FilingRef) -> SeriesInfo:
                 value_usd=f.value,
                 period_end=f.period_end,
                 filed=ref.filed or None,
-                filing_url=url,
+                filing_url=ref.url,
                 note=note(f) if several else None,
             )
             for f in found.figures

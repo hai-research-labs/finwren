@@ -25,6 +25,7 @@ from finsight.prompts import Message
 from finsight.rag.directory import ListedCompanies
 from finsight.rag.live import LoadStatus
 from finsight.schemas import Filters
+from finsight.sec.documents import Documents
 from finsight.sec.edgar import FilingRef
 from finsight.sec.parts import Found, PartFigure, Reading, find
 from finsight.sec.series import SeriesLookup
@@ -138,6 +139,18 @@ class Sec:
         return {"cik": cik, "facts": {"us-gaap": {"Revenues": {"units": {"USD": rows}}}}}
 
 
+class Filings:
+    def reports(self, ticker: str) -> list[FilingRef]:
+        """The 10-Ks behind the figures of `Sec`; "Apple" is the name in the passages here."""
+        return [
+            FilingRef(
+                ticker, "Apple Inc.", 320193, f"0000320193-{year % 100}-000106",
+                f"aapl-{year}.htm", f"{year}-09-30", year, f"{year}-11-03",
+            )
+            for year in sorted(SALES, reverse=True)
+        ]  # fmt: skip
+
+
 class Parts:
     """Apple's Americas segment of 2023, which the report gives in two ways."""
 
@@ -211,6 +224,7 @@ class Site:
             lambda: {ticker: years for ticker, (_, years) in library.catalog().items()},
         )
         app.state.service.parts = Parts()
+        app.state.service.documents = Documents(Filings, wait_s=20)
         app.state.service.listed = ListedCompanies(lambda: SimpleNamespace(listed=lambda: LISTED))
         self.url = f"http://127.0.0.1:{self.server.servers[0].sockets[0].getsockname()[1]}"
 

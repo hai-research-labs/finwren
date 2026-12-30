@@ -7,6 +7,7 @@ https://www.sec.gov/os/accessing-edgar-data
 from __future__ import annotations
 
 import time
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
@@ -95,15 +96,24 @@ class EdgarClient:
         return listed[key]
 
     def find_10k(self, ticker: str, fiscal_year: int | None = None) -> FilingRef:
-        """Latest 10-K, or the one for `fiscal_year` (finsight.sec.fiscal).
-        Older filings live in extra pages listed under filings.files."""
+        """Latest 10-K, or the one for `fiscal_year` (finsight.sec.fiscal)."""
+        for ref in self._reports(ticker, older=fiscal_year is not None):
+            if fiscal_year is None or ref.fiscal_year == fiscal_year:
+                return ref
+        raise EdgarError(f"No 10-K found for {ticker} (fiscal year {fiscal_year})")
+
+    def reports(self, ticker: str) -> list[FilingRef]:
+        """Every 10-K of the company, the newest first."""
+        return list(self._reports(ticker))
+
+    def _reports(self, ticker: str, older: bool = True) -> Iterator[FilingRef]:
+        """The 10-Ks, the newest first. Older filings live in extra pages listed under
+        filings.files, each fetched only when it is reached."""
         cik, company = self.lookup(ticker)
         submissions = self._get(SUBMISSIONS_URL.format(cik=cik)).json()
-        pages = [submissions["filings"]["recent"]]
-        extra = [f["name"] for f in submissions["filings"].get("files", [])]
-
-        while pages:
-            page = pages.pop(0)
+        page = submissions["filings"]["recent"]
+        extra = [f["name"] for f in submissions["filings"].get("files", [])] if older else []
+        while True:
             unknown = [""] * len(page["form"])
             for form, acc, doc, period, filed in zip(
                 page["form"],
@@ -116,11 +126,10 @@ class EdgarClient:
                 if form != "10-K" or not period:
                     continue
                 year = fiscal_year_of(period, two_names(period) and self._named_after_start(cik))
-                if fiscal_year is None or year == fiscal_year:
-                    return FilingRef(ticker.upper(), company, cik, acc, doc, period, year, filed)
-            if not pages and extra and fiscal_year is not None:
-                pages.append(self._get(EXTRA_URL.format(name=extra.pop(0))).json())
-        raise EdgarError(f"No 10-K found for {ticker} (fiscal year {fiscal_year})")
+                yield FilingRef(ticker.upper(), company, cik, acc, doc, period, year, filed)
+            if not extra:
+                return
+            page = self._get(EXTRA_URL.format(name=extra.pop(0))).json()
 
     def _named_after_start(self, cik: int) -> bool:
         """The company's way to name its years (finsight.sec.fiscal). The list of filings

@@ -51,6 +51,37 @@ def test_edgar_finds_and_fetches_10k() -> None:
         client.lookup("ZZZZ")
 
 
+def test_every_10k_is_listed_the_newest_first_across_the_pages() -> None:
+    def page(form: str, period: str) -> dict[str, list[str]]:
+        return {
+            "form": [form, "10-Q"],
+            "accessionNumber": [period, "q"],
+            "primaryDocument": ["k.htm", "q.htm"],
+            "reportDate": [period, period],
+        }
+
+    pages = {
+        "/submissions/CIK0000320193.json": {
+            "filings": {
+                "recent": page("10-K", "2023-09-30"),
+                "files": [{"name": "older.json"}, {"name": "oldest.json"}],
+            }
+        },
+        "/submissions/older.json": page("10-K/A", "2010-09-25"),
+        "/submissions/oldest.json": page("10-K", "2009-09-26"),
+    }
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        if request.url.path in pages:
+            return httpx.Response(200, json=pages[request.url.path])
+        return edgar_handler(request)
+
+    http = httpx.Client(transport=httpx.MockTransport(handler), base_url="https://sec.gov")
+    client = EdgarClient("Test test@example.com", client=http, min_interval_s=0)
+    assert [r.fiscal_year for r in client.reports("AAPL")] == [2023, 2009]
+    assert client.find_10k("AAPL", 2009).accession == "2009-09-26"
+
+
 def test_edgar_requires_contact_user_agent() -> None:
     with pytest.raises(EdgarError):
         EdgarClient("")

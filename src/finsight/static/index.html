@@ -568,11 +568,11 @@
   const UNIT_HEADS = { pct: "Percent", ratio: "Ratio" };
 
   // A link to a 10-K on sec.gov; no link when the address is anything else.
-  function filingLink(url, filed) {
+  function filingLink(url, filed, text) {
     if (!url || !url.startsWith("https://www.sec.gov/")) return null;
     const a = document.createElement("a");
     a.href = url; a.target = "_blank"; a.rel = "noopener";
-    a.textContent = "10-K filed " + filed;
+    a.textContent = text || "10-K filed " + filed;
     return a;
   }
 
@@ -643,7 +643,10 @@
     if (read) d.appendChild(el("div", "note", read));
     for (const c of citations) {
       const p = el("div", "src");
-      p.appendChild(el("b", "", c.tag + " \u00b7 " + c.source));
+      const name = el("b", "", c.tag + " \u00b7 " + c.source);
+      const link = filingLink(c.url, "", "Open the report");
+      if (link) name.append(" \u00b7 ", link);
+      p.appendChild(name);
       const box = el("div", "passage");
       box.tabIndex = 0;  // scrolled with the keyboard too
       box.setAttribute("role", "region");

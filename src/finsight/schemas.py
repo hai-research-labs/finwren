@@ -42,13 +42,14 @@ class Citation(BaseModel):
     tag: str  # "Source 1"
     text: str  # the passage; of a very long one the part around the figure
     source: str  # "pasted context" or, with RAG, "AAPL 10-K 2023, Item 7"
+    url: str | None = None  # that 10-K on sec.gov
 
 
 class Filing(BaseModel):
     """A 10-K on sec.gov."""
 
     filed: str  # date
-    url: str | None  # its folder
+    url: str | None  # the report; its folder when the name of the report is not known
 
 
 class CalculationInfo(BaseModel):
@@ -69,7 +70,7 @@ class SeriesPoint(BaseModel):
     ratio: float | None = None  # a percentage or ratio, by the `unit` of the series
     period_end: str | None = None  # "2026-01-31"
     filed: str | None = None  # date of the 10-K the value comes from
-    filing_url: str | None = None  # folder of that 10-K on sec.gov
+    filing_url: str | None = None  # that 10-K on sec.gov, or its folder
     note: str | None = None  # which of several figures of one year this is
 
     @property

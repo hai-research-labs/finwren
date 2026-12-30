@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A link to a report opened a folder of files
+
+**Found by.** An outside review of the site (#122).
+**Symptom.** "10-K filed 2023-11-03" beside a figure from SEC data opened the folder of the filing on sec.gov, with about a hundred files. A passage quoted from a report had no link.
+**Cause.** The figures filed as data name a report only by its number. The number gives the address of the folder; the name of the report in it stands in another list of the SEC.
+**Change.** `sec/documents.py` fetches the SEC's list of the company's filings beside the answer and keeps it for a day. Links beside a figure now open the 10-K itself, and each quoted passage has "Open the report". AI assistants get the
+same addresses.
+**Decisions.** (1) An answer waits at most one second for the list; without it the link goes to the folder, as before. (2) The links are put in after a stored answer is read, so an answer stored with a folder gets the better link next time.
+**Limits.** The link opens the start of the report, not the passage. After a change of the report (10-K/A) the link goes to the original.
+**Tests.** `test_a_link_opens_the_report_itself`, `test_a_source_links_to_its_report`, `test_an_answer_does_not_wait_for_a_slow_list`, `test_a_failure_leaves_the_folder_and_is_tried_again_later`.
+
 ## 2026-12-30 · A question without an answer was a dead end
 
 **Found by.** An outside review of the site (#120), and tries on staging.

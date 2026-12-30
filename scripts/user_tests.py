@@ -424,6 +424,14 @@ def check_site(site: Site) -> list[tuple[str, str]]:
     same = bool(result) and result["answer"] == first.get("answer")
     found.append(("MCP answers like the page", "" if same else f"HTTP {status}: {text[:80]}"))
 
+    # Asked before in this run or not: the second time the names of the reports are known.
+    table = [site.ask("Boeing revenue from 2018 to 2022")[1] for _ in range(2)][1]
+    points = (table.get("series") or {}).get("points", [])
+    urls = [str(p["filing_url"]) for p in points if p["value_usd"] is not None]
+    urls += [str(c.get("url")) for c in first.get("citations") or []]
+    wrong = ", ".join(u for u in urls if not re.search(r"^https://www\.sec\.gov/.+[^/]$", u))
+    found.append(("links open the report itself", wrong or ("" if urls else "no links")))
+
     status, text = site.call("/library")
     many = len(json.loads(text)) if status == 200 else 0
     found.append(("the library lists its companies", "" if many else f"HTTP {status}"))

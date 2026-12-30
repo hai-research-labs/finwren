@@ -160,8 +160,22 @@ def test_several_years_come_as_a_table_with_links_to_the_reports(page: Page) -> 
     expect(rows.nth(2)).to_contain_text("394,328")
     links = page.locator(".series a")
     expect(links).to_have_count(3)
-    assert (links.first.get_attribute("href") or "").startswith("https://www.sec.gov/Archives/")
+    assert (links.first.get_attribute("href") or "").endswith("/000032019321000106/aapl-2021.htm")
     expect(page.locator(".check.verified")).to_be_visible()
+
+
+def test_a_source_links_to_its_report(page: Page) -> None:
+    for question, summary in (
+        (SALES, "Show the source passage"),
+        ("Apple made up net sales in fiscal 2023", "Show the passage I read"),
+    ):
+        ask(page, question)
+        answer = page.locator("#log .msg").last
+        answer.get_by_text(summary).click()
+        link = answer.get_by_role("link", name="Open the report")
+        expect(link).to_be_visible()
+        assert (link.get_attribute("href") or "").endswith("/000032019323000106/aapl-2023.htm")
+        assert link.get_attribute("target") == "_blank"  # the chat stays open
 
 
 def test_two_figures_for_one_name_say_what_each_one_is(page: Page) -> None:
