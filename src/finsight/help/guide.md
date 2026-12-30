@@ -31,7 +31,7 @@ Usual reasons: the company or the year is not in the list, the report does not g
 Link: /performance#checks-at-work
 
 ## How to add a company, such as Tesla, or an older report
-In the Companies panel beside the chat, type the stock ticker (such as TSLA for Tesla), and a fiscal year for an older report, and press Add. The report is fetched from the SEC in one to two minutes, and covers that year and the two before it. The {{max_added}} most recently added reports are kept; older additions are removed. Each visitor can add {{loads_per_hour}} reports an hour.
+In the Companies panel beside the chat, type the stock ticker (such as TSLA for Tesla), and a fiscal year for an older report, and press Add. The report is fetched from the SEC in one to two minutes, and covers that year and the two before it. When it is ready, the chat says so and offers questions to start with, also if you left the page meanwhile. The {{max_added}} most recently added reports are kept; older additions are removed. Each visitor can add {{loads_per_hour}} reports an hour.
 Link: /
 
 ## Where the figures come from

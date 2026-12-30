@@ -9,6 +9,26 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The chat did not say that a report had been added
+
+**Found by** a visitor who added Yum Brands, switched to another window, and saw no sign of it on return.
+**Symptom.** Only a small line beside the form said "Ready". After a reload or a visit to another page even that was
+gone, although the server had added the report.
+**Cause.** The page asked the server for the state only while it stayed open, and kept nothing about it.
+**Change.** The tab remembers the reports it asked for and goes on waiting after a reload, on return from another page and
+after "New chat". The chat then says that the report is ready, with four questions to click, or why it failed. If a
+question was waiting for the report, only that question is offered. The four questions ask for figures that nearly every
+company files; an operating margin is not among them, because banks have none.
+**A fault found by the test.** The report was first remembered after the server's reply, so a reload within that moment
+lost it. It is now remembered before the request.
+**Main page.** The paragraph of limitations and the five blocks at the top are gone, because the help chat and the
+Architecture page say the same. One line stays: "Not investment advice. Check answers that are not SEC verified."
+**Limits.** The memory belongs to the tab. A visitor who closes it is not told.
+**Tests.** `test_the_chat_says_when_a_report_is_ready_and_offers_questions`,
+`test_a_visitor_who_leaves_while_a_report_loads_is_told_on_return`, `test_two_reports_asked_for_in_a_row_are_both_reported`,
+`test_a_report_that_fails_is_reported_in_the_chat_also_after_a_reload`,
+`test_a_question_that_waits_for_a_report_is_kept_over_a_reload`, `test_the_page_holds_only_what_is_needed_to_ask`.
+
 ## 2026-12-30 · Design: a help chat that can only repeat our own pages
 
 **Need.** Visitors ask what the product is, why a question was declined, and how it was built. The answers

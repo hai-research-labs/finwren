@@ -388,6 +388,110 @@ def test_a_company_that_cannot_be_added_says_why(page: Page) -> None:
     expect(page.locator("#addstatus")).to_contain_text("The SEC lists no company")
 
 
+TESLA = [
+    "What was Tesla, Inc.'s total revenue in fiscal 2024?",
+    "What was Tesla, Inc.'s net income in fiscal 2024?",
+    "Tesla, Inc.'s net income from 2022 to 2024",
+    "What were Tesla, Inc.'s total assets in fiscal 2024?",
+]
+
+
+def add_report(page: Page, ticker: str, year: str = "") -> None:
+    page.locator("#ticker").fill(ticker)
+    page.locator("#tyear").fill(year)
+    page.locator("#addbtn").click()
+
+
+def test_the_chat_says_when_a_report_is_ready_and_offers_questions(page: Page) -> None:
+    add_report(page, "TSLA", "2024")
+    added = page.locator("#log .msg.added")
+    expect(added).to_contain_text("You can now ask about Tesla, Inc., fiscal 2024.")
+    expect(added.locator(".chip")).to_have_text(TESLA)
+    add_report(page, "TSLA", "2024")  # it is there already: said at once, not loaded again
+    expect(added).to_have_count(2)
+    page.reload()
+    expect(added).to_have_count(2)
+    page.get_by_role("button", name="Paste report text instead").click()
+    added.last.locator(".chip").nth(1).click()
+    expect(page.locator("#log .q")).to_have_text([TESLA[1]])
+    expect(page.locator("#context")).to_be_hidden()
+    expect(page.locator("#send")).to_be_enabled()
+
+
+@pytest.mark.parametrize("way", ["reload", "another page", "new chat"])
+def test_a_visitor_who_leaves_while_a_report_loads_is_told_on_return(page: Page, way: str) -> None:
+    if way == "new chat":
+        ask(page, "made up")
+    add_report(page, "TSLA", "2024")
+    expect(page.locator("#addstatus")).to_contain_text("Reading the report")
+    if way == "reload":
+        page.reload()
+    elif way == "new chat":
+        page.locator("#newchat").click()
+        expect(page.locator("#log .q")).to_have_count(0)
+    else:
+        page.get_by_role("link", name="Architecture").first.click()
+        expect(page).to_have_url(re.compile("/architecture"))
+        page.get_by_role("link", name="Assistant").first.click()
+    added = page.locator("#log .msg.added")
+    expect(added.locator(".chip")).to_have_text(TESLA)
+    expect(page.locator("#libcount")).to_have_text("3 ready")
+    page.reload()  # said once, not after each visit
+    page.wait_for_timeout(3_000)
+    expect(added).to_have_count(1)
+
+
+def test_a_report_that_fails_is_reported_in_the_chat_also_after_a_reload(page: Page) -> None:
+    add_report(page, "FAIL")
+    refused = page.locator("#log .msg.refused")
+    expect(refused).to_contain_text("FAIL could not be added. The SEC lists no company")
+    add_report(page, "FAIL", "2022")
+    page.reload()
+    expect(refused).to_have_count(2)
+    expect(refused.last).to_contain_text("The SEC lists no company")
+    expect(page.locator("#log .msg.added")).to_have_count(0)
+
+
+def test_two_reports_asked_for_in_a_row_are_both_reported(page: Page) -> None:
+    ask(page, "What was Tesla's revenue in fiscal 2023?")
+    box = page.locator(".inline-load")
+    box.get_by_label("Stock ticker").fill("TSLA")
+    box.get_by_role("button", name="Add").click()
+    add_report(page, "SBUX", "2024")
+    page.reload()
+    expect(page.locator("#log .msg.added")).to_have_count(2)
+    expect(page.locator("#log")).to_contain_text("Tesla, Inc., fiscal 2025")
+    expect(page.locator("#log")).to_contain_text("Starbucks Corp, fiscal 2024")
+
+
+def test_a_question_that_waits_for_a_report_is_kept_over_a_reload(page: Page) -> None:
+    ask(page, "Starbuks revenue 2023")
+    page.locator(".inline-load").get_by_role("button", name="Add").click()
+    expect(page.locator(".inline-load")).to_contain_text("Reading the report")
+    page.reload()
+    added = page.locator("#log .msg.added")
+    expect(added).to_contain_text("Your question is still open")
+    expect(added.locator(".chip")).to_have_text(["Starbucks Corp revenue 2023"])
+
+
+def test_a_chat_kept_by_the_release_before_still_opens(page: Page) -> None:
+    old = '{"items":[{"t":"b","text":"hello","cls":"q","label":null}],"pending":null}'
+    page.evaluate("(old) => sessionStorage.setItem('finsight.chat.v1', old)", old)
+    page.reload()
+    expect(page.locator("#log .q")).to_have_text("hello")
+    add_report(page, "TSLA")
+    expect(page.locator("#log .msg.added")).to_have_count(1)
+
+
+def test_the_page_holds_only_what_is_needed_to_ask(page: Page) -> None:
+    footer = page.locator("footer")
+    expect(footer).to_contain_text(
+        "Not investment advice. Check answers that are not SEC verified."
+    )
+    expect(footer).not_to_contain_text("Limitations")
+    expect(page.locator(".intro li")).to_have_count(0)
+
+
 def test_an_unknown_company_can_be_added_inside_the_chat(page: Page) -> None:
     ask(page, "What was Tesla's revenue in fiscal 2023?")
     box = page.locator(".inline-load")
@@ -405,6 +509,8 @@ def test_a_misspelt_company_is_suggested_added_and_asked_about(page: Page) -> No
     expect(box.get_by_label("Stock ticker")).to_have_value("SBUX")
     expect(box.get_by_label("Fiscal year (optional)")).to_have_value("2023")
     box.get_by_role("button", name="Add").click()
+    expect(box.get_by_role("button", name="Ask about it")).to_be_visible()
+    expect(page.locator("#log .msg.added")).to_have_count(0)  # its own question comes first
     box.get_by_role("button", name="Ask about it").click()
     expect(page.locator("#log .q").last).to_have_text("Starbucks Corp revenue 2023")
     expect(page.locator("#log .msg.a")).to_have_count(1)
