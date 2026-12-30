@@ -10,19 +10,20 @@ from dataclasses import asdict
 from typing import Annotated, Any
 
 from fastapi import HTTPException, Request, Response
-from pydantic import BaseModel, Field, StringConstraints
+from pydantic import BaseModel, Field, SecretStr, StringConstraints
 
 from finsight.config import Settings
-from finsight.help.bot import HelpBot
-from finsight.help.sections import HelpIndex, Section
+from finsight.help.bot import HelpBot, Reply
+from finsight.help.sections import HelpIndex
 from finsight.llm import LLM, DecodingParams, OpenRouterLLM
 from finsight.ops.identity import Tenant
 from finsight.ops.limits import RateLimiter
-from finsight.ops.meter import Meter, MeteredLLM
+from finsight.ops.meter import Entry, Meter, MeteredLLM
 from finsight.ops.storage import HelpRow
 
 log = logging.getLogger("finsight")
 
+SWITCH = "help_model"  # the operator can switch the written answers off (finsight.help.admin)
 _DAY_S = 86_400
 _SESSION_S = 1_800
 _EVERYONE = "everyone"
@@ -38,33 +39,51 @@ class HelpRequest(BaseModel):
     last_answer: str = Field(default="", max_length=2_000)
 
 
-def build_help_llm(settings: Settings) -> LLM | None:
+def build_help_llm(settings: Settings, key: SecretStr | None = None) -> LLM | None:
     """The model that writes the answers; None without a key."""
-    key = settings.help_api_key.get_secret_value().strip()
-    if not key:
-        log.info("help chat: no key, so it shows the matching sections only")
+    secret = (key or settings.help_api_key).get_secret_value().strip()
+    if not secret:
         return None
     names = [name.strip() for name in settings.help_models.split(",") if name.strip()]
-    return OpenRouterLLM(key, names, settings.help_timeout_s, settings.openrouter_url)
+    return OpenRouterLLM(secret, names, settings.help_timeout_s, settings.openrouter_url)
 
 
-def build_endpoint(
+def build_bot(
     settings: Settings,
-    sections: list[Section],
+    index: HelpIndex,
     companies: Callable[[], dict[str, str]],
-    meter: Meter,
-    visitor: Callable[[Request, Response], Tenant],
-    llm: LLM | None = None,
-) -> Callable[[HelpRequest, Request, Response], dict[str, Any]]:
-    model = llm or build_help_llm(settings)
-    bot = HelpBot(
+    model: LLM | None,
+) -> HelpBot:
+    return HelpBot(
         settings.help_name,
         settings.product_name,
-        HelpIndex(sections),
+        index,
         MeteredLLM(model, large=True) if model else None,
         DecodingParams(max_new_tokens=settings.help_max_tokens),
         companies,
     )
+
+
+def answer(
+    bot: HelpBot, body: HelpRequest, entry: Entry, refused: Callable[[], str] = lambda: ""
+) -> Reply:
+    """The reply to one question, with its line in the meter."""
+    try:
+        reply = bot.reply(body.question, body.previous, body.last_answer, refused)
+    except Exception:
+        entry.ended("failed", "new")
+        raise
+    answered = reply.kind in ("answer", "main_chat")
+    entry.ended("answered" if answered else "declined", "new", reply.reason or reply.kind)
+    return reply
+
+
+def build_endpoint(
+    settings: Settings,
+    bot: HelpBot,
+    meter: Meter,
+    visitor: Callable[[Request, Response], Tenant],
+) -> Callable[[HelpRequest, Request, Response], dict[str, Any]]:
     requests = RateLimiter(settings.help_per_minute)  # also of those that need no model
     session = RateLimiter(settings.help_per_session, _SESSION_S)
     address = RateLimiter(settings.help_per_address_a_day, _DAY_S)
@@ -86,20 +105,13 @@ def build_endpoint(
                 headers={"Retry-After": str(requests.retry_after(client))},
             )
 
-        def allowed() -> bool:
-            return (
-                session.allow(tenant.tenant_id)
-                and address.allow(client)
-                and everyone.allow(_EVERYONE)
-            )
+        def refused() -> str:
+            if not meter.store.is_on(SWITCH):
+                return "off"
+            limits = ((session, tenant.tenant_id), (address, client), (everyone, _EVERYONE))
+            return "" if all(limit.allow(who) for limit, who in limits) else "limit"
 
-        try:
-            reply = bot.reply(body.question, body.previous, body.last_answer, allowed)
-        except Exception:
-            entry.ended("failed", "new")
-            raise
-        answered = reply.kind in ("answer", "main_chat")
-        entry.ended("answered" if answered else "declined", "new", reply.reason or reply.kind)
+        reply = answer(bot, body, entry, refused)
         links = "\n".join(link.url for link in reply.links)
         try:
             meter.store.add_help_question(

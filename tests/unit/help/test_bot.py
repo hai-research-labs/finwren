@@ -127,19 +127,19 @@ def test_without_the_model_the_sections_are_shown() -> None:
         assert reply.links[0].excerpt == "It is free to use. There is no account."
         assert reply.links[0].page == ""  # the guide is no page of its own
     model = FakeLLM("no")
-    reply = bot(model).reply(question, allowed=lambda: False)
+    reply = bot(model).reply(question, refused=lambda: "limit")
     assert (reply.reason, model.calls) == ("limit", [])
 
 
 def test_only_a_written_answer_counts_towards_the_limit() -> None:
     asked: list[int] = []
 
-    def allowed() -> bool:
+    def refused() -> str:
         asked.append(1)
-        return True
+        return ""
 
     for question in ("Apple's net income in 2023", "Should I buy Apple stock?"):
-        bot(FakeLLM("no")).reply(question, allowed=allowed)
+        bot(FakeLLM("no")).reply(question, refused=refused)
     assert asked == []
 
 

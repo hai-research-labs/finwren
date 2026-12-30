@@ -71,10 +71,12 @@ MIGRATIONS: tuple[str, ...] = (
     );
     CREATE INDEX help_by_tenant ON help_questions (tenant_id);
     CREATE INDEX help_by_time ON help_questions (at);
+    CREATE TABLE switches (name TEXT PRIMARY KEY, is_on INTEGER NOT NULL);
     """,
 )
 
-Channel = Literal["web", "mcp", "check"]  # check: our own tests of a release
+# check: our own tests of a release. admin: the operator's page.
+Channel = Literal["web", "mcp", "check", "admin"]
 # help: a question about the product. Briefs and screens join these later.
 Action = Literal["question", "search", "add_company", "help"]
 # running: not ended yet. interrupted: the server stopped while it was running, so
@@ -263,6 +265,40 @@ class Store:
                 "DELETE FROM requests WHERE at < ?", (time.time() - days * 86_400,)
             )
             return cursor.rowcount
+
+    def help_questions(self, limit: int = 300) -> list[dict[str, Any]]:
+        """The last questions of all visitors, for the operator. Holds no ids."""
+        with self._lock:
+            rows = self._db.execute(
+                "SELECT at, question, kind, reason, answer, links FROM help_questions"
+                " ORDER BY id DESC LIMIT ?",
+                (limit,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def help_use(self, since: float) -> list[dict[str, Any]]:
+        """Questions to the help chat and what they cost, by channel and result."""
+        with self._lock:
+            rows = self._db.execute(
+                """
+                SELECT channel, COALESCE(reason, outcome) AS result, COUNT(*) AS questions,
+                       SUM(large_cost_usd) AS usd
+                FROM requests WHERE action = 'help' AND at >= ?
+                GROUP BY channel, result ORDER BY channel, questions DESC
+                """,
+                (since,),
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def is_on(self, name: str) -> bool:
+        """Something the operator can switch off while the app runs. On until then."""
+        with self._lock:
+            row = self._db.execute("SELECT is_on FROM switches WHERE name = ?", (name,)).fetchone()
+        return row is None or bool(row[0])
+
+    def turn(self, name: str, on: bool) -> None:
+        with self._lock:
+            self._db.execute("INSERT OR REPLACE INTO switches VALUES (?, ?)", (name, int(on)))
 
     def delete_help_older_than(self, days: int) -> int:
         with self._lock:

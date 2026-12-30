@@ -709,3 +709,92 @@ def test_the_help_chat_works_without_a_key_a_provider_or_the_database(
 
     monkeypatch.setattr(Store, "add_help_question", full)
     assert start().post("/help", json={"question": "is it free?"}).status_code == 200
+
+
+PASSWORD = "a long enough password"
+OPERATOR = ("me", PASSWORD)
+FROM_PAGE = {"X-Admin": "1"}
+
+
+def test_the_operators_page_needs_the_password(
+    start: Start, settings: Settings, sec: SecSite
+) -> None:
+    paths = [("GET", "/admin"), ("GET", "/admin/data")]
+    paths += [("POST", "/admin/switch"), ("POST", "/admin/help")]
+    client = start()  # no password is set: there is no such page
+    body = {"on": False, "question": "is it free?"}
+    for method, path in paths:
+        assert client.request(method, path, json=body, auth=("me", "")).status_code == 404
+    with help_app(settings, "http://unused", admin_password=SecretStr(PASSWORD)) as client:
+        for method, path in paths:
+            asked = client.request(method, path, json=body)
+            assert asked.status_code == 401 and "Basic" in asked.headers["www-authenticate"]
+        # Another site can make the operator's browser send the password, but not this header.
+        for _, path in paths[2:]:
+            assert client.post(path, json=body, auth=OPERATOR).status_code == 403
+        page = client.get("/admin", auth=OPERATOR)
+        assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
+        assert "noindex" in page.headers["x-robots-tag"]
+        assert client.get("/admin/data", auth=OPERATOR).json()["on"] is True
+        assert "/admin" not in client.get("/openapi.json").text
+        for path in ("/", "/architecture", "/development", "/integrations", "/performance"):
+            assert "/admin" not in client.get(path).text
+        for _ in range(10):
+            assert client.get("/admin", auth=("me", "wrong")).status_code == 401
+        assert client.get("/admin", auth=OPERATOR).status_code == 429  # guessing stops here
+    for weak in ("short", "l\u00f6nger than twelve"):  # a browser cannot send the second one
+        with pytest.raises(ValueError, match="12 characters"):
+            help_app(settings, "http://unused", admin_password=SecretStr(weak))
+
+
+def test_the_operator_sees_the_questions_and_asks_without_a_limit(
+    settings: Settings, sec: SecSite
+) -> None:
+    more = {
+        "admin_password": SecretStr(PASSWORD),
+        "admin_help_api_key": SecretStr("own-key"),
+        "help_per_session": 1,
+        "help_a_day": 1,
+        "help_per_minute": 3,
+    }
+    with (
+        ModelServer(answer=written_from_the_pages) as provider,
+        help_app(settings, provider.url, **more) as client,
+    ):
+
+        def data() -> dict[str, Any]:
+            return client.get("/admin/data", auth=OPERATOR).json()  # type: ignore[no-any-return]
+
+        client.post("/help", json={"question": "how is the weather?"})
+        client.post("/help", json={"question": "is it free?"})
+
+        def ask_here() -> str:
+            body = {"question": "is it free?"}
+            reply = client.post("/admin/help", json=body, auth=OPERATOR, headers=FROM_PAGE)
+            return str(reply.json()["kind"])
+
+        for _ in range(6):
+            assert ask_here() == "answer"
+        keys = [headers["authorization"] for _, headers, _ in provider.requests]
+        assert keys == ["Bearer secret-key"] + ["Bearer own-key"] * 6
+
+        seen = data()
+        assert [(q["question"], q["reason"]) for q in seen["questions"]] == [
+            ("is it free?", "limit"),
+            ("how is the weather?", "not_found"),
+        ]
+        use = {(u["channel"], u["result"]): (u["questions"], u["usd"]) for u in seen["days"]["1"]}
+        assert use[("web", "not_found")] == (1, 0.0002) and use[("web", "limit")] == (1, 0)
+        assert use[("admin", "answer")] == (6, pytest.approx(0.0012))
+
+        off = client.post("/admin/switch", json={"on": False}, auth=OPERATOR, headers=FROM_PAGE)
+        assert off.json() == {"on": False} and data()["on"] is False
+        assert client.post("/help", json={"question": "is it free?"}).json()["reason"] == "off"
+        assert len(provider.requests) == 7
+        assert ask_here() == "answer"  # to try it first
+    with help_app(settings, provider.url, admin_password=SecretStr(PASSWORD)) as client:
+        assert data_on(client) is False  # also after a restart
+
+
+def data_on(client: TestClient) -> bool:
+    return bool(client.get("/admin/data", auth=OPERATOR).json()["on"])

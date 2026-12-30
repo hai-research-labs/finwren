@@ -147,6 +147,10 @@ class Settings(BaseSettings):
     help_per_session: int = 15
     help_per_address_a_day: int = 40
     help_a_day: int = 300
+    # The operator's page at /admin (finsight.help.admin); without a password there is none.
+    # Its chat has no limit of questions, and a key of its own if one is set.
+    admin_password: SecretStr = SecretStr("")
+    admin_help_api_key: SecretStr = SecretStr("")
     # Questions to the help chat are kept to see what it cannot answer yet.
     help_retention_days: int = 30
 

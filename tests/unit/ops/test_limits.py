@@ -22,6 +22,13 @@ def test_rate_limiter_window() -> None:
     assert rl.allow("a")
 
 
+def test_looking_for_room_counts_nothing() -> None:
+    rl = RateLimiter(limit=1)
+    assert rl.has_room("a") and rl.has_room("a")
+    assert rl.allow("a") and not rl.has_room("a")
+    assert rl.has_room("b")
+
+
 def test_retry_after_unknown_client() -> None:
     assert RateLimiter(1).retry_after("nobody") == 0
 

@@ -111,6 +111,7 @@ class HelpBot:
         self._product = product
         self._index = index
         self._llm = llm
+        self.model = llm.name if llm else None
         self._params = params
         self._companies = companies
         self._rules = RULES.format(name=name, product=product)
@@ -121,11 +122,12 @@ class HelpBot:
         question: str,
         previous: Sequence[str] = (),
         last_answer: str = "",
-        allowed: Callable[[], bool] = lambda: True,
+        refused: Callable[[], str] = lambda: "",
     ) -> Reply:
         """`previous`: the visitor's last questions, oldest first; `last_answer`: what the last one
-        was answered. Both only explain a follow-up: they support no statement. `allowed`
-        is asked just before the model is called, so only written answers count for a limit."""
+        was answered. Both only explain a follow-up: they support no statement. `refused`
+        is asked just before the model is called, so only written answers count for a limit. It
+        gives a reason of WHY, or "" when the model may write."""
         verdict = check_input(question, check_topic=False)
         if verdict.reason is Reason.PROMPT_INJECTION:
             return Reply("declined", NO_RULES.format(product=self._product), reason=verdict.reason)
@@ -139,8 +141,8 @@ class HelpBot:
         found = self._index.search(search)
         if self._llm is None:
             return _sections(found, "off")
-        if not allowed():
-            return _sections(found, "limit")
+        if why := refused():
+            return _sections(found, why)
         if not self._calls.acquire(blocking=False):
             return _sections(found, "busy")
         material = self._index.material(search)

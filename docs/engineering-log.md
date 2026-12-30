@@ -42,12 +42,19 @@ visitor changes the page. A question about a company can be handed to the main c
 there without it. On small screens the button leaves while a visitor types in the main chat. A browser test found that it came
 back too early: a tap on "New chat", which was below it then, ended the typing, and the button returned under the finger and took the tap. It now
 waits half a second.
+**The operator's page.** `/admin` shows what visitors asked, what the pages did not answer, and what it cost. It has a
+switch for the written answers and a chat without a limit of questions, with a key of its own so that trying things out
+does not use up the visitors' budget. It exists only when a password is set (`FINSIGHT_ADMIN_PASSWORD`), stops an address
+after ten wrong ones, and no page links to it. The password is checked in the app and not in Caddy, so staging and live
+work alike and the server's configuration stays as it is. Changes need a header that another site cannot send.
 **Storage.** The meter counts the large model's tokens and what the provider charged, apart from our own model.
 The text of help questions is kept for 30 days to see what the pages do not answer, and goes with `DELETE /me`.
-**Limits.** The check compares numbers and addresses, not the meaning of a sentence. The page for the operator follows.
+**Limits.** The check compares numbers and addresses, not the meaning of a sentence.
 **Tests.** `unit/help/test_bot.py`, `unit/help/test_sections.py`, `test_the_help_chat_answers_from_the_pages_and_is_metered`,
 `test_the_limits_of_the_help_chat`, `test_the_help_chat_works_without_a_key_a_provider_or_the_database`,
-`browser/test_help_chat.py`, `unit/evals/test_help_chat.py`.
+`browser/test_help_chat.py`, `unit/evals/test_help_chat.py`,
+`test_the_operators_page_needs_the_password`, `test_the_operator_sees_the_questions_and_asks_without_a_limit`,
+`browser/test_admin_page.py`.
 
 ## 2026-12-30 · The average number of shares was averaged once more
 

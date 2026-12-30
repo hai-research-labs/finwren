@@ -24,8 +24,9 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response, Streamin
 from finsight import __version__
 from finsight.brand import PAGE_FILES, manifest, media_type, pictures, product_id, site_pages
 from finsight.config import Settings, get_settings
-from finsight.help import routes as help_routes
-from finsight.help.sections import load_sections
+from finsight.help.admin import admin_routes
+from finsight.help.routes import build_bot, build_endpoint, build_help_llm
+from finsight.help.sections import HelpIndex, load_sections
 from finsight.llm import LLM, DecodingParams, build_llm, stop_signal
 from finsight.ops import identity
 from finsight.ops.identity import Identity, Tenant, load_secret
@@ -406,15 +407,18 @@ def create_app(
         held = library_contents(app.state.service.retriever)
         return {str(c["ticker"]): str(c["company"]) for c in held}
 
-    help_endpoint = help_routes.build_endpoint(
-        settings,
-        load_sections(settings, {p: pages[p] for p, n in PAGE_FILES.items() if ".html" in n}),
-        held_companies,
-        meter,
-        visitor,
-        help_llm,
-    )
-    app.add_api_route("/help", help_endpoint, methods=["POST"])
+    html = {p: pages[p] for p, name in PAGE_FILES.items() if name.endswith(".html")}
+    help_index = HelpIndex(load_sections(settings, html))
+    help_llm = help_llm or build_help_llm(settings)
+    log.info("help chat: %s", help_llm.name if help_llm else "no key, matching sections only")
+    help_bot = build_bot(settings, help_index, held_companies, help_llm)
+    app.add_api_route("/help", build_endpoint(settings, help_bot, meter, visitor), methods=["POST"])
+    own_llm = build_help_llm(settings, settings.admin_help_api_key) or help_llm
+    admin_bot = build_bot(settings, help_index, held_companies, own_llm)
+    for method, path, endpoint, checks in admin_routes(settings, admin_bot, meter):
+        app.add_api_route(
+            path, endpoint, methods=[method], dependencies=checks, include_in_schema=False
+        )
 
     def watch(entry: Entry, run: Run, shared: bool, ask_id: str | None = None) -> None:
         """Write the entry when the run ends, also if the visitor has left by then. A request

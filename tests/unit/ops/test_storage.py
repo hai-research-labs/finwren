@@ -141,3 +141,22 @@ def test_help_questions_go_with_the_visitor_and_with_time(
     for n in range(5):
         store.add_help_question(A, HelpRow(f"q{n}", "sections", "off", "", ""))
     assert [q for _, q in _asked(path)] == ["q2", "q3", "q4"]
+
+
+def test_a_switch_is_on_until_it_is_turned_off_and_stays_so(tmp_path: Path) -> None:
+    store = Store(tmp_path / "s.db")
+    assert store.is_on("help_model")
+    store.turn("help_model", False)
+    assert not Store(tmp_path / "s.db").is_on("help_model")  # after a restart
+    assert store.is_on("another")
+    store.turn("help_model", True)
+    assert store.is_on("help_model")
+
+
+def test_the_last_help_questions_come_first_and_without_ids(tmp_path: Path) -> None:
+    store = Store(tmp_path / "s.db")
+    for n in range(3):
+        store.add_help_question(A, HelpRow(f"q{n}", "sections", "not_found", "", ""))
+    rows = store.help_questions(limit=2)
+    assert [r["question"] for r in rows] == ["q2", "q1"]
+    assert set(rows[0]) == {"at", "question", "kind", "reason", "answer", "links"}

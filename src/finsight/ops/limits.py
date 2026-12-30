@@ -29,14 +29,18 @@ class RateLimiter:
         self._hits: dict[str, deque[float]] = defaultdict(deque)
 
     def allow(self, client: str) -> bool:
+        """Count one more, if there is room."""
+        if not self.has_room(client):
+            return False
+        self._hits[client].append(self._clock())
+        return True
+
+    def has_room(self, client: str) -> bool:
         now = self._clock()
         hits = self._hits[client]
         while hits and now - hits[0] >= self.window_s:
             hits.popleft()
-        if len(hits) >= self.limit:
-            return False
-        hits.append(now)
-        return True
+        return len(hits) < self.limit
 
     def retry_after(self, client: str) -> int:
         hits = self._hits.get(client)
