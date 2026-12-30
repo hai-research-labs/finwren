@@ -678,7 +678,7 @@ class AnswerService:
             message, from_sec = check.message or message, check.message is not None
         if out.ok and verification != "sec_verified":
             with tracer.step("table check") as t:
-                fault = misplaced(text, sources, [p.source for p in passages])
+                fault = misplaced(text, sources, [p.source for p in passages], req.question)
                 t.ok = fault is None
                 t.detail = "No figure is out of place in its table"
                 if fault is not None:

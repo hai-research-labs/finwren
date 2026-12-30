@@ -94,6 +94,16 @@ def test_a_figure_from_another_column_or_row_of_the_table_is_withheld(
     assert by_mcp(client, "ask_10k", question=STORES)["reason"] == "wrong_cell"
 
 
+def test_a_figure_without_its_year_is_checked_against_the_question(start: Start) -> None:
+    def model(figure: int) -> TestClient:
+        return start(lambda m: re.sub(r".*: ", "", from_the_table(m, "x", figure)))
+
+    for result in (ask(model(51), STORES), by_mcp(model(51), "ask_10k", question=STORES)):
+        assert (result["refused"], result["reason"]) == (True, "wrong_cell")
+        assert "51" not in result["answer"]
+    assert ask(model(54), STORES)["answer"].startswith("54")
+
+
 def test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue(start: Start) -> None:
     table = (
         "Year Ended December 31,\n2022 | 2021 | 2020\nRevenues\n"

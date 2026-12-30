@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A figure without its year passed the year check
+
+**Found by.** The user tests of 0.5.9 on staging: "How many stores did Ulta Beauty have at the end of fiscal 2022?" was answered with "1,308".
+**Symptom.** 1,308 is the number at the start of that year; at its end there were 1,355. The check added for this question the day before did not stop it.
+**Cause.** The check compares the item and year that the model writes beside a figure. This time the model wrote the figure alone, so there was nothing to compare.
+**Change.** An answer that is a figure and nothing more is read as the answer for the year of the question, and compared with its table in the same way.
+**Result.** On 2,940 right figures of the 42 development reports, written without item and year, 5 are stopped by mistake, as many as with them. With the wrong year in the question 1,578 of 2,940 are stopped.
+**Also.** The user test for Johnson & Johnson's 2022 revenue asked for an answer read from the report. The model does not find it there, and the site gives the right value from the SEC data instead, so the test now accepts this.
+**Limits.** The answer is withheld, not corrected. When the question names no year or several, or the figure stands in a sentence, nothing is compared, as before.
+**Tests.** `test_a_figure_alone_is_for_the_year_of_the_question`, `test_a_figure_without_its_year_is_checked_against_the_question` (whole app).
+
 ## 2026-12-30 · Growth after a question about several years was not understood
 
 **Found by.** The audit of PR 134 (#136).

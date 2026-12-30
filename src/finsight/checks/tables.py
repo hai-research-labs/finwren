@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from finsight.rag.parse import is_statement_title
-from finsight.sec.years import printed, report_year
+from finsight.sec.years import printed, report_year, years_in
 
 # "report": every report cited is older than the year, and gives no such figure for it.
 Fault = Literal["year", "row", "report"]
@@ -71,6 +71,23 @@ def claims(answer: str) -> list[Claim]:
         )
         for m in _CLAIM.finditer(answer)
     ]
+
+
+# "1,308 [Source 1]": the model left out the item and the year.
+_BARE = re.compile(
+    r"\s*(?:Answer:\s*)?(?P<value>[-(]*\$?[ \t]*[-(]*\d[\d,]*(?:\.\d+)?)\)?(?:[ \t]*[a-z%]+){0,2}"
+    r"(?P<rest>(?:\s*\[Source[^\]]*\])+)\W*",
+    re.IGNORECASE,
+)
+
+
+def _bare_claim(answer: str, question: str) -> list[Claim]:
+    """An answer that is a figure and nothing more is for the item and year of the question."""
+    m, years = _BARE.fullmatch(answer), years_in(question)
+    if m is None or len(years) != 1:
+        return []
+    value = re.sub(r"[^\d.,]", "", m["value"])
+    return [Claim(question, max(years), value, tuple(int(n) for n in _SOURCE.findall(m["rest"])))]
 
 
 def rows(passage: str) -> list[Row]:
@@ -240,13 +257,13 @@ def _words(label: str) -> frozenset[str]:
 
 
 def misplaced(
-    answer: str, passages: Sequence[str], sources: Sequence[str]
+    answer: str, passages: Sequence[str], sources: Sequence[str], question: str = ""
 ) -> tuple[Fault, Claim] | None:
     """The first figure that its own table gives for another year or another row, or that an
     older report cannot give for the year of the answer. `sources`
     are the names of the passages, "KO 10-K FY2025, Item 8"."""
     tables = [rows(p) for p in passages]
-    for claim in claims(answer):
+    for claim in claims(answer) or _bare_claim(answer, question):
         cited = [i - 1 for i in claim.sources if 0 < i <= len(passages)]
         if not cited:
             continue

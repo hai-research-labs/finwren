@@ -66,6 +66,27 @@ def test_the_figure_at_the_start_of_a_year_is_the_one_of_the_year_before(
     assert fault(line, OPENED, "ULTA 10-K FY2022, Item 1") == expected
 
 
+@pytest.mark.parametrize(
+    ("answer", "question", "expected"),
+    [
+        ("1,308 [Source 1]", "How many stores at the end of fiscal 2022?", "year"),
+        ("Answer: 1,308 stores [Source 1].", "How many stores at the end of 2022?", "year"),
+        ("1,355 [Source 1]", "How many stores at the end of fiscal 2022?", None),
+        ("1,308 [Source 1]", "How many stores at the beginning of fiscal 2022?", None),
+        ("1,308 [Source 1]", "How many stores in 2021?", None),
+        ("1,308 [Source 1]", "How many stores in 2021 and 2022?", None),  # not clear which
+        ("1,308 [Source 1]", "How many stores are there?", None),
+        ("1,308", "How many stores in 2022?", None),  # without a source
+        ("There were 1,308 of them [Source 1]", "How many stores in 2022?", None),
+    ],
+)
+def test_a_figure_alone_is_for_the_year_of_the_question(
+    answer: str, question: str, expected: str | None
+) -> None:
+    found = misplaced(answer, [OPENED], ["ULTA 10-K FY2022, Item 1"], question)
+    assert (found[0] if found else None) == expected
+
+
 # ---- a report older than the year -------------------------------------------------------
 
 DEBT = """At December 31, | Maturities | Interest Rates % | 2021 | 2020
