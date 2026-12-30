@@ -72,7 +72,7 @@ Training data, test sets, scoring and delivery. Visitors never meet it, so it ha
 | No test data in the training data | `evals/leakage.py` | `unit/evals/test_leakage.py` |
 | Published experiments | `evals/experiments.py` | `unit/evals/test_experiments.py` |
 | Hugging Face: pages, and publishing the library | `scripts/publish_index.py` `scripts/build_experiments.py` | `unit/test_huggingface.py` |
-| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
+| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `test_the_watch_warns_before_the_disk_is_full` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
 
 ## Closed issues
 
@@ -106,6 +106,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #132 | A region of a segment was answered with the figure of another year | `test_a_part_within_a_part_is_answered_with_both_names` |
 | #120 | An answer that was not found or not shown left the visitor without the passages or a next step | `test_the_passages_can_be_read_when_no_answer_is_shown` `test_a_question_that_can_be_answered_is_offered` `test_an_answer_without_a_source_is_written_again_next_time` |
 | #122 | A link to a report opened a folder of a hundred files | `test_a_link_opens_the_report_itself` `test_an_answer_does_not_wait_for_a_slow_list` |
+| #124 | The public health address told how full the server's disk is and what is on it | `test_health_tells_the_public_only_what_the_checks_need` `test_the_watch_warns_before_the_disk_is_full` |
 | #140 | Questions without a possible answer waited for the model, or for other visitors' questions | `test_only_a_question_that_needs_the_model_waits_for_it` `test_a_name_that_is_not_in_the_report_needs_no_model` `test_a_hopeless_question_is_answered_at_once_with_the_reason` |
 | #135 | Two figures for one part did not say which is net sales | `test_two_measures_of_one_segment_are_told_apart` `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them` |
 | #141 | A company outside the library was not recognised, and the visitor had to know its ticker | `test_a_misspelt_name` `test_a_misspelt_company_is_suggested_added_and_asked_about` |

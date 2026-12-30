@@ -9,6 +9,15 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The health address told more than visitors need
+
+**Found by.** An outside review of `/health` (#124).
+**Symptom.** The public address gave the use of the server's disk in percent and the size of each volume. Nothing in it was secret, but it is of no use to a visitor.
+**Cause.** The Watch workflow reads the address every six hours, and warns before the disk is full.
+**Change.** `/health` gives status, model, version, commit and `disk_ok`, which is false above 85%. The sizes stay on the server, in `~/hai-lab/.disk.json`, and the warning names this file. A secret for the workflow was not needed.
+**Limits.** The warning no longer lists the largest users of the disk; they have to be read on the server. The live site shows the old values until its next release, and the workflow reads both forms.
+**Tests.** `test_health_tells_the_public_only_what_the_checks_need`, `test_the_watch_warns_before_the_disk_is_full`, `test_what_uses_the_disk_is_written_down_on_the_server_only`.
+
 ## 2026-12-30 · A link to a report opened a folder of files
 
 **Found by.** An outside review of the site (#122).

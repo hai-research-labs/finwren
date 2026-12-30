@@ -15,7 +15,6 @@ from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict
 from importlib.resources import files
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from fastapi import FastAPI, HTTPException, Request
@@ -199,13 +198,17 @@ def build_service(
     return service
 
 
-def disk_used_pct(path: str = "/") -> int:
-    """Used share of the disk holding the container's files, in percent.
+DISK_LIMIT_PCT = 85  # release.sh removes old images above 80%
+
+
+def disk_ok(path: str = "/") -> bool:
+    """Whether the disk that holds the container's files has room.
 
     With Docker's overlay storage this is the server's root disk, which filled up once
-    and stopped a release; .github/workflows/watch.yml alerts when it passes 85%."""
+    and stopped a release; .github/workflows/watch.yml raises the alarm. The address is
+    public, so it tells only this, and not how full the disk is or with what."""
     usage = shutil.disk_usage(path)
-    return round(100 * usage.used / usage.total) if usage.total else 0
+    return usage.total == 0 or 100 * usage.used / usage.total <= DISK_LIMIT_PCT
 
 
 BUSY = "Busy. Please try again shortly."
@@ -225,17 +228,6 @@ class RunFailed(HTTPException):
         super().__init__(status_code=status_code, detail=detail)
         self.late = late
         self.busy = busy
-
-
-def disk_report(path: Path | None) -> dict[str, Any] | None:
-    """What uses the disk, as last measured on the server; None if it was not."""
-    if path is None:
-        return None
-    try:
-        report = json.loads(path.read_text("utf-8"))
-    except (OSError, ValueError):
-        return None
-    return report if isinstance(report, dict) else None
 
 
 def create_app(
@@ -372,8 +364,7 @@ def create_app(
             "model": service.llm.name,
             "version": __version__,
             "commit": settings.git_sha,
-            "disk_used_pct": disk_used_pct(),
-            "disk_report": disk_report(settings.disk_report_file),
+            "disk_ok": disk_ok(),
         }
 
     @app.get("/library")

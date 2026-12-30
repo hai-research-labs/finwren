@@ -26,16 +26,15 @@ jobs:
       - name: Health and disk
         env:
           URL: ${{ matrix.url }}
-          LIMIT: "85"
         run: |
           body=$(curl -fsS --max-time 20 --retry 3 --retry-delay 10 "$URL/health")
           echo "$body"
-          disk=$(echo "$body" | jq -r '.disk_used_pct // empty')
-          if [ -z "$disk" ]; then
-            echo "::warning::$URL/health reports no disk usage (release older than this check)"
-          elif [ "$disk" -gt "$LIMIT" ]; then
-            largest=$(echo "$body" | jq -r '[.disk_report.mb // {} | to_entries | sort_by(-.value)
-              | .[:4][] | "\(.key) \(.value) MB"] | join(", ")')
-            echo "::error::Server disk is ${disk}% full (limit ${LIMIT}%). Largest: ${largest:-not measured}"
-            exit 1
-          fi
+          # The second half reads a release from before #124, which gives the share in percent.
+          case $(echo "$body" | jq -r 'if has("disk_ok") then .disk_ok
+            elif has("disk_used_pct") then .disk_used_pct <= 85 else "unknown" end') in
+            true) ;;
+            false)
+              echo "::error::The server's disk is over 85% full. What uses it: cat ~/hai-lab/.disk.json"
+              exit 1 ;;
+            *) echo "::warning::$URL/health does not say whether the disk has room" ;;
+          esac

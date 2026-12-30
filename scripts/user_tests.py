@@ -390,6 +390,11 @@ def check_site(site: Site) -> list[tuple[str, str]]:
         wrong = "" if status == 200 and "</html>" in text and "{{" not in text else f"HTTP {status}"
         found.append((f"page {path}", wrong))
 
+    health = json.loads(site.call("/health")[1] or "{}")
+    more = sorted(set(health) - {"status", "model", "version", "commit", "disk_ok"})
+    wrong = f"it tells {more}" if more else "" if health.get("disk_ok") else "the disk is filling"
+    found.append(("the health address is fine and tells no more than it should", wrong))
+
     text = site.call("/")[1]
     lost = [name for name in CONTROLS if f'id="{name}"' not in text]
     found.append(("the chat page has all its controls", f"without {lost}" if lost else ""))

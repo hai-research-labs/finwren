@@ -6,11 +6,13 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from finsight.api import build_retriever, create_app
+from finsight import __version__
+from finsight.api import build_retriever, create_app, disk_ok
 from finsight.config import Settings
 from finsight.llm import DecodingParams, FakeLLM, Generation
 from finsight.prompts import Message
@@ -29,24 +31,27 @@ def client() -> Iterator[TestClient]:
         yield c
 
 
-def test_health(client: TestClient) -> None:
+def test_health_tells_the_public_only_what_the_checks_need(client: TestClient) -> None:
     r = client.get("/health")
     assert r.status_code == 200
-    assert 0 <= r.json()["disk_used_pct"] <= 100
-    assert r.json()["model"] == "fake"
-    assert r.json()["commit"] == "dev"
+    assert r.json() == {
+        "status": "ok",
+        "model": "fake",
+        "version": __version__,
+        "commit": "dev",
+        "disk_ok": disk_ok(),
+    }
 
 
-def test_health_reports_what_uses_the_disk(tmp_path: Path) -> None:
-    report = tmp_path / "disk.json"
-    settings = Settings(backend="fake", disk_report_file=report)
-    app = create_app(settings, llm=FakeLLM(), retriever=NoRetriever())
-    with TestClient(app) as c:
-        assert c.get("/health").json()["disk_report"] is None  # not measured yet
-        report.write_text('{"measured_at": "2026-12-24T18:00:00Z", "mb": {"images": 9000}}')
-        assert c.get("/health").json()["disk_report"]["mb"] == {"images": 9000}
-        report.write_text('{"mb": {"ima')  # half-written
-        assert c.get("/health").json()["disk_report"] is None
+@pytest.mark.parametrize(
+    ("used", "total", "ok"), [(40, 100, True), (85, 100, True), (86, 100, False), (0, 0, True)]
+)
+def test_the_disk_has_room_up_to_a_limit(
+    monkeypatch: pytest.MonkeyPatch, used: int, total: int, ok: bool
+) -> None:
+    usage = SimpleNamespace(used=used, total=total)
+    monkeypatch.setattr("finsight.api.shutil.disk_usage", lambda _: usage)
+    assert disk_ok() is ok
 
 
 def test_index_serves_chat_page_with_security_headers(client: TestClient) -> None:
