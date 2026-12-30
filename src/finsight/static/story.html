@@ -136,7 +136,7 @@
     <div class="scroll">
     <svg viewBox="0 0 800 370" role="img" aria-labelledby="dpt dpd">
       <title id="dpt">Development and delivery process</title>
-      <desc id="dpd">On the laptop, each change is made on a branch and checked with ruff, mypy and pytest. On GitHub, a pull request runs the automated tests in CI; a green build is merged, the container image is built once, smoke-tested and published to the GitHub Container Registry with the tag live. On the AWS server, a timer checks every two minutes, pulls and switches to the new image, verifies it with a health check and real questions, and rolls back to the previous image on failure; GitHub then re-tests the public site.</desc>
+      <desc id="dpd">On the laptop, each change is made on a branch and checked with ruff, mypy and pytest. On GitHub, a pull request runs the automated tests in CI; a green build is merged, the container image is built once, smoke-tested and published to the GitHub Container Registry. On the AWS server, a timer checks every two minutes, pulls and switches to the new image, verifies it with a health check, and rolls back to the previous image on failure; GitHub then asks the site real questions. Every merge goes to the staging site this way; a version tag sends the same image to the public site.</desc>
       <defs>
         <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker>
       </defs>
@@ -148,7 +148,7 @@
       <text class="s" x="16" y="184">every pull request</text>
       <rect class="frame" x="2" y="234" width="796" height="132" rx="12"/>
       <text class="f" x="16" y="298">AWS SERVER</text>
-      <text class="s" x="16" y="314">every merge</text>
+      <text class="s" x="16" y="314">staging, then public</text>
       <rect class="box" x="146" y="29" width="114" height="58" rx="10"/>
       <text class="t" x="203" y="53" text-anchor="middle">Branch</text>
       <text class="s" x="203" y="70" text-anchor="middle">one per issue</text>
@@ -171,7 +171,7 @@
       <text class="s" x="593" y="192" text-anchor="middle">smoke test</text>
       <rect class="box" x="666" y="141" width="114" height="58" rx="10"/>
       <text class="t" x="723" y="165" text-anchor="middle">Registry</text>
-      <text class="s" x="723" y="182" text-anchor="middle">GHCR, tag “live”</text>
+      <text class="s" x="723" y="182" text-anchor="middle">GHCR, one image</text>
       <rect class="box" x="666" y="253" width="114" height="58" rx="10"/>
       <text class="t" x="723" y="277" text-anchor="middle">Release timer</text>
       <text class="s" x="723" y="294" text-anchor="middle">checks every 2 min</text>
@@ -180,15 +180,14 @@
       <text class="s" x="593" y="294" text-anchor="middle">Docker Compose</text>
       <rect class="box" x="406" y="253" width="114" height="58" rx="10"/>
       <text class="t" x="463" y="273" text-anchor="middle">Verify</text>
-      <text class="s" x="463" y="290" text-anchor="middle">health check,</text>
-      <text class="s" x="463" y="304" text-anchor="middle">real questions</text>
+      <text class="s" x="463" y="290" text-anchor="middle">health check</text>
       <rect class="box core" x="276" y="253" width="114" height="58" rx="10"/>
-      <text class="t" x="333" y="277" text-anchor="middle">Live</text>
+      <text class="t" x="333" y="277" text-anchor="middle">In service</text>
       <text class="s" x="333" y="294" text-anchor="middle">new version serves</text>
       <rect class="box" x="146" y="253" width="114" height="58" rx="10"/>
       <text class="t" x="203" y="273" text-anchor="middle">Public check</text>
-      <text class="s" x="203" y="290" text-anchor="middle">GitHub re-tests</text>
-      <text class="s" x="203" y="304" text-anchor="middle">the live site</text>
+      <text class="s" x="203" y="290" text-anchor="middle">GitHub asks it</text>
+      <text class="s" x="203" y="304" text-anchor="middle">real questions</text>
       <line class="ln" x1="260" y1="58" x2="274" y2="58" marker-end="url(#ar2)"/>
       <path class="ln" d="M333 87 V114 H203 V139" marker-end="url(#ar2)"/>
       <line class="ln" x1="260" y1="170" x2="274" y2="170" marker-end="url(#ar2)"/>
@@ -204,9 +203,9 @@
       <text class="s" x="528" y="352" text-anchor="middle">on failure: back to the previous image</text>
     </svg>
     </div>
-    <figcaption>Nothing reaches the live site without passing the tests, and a release that fails its checks undoes itself.</figcaption>
+    <figcaption>Each merge takes this path to the staging site. A version tag then takes the same image to the public site. A release that fails its checks undoes itself.</figcaption>
   </figure>
-  <p class="muted">CI (continuous integration) means every change is tested automatically before it is merged; CD (continuous delivery) means every merged change is released automatically. Each merge is first released to a staging copy of the site (its own data, the same model server) and checked there; a version tag then moves that same image to the public site. Milestones are tagged as versions (v0.1.0 to v0.4.0) with their test results.</p>
+  <p class="muted">CI (continuous integration) means every change is tested automatically before it is merged; CD (continuous delivery) means every merged change is delivered automatically. The staging site has its own data and shares the model server with the public site. Each public version is listed with its changes under <a href="{{repo_url}}/releases">releases</a>.</p>
 
   <h3 style="margin-top:18px">From Hugging Face Spaces to AWS</h3>
   <p>The first public version ran on a Hugging Face Space, a hosting service for machine-learning demos, because it gave a public address within a day. Getting there took five fixes (a network reset on Windows, two token permissions, a paid plan for container Spaces, and the build server running out of memory while compiling the model runtime). CD to the Space then built the image once on GitHub, pointed the Space at it, verified the live answers and restored the previous image on failure.</p>
@@ -288,6 +287,68 @@
       <p>&ldquo;Walmart's total revenue from 2018 to 2026&rdquo; was declined: one report covers three years, and answering per report would take about 20 seconds of model time per year. Every 10-K also carries its statements in machine-readable XBRL form, which the SEC publishes per company.</p>
       <div class="facts">
         <span class="d">Decision</span><span>Answer ranges of standard items from the SEC's XBRL figures, as first reported in each year's 10-K and linked to it, in about a second and without the model. Everything else, including explanations, risks, segments and company-specific measures, stays on the retrieval path, which covers the text that XBRL does not.</span>
+      </div>
+    </li>
+    <li>
+      <div class="date">Day 6 &middot; Staging and tests as a visitor</div>
+      <h3>Every change is tried on a copy of the site first</h3>
+      <p>Until then each merged change went straight to the public site. In one day a full disk stopped a release, and the site was found to have searched an outdated index for a day without any check noticing. A staging site, that is, a second copy with its own data for testing, now receives every change first.</p>
+      <div class="facts">
+        <span class="d">Decision</span><span>Build each version once. The image that was tested on staging is the one that goes live, and only when a version is published.</span>
+        <span>Then</span><span>A script asks staging the questions that visitors ask, with typing errors, vague wording and wrong years, and checks the figure and the label of each reply. Every fault that a visitor finds becomes a question in it. When a button seemed to be missing after a release and no test could tell, tests that use every page in a browser, on three screen sizes, were added.</span>
+      </div>
+    </li>
+    <li>
+      <div class="date">Day 8 &middot; SEC verified</div>
+      <h3>Each answer says how far it was checked</h3>
+      <p>A figure can be printed in the report and still answer another question: the equipment a company owns instead of the year&rsquo;s spending on it, or last year&rsquo;s column. For a standard item, such as revenue or net income, the app now compares the result with the figure the company filed with the SEC for the year asked. A mismatch is withheld. Each answer carries one of three labels: SEC verified; found in the filing, not SEC verified; or withheld.</p>
+      <div class="facts">
+        <span>Setback</span><span>A review found three ways to a wrong label within minutes of the first version. One of them: a question on Amazon&rsquo;s net income in the US was answered with that of the whole company.</span>
+        <span>Test</span><span>Questions written to mislead, with the rule fixed in advance that none may show a wrong figure as SEC verified. The first 503 found 18 wrong labels, some of them mistakes in the list of right answers. After the corrections 126 new questions still found two faults. All 662 questions pass today, which shows that the known faults are gone, not that no other exists.</span>
+      </div>
+    </li>
+    <li class="win">
+      <div class="date">Day 8 &middot; Ratios</div>
+      <h3>Calculated from filed figures, without the model</h3>
+      <p>Inventory turnover needs three figures from two statements. The search missed one of them, or the model took one from the wrong row. Companies file most of these figures as data, so the app now reads the formula from the question and calculates it: 22 named ratios, growth, averages, and combinations of standard items.</p>
+      <div class="facts">
+        <span>Result</span><span>356 of 356 held-out calculation questions and 125 of 125 differently worded ratio questions are right. The reference answers come from the same SEC data, so this tests how questions are read, not the data itself.</span>
+        <span class="d">Decision</span><span>Every word of the question must be understood. Otherwise no formula is used and the report is read as before.</span>
+      </div>
+    </li>
+    <li>
+      <div class="date">Day 8 to 13 &middot; A conversation</div>
+      <h3>Follow-up questions, New chat and Stop</h3>
+      <p>After &ldquo;Adobe 2026 net sales&rdquo;, the question &ldquo;and in 2024?&rdquo; had lost the company and the item. The page now sends the previous question along, and fixed rules fill in what is missing. The completed question is shown, so a wrong reading can be seen.</p>
+      <div class="facts">
+        <span class="d">Decision</span><span>Rules instead of the model: they take no extra time and always give the same result. The conversation stays in the browser tab until New chat.</span>
+        <span>Stop</span><span>A wrong click used to occupy the model for about 20 seconds, also for everyone waiting. Stop returns the question for editing and frees the model for the next one.</span>
+      </div>
+    </li>
+    <li class="win">
+      <div class="date">Day 9 &middot; Segments, products and regions</div>
+      <h3>Reading the tags inside the report</h3>
+      <p>The SEC&rsquo;s data file holds only figures of the whole company. Of 285 test questions about a segment, product or region, 93 were answered correctly. The report itself, however, tags these figures with the item, the period and the part of the company. The app now reads those tags, under the names the company uses.</p>
+      <div class="facts">
+        <span>Result</span><span>All 321 test questions of this kind are read correctly, in milliseconds once the report has been read. These answers come from the same tags; as a separate check, tags were compared with 50 printed tables.</span>
+        <span>Limit</span><span>A tag is what the company says about a figure, and it can be wrong. One report tags its row &ldquo;Horses&rdquo; as dogs and cats, and the other way round. A tag must therefore agree with the name of the printed row, or the figure is left out. Reports before 2019 have no such tags.</span>
+      </div>
+    </li>
+    <li class="fail">
+      <div class="date">Day 11 &middot; Out of memory</div>
+      <h3>The model server stopped after many questions</h3>
+      <p>During an audit with many questions, every question that needed the model failed for about two minutes. The system log showed the cause: the model server had used 5.4 GB of the machine&rsquo;s 7.8 GB and was stopped by the operating system. llama.cpp keeps earlier prompts in memory to reuse them, by default up to 8 GB, which is more than this server has.</p>
+      <div class="facts">
+        <span class="d">Decision</span><span>Switch this store off. The start of a prompt that equals the previous one is still reused, and the app already keeps the answers to repeated questions.</span>
+        <span>Lesson</span><span>The default settings of a program are chosen for other machines. Memory must be measured after many questions, not only after the start.</span>
+      </div>
+    </li>
+    <li>
+      <div class="date">Day 7 to 13 &middot; {{product}}</div>
+      <h3>One name, one logo, light and dark</h3>
+      <p>The project began as finsight-llm and became {{product}}. The name, the site address and the repository address are three settings, so that another change needs no change of code. The pages use one blue on white or on dark, and follow the device or the visitor&rsquo;s own choice.</p>
+      <div class="facts">
+        <span class="d">Decision</span><span>No green and amber for the labels. &ldquo;SEC verified&rdquo; is a filled label with a tick and the others are outlined, so they can be told apart without seeing the colours.</span>
       </div>
     </li>
   </ol>
@@ -400,7 +461,7 @@
     <table class="tools">
       <tr><th>Step</th><th>Tools and libraries</th><th>Used for</th></tr>
       <tr><td><b>Language and packages</b></td><td>Python 3.12, uv 0.9 (with a committed lock file)</td><td>Identical dependencies on the laptop, in CI and in the container</td></tr>
-      <tr><td><b>Code quality</b></td><td>ruff 0.17, mypy 2.5, pytest 9.2, pre-commit 4.7</td><td>Style, type checks and tests before every commit and in CI</td></tr>
+      <tr><td><b>Code quality</b></td><td>ruff 0.17, mypy 2.5, pytest 9.2, Playwright 1.66, pre-commit 4.7</td><td>Style, type checks, tests of the code and of every page in a browser, on the laptop and in CI</td></tr>
       <tr><td><b>Data sources</b></td><td>SEC EDGAR (filings and XBRL company facts, service), FinanceBench, virattt/financial-qa-10K; Hugging Face datasets 5.2, huggingface-hub 2.8</td><td>Annual reports, verified figures for training and test answers, public test questions</td></tr>
       <tr><td><b>Reading the reports</b></td><td>httpx 0.29, Beautiful Soup 4.15</td><td>Downloading 10-K filings and turning their HTML into sections and passages</td></tr>
       <tr><td><b>Search</b></td><td>BAAI bge-small-en-v1.5 embeddings via fastembed 0.10 (ONNX Runtime 1.32); BM25 (rank-bm25 0.2.2, then Qdrant sparse vectors); Qdrant 1.21 with qdrant-client 1.21; NumPy 2.5</td><td>Matching by meaning and by keyword, fused by reciprocal rank; storing passages and companies added by visitors</td></tr>
@@ -412,7 +473,7 @@
       <tr><td><b>Evaluation</b></td><td>Project scripts: held-out test builder, retrieval and answer scoring, exact McNemar test; Ollama for running candidate models</td><td>Comparing models and changes question by question</td></tr>
       <tr><td><b>Fine-tuning</b></td><td>Unsloth 2026.12, PyTorch 2.14 (CUDA 12.6), Transformers 5.18, PEFT 0.22 (LoRA), TRL 1.20 (supervised fine-tuning), bitsandbytes 0.51 (4-bit weights, 8-bit optimizer), Accelerate 1.16; Qwen2.5 7B as a teacher for earlier runs</td><td>QLoRA training on the laptop</td></tr>
       <tr><td><b>Model export</b></td><td>llama.cpp <code>convert_hf_to_gguf.py</code> and <code>llama-quantize</code></td><td>Merged model to a 4-bit file for CPU serving</td></tr>
-      <tr><td><b>Build and delivery</b></td><td>Git and GitHub (issues, pull requests), GitHub Actions, Docker with Buildx, GitHub Container Registry, Hugging Face Hub (versioned report index)</td><td>Tests on every change, one image per commit, automatic releases</td></tr>
+      <tr><td><b>Build and delivery</b></td><td>Git and GitHub (issues, pull requests), GitHub Actions, Docker with Buildx, GitHub Container Registry, Hugging Face Hub (versioned report index)</td><td>Tests on every change, one image per commit, automatic delivery</td></tr>
       <tr><td><b>Hosting</b></td><td>AWS EC2 m7i-flex.large (2 vCPU, 8 GB, Ubuntu 26.04), Docker Compose, a systemd timer, Caddy 2, Cloudflare DNS; earlier a Hugging Face Space</td><td>Serving the site with HTTPS and pull-based releases</td></tr>
       <tr><td><b>Hardware for training</b></td><td>Laptop with an NVIDIA RTX 2080 Super Max-Q (8 GB), 32 GB of memory, Windows with Docker and WSL</td><td>All fine-tuning and evaluation runs</td></tr>
     </table>
@@ -420,7 +481,9 @@
 
   <h2 id="next">Next</h2>
   <dl>
-    <dt>Descriptive answers, comparisons and an analyst agent</dt><dd>Fine-tuning the model to answer questions about text with citations, comparing companies and years, and an agent that plans multi-step analyses with these tools.</dd>
+    <dt>Better answers from the text</dt><dd>Figures from the management discussion and descriptive questions, such as risks, are the weakest part. A sealed test set, which nobody opens before the final measurement, will show the gain.</dd>
+    <dt>An assistant for questions about this project</dt><dd>A small chat on the site that explains how {{product}} works, apart from the one for financial questions.</dd>
+    <dt>Comparisons and an analyst agent</dt><dd>Comparing companies and years, and an agent that plans analyses of several steps with these tools.</dd>
   </dl>
 </main>
 

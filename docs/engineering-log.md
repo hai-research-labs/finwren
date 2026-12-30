@@ -9,6 +9,19 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The Development page ended on its fifth day
+
+**Found.** The owner asked whether the page tells the whole story.
+**Symptom.** The timeline stopped before staging, the labels, the ratios, the follow-up questions and the
+figures of segments. The Architecture page gave three numbers for one test: 21, 24 and 19 of 51
+FinanceBench questions for the search in use. 19 is right since the library of 2026-12-29.
+**Cause.** A new result was written into the tables, but not into the sentences around them.
+**Change.** Seven chapters on the Development page, also with what went wrong. The delivery figure shows
+the staging site. The numbers agree, and the known limit about neighbouring columns names the check of
+the table that was added since.
+**Tests.** `test_every_page_gives_the_same_score_for_the_current_search`,
+`test_the_contents_of_the_development_page_lead_to_their_part`.
+
 ## 2026-12-30 · A mistyped "what" was taken for the name of a margin
 
 **Found.** The user tests on staging, version 0.5.10.

@@ -64,6 +64,32 @@ def test_no_page_counts_the_tests(page: Page, site: Site) -> None:
         assert not re.search(r"\d\+? (automated )?tests\b", page.content()), path
 
 
+def test_every_page_gives_the_same_score_for_the_current_search(page: Page, site: Site) -> None:
+    """Architecture said 21 and 24 of 51 while Performance said 19."""
+    page.goto(f"{site.url}/performance")
+    row = page.locator("tr", has_text="FinanceBench, 51 numeric questions, search included")
+    found = re.search(r"(\d+) correct", row.inner_text())
+    assert found
+    page.goto(f"{site.url}/architecture")
+    text = page.locator("main").inner_text()
+    for sentence in (
+        "with the first search design and {} with the current one",
+        "with the right page and {} with the search",
+        "The search in use today gives {} correct",
+    ):
+        assert sentence.format(found[1]) in text
+    page.goto(f"{site.url}/development")
+    expect(page.locator("main")).to_contain_text(f"answers {found[1]} of 51 FinanceBench")
+
+
+def test_the_contents_of_the_development_page_lead_to_their_part(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/development")
+    links = page.locator(".toc a")
+    assert links.count() >= 8
+    for link in links.all():
+        expect(page.locator(link.get_attribute("href") or "")).to_have_count(1)
+
+
 def test_the_performance_page_works_with_the_real_counts(page: Page, site: Site) -> None:
     page.goto(f"{site.url}/performance")
     expect(page.locator("#live")).to_contain_text("Live")

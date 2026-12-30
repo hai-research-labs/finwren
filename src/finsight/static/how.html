@@ -363,7 +363,7 @@
   </div>
 
   <h2 id="search">The search: finding the right passage</h2>
-  <p>The model can only be as good as the passages it is given. When the right passage is supplied, the fine-tuned model answers 33 of 51 numeric FinanceBench questions correctly (FinanceBench is a public set of questions about 10-K filings); when it must rely on the search, 18 with the first search design and 21 with the current one (below). The search is therefore the main lever for further improvement.</p>
+  <p>The model can only be as good as the passages it is given. When the right passage is supplied, the fine-tuned model answers 33 of 51 numeric FinanceBench questions correctly (FinanceBench is a public set of questions about 10-K filings); when it must rely on the search, 18 with the first search design and 19 with the current one (below). The search is therefore the main lever for further improvement.</p>
   <h3>A bug that a standard metric could not see</h3>
   <p>Questions such as Alphabet's or Tesla's total revenue were declined although the figure is in the report. Each report is split into passages of about 300 words, and the split often fell inside a financial statement: the title, the row of years and the first lines stayed in one passage, the rest of the table went to the next without any year. The model then could not tell which column belonged to which year. Now a passage boundary inside a statement repeats the statement's title and year row. Both questions are answered correctly since ($402,836 million and $94,827 million).</p>
   <p>The usual retrieval metric, &ldquo;is the evidence page among the passages found&rdquo;, did not change (45% before and after), because it checks that text overlaps with the page, not that the figure and its year are present. A new test that checks for the answer figure itself is the next step (below).</p>
@@ -385,7 +385,7 @@
     </table>
   </div>
   <p class="muted">The last row was measured on 1,431 questions, the others on 1,420. The two versions of the test give similar scores: the second design reached 63.4% and 64.3% on the first, 64.4% and 64.9% on the second. Longer passages find more answers but the model must read them all; 450 words would add about 10 seconds to each answer on the server and was not adopted. Questions about text (risks, strategy) still use both kinds of search.</p>
-  <p>End to end, with the model: 24 of 51 numeric FinanceBench questions correct with the second design against 18 with the first. Six questions changed from wrong or declined to correct and none the other way (McNemar p = 0.031). Declined answers fell from 17 to 8; wrong answers rose from 16 to 19, which the next safeguard, a check of each figure against the company's XBRL data, is meant to catch.</p>
+  <p>End to end, with the model: 24 of 51 numeric FinanceBench questions correct with the second design against 18 with the first. Six questions changed from wrong or declined to correct and none the other way (McNemar p = 0.031). Declined answers fell from 17 to 8; wrong answers rose from 16 to 19, which led to the next safeguard, a check of each figure against the company's XBRL data.</p>
   <p>The current design helps loosely worded questions: of 87 facts asked in six wordings, 364 of 522 answers are correct against 326 before. On FinanceBench it lost three questions (21 against 24, p = 0.25), because the statement pages it needs print the company's name. The larger tests decided for the change. An everyday wording written after the change gives the fairest estimate: 25 of 87 correct against 19, a difference that may be chance (p = 0.24).</p>
 
   <h3>Checking each number against what the company filed</h3>
@@ -397,12 +397,12 @@
       <tr class="ours"><td>With the XBRL check</td><td class="num">28</td><td class="num">23</td><td class="num">5</td></tr>
     </table>
   </div>
-  <p class="muted">Every answer the check declined was wrong; no correct answer was declined. The share of shown answers that are correct rose from 70% to 82%. In the latest run, with the current search and the comparison of the final result, 24 answers are shown and 19 are scored correct. Twelve of the 24 are labelled SEC verified: ten are scored correct, and the other two are within 1% of the reference ($381.6 million against $382 million, and $4,625 million against $4.60 billion).</p>
+  <p class="muted">Every answer the check declined was wrong; no correct answer was declined. The share of shown answers that are correct rose from 70% to 82%. In a later run, with a newer search and the comparison of the final result, 24 answers were shown and 19 are scored correct. Twelve of the 24 are labelled SEC verified: ten are scored correct, and the other two are within 1% of the reference ($381.6 million against $382 million, and $4,625 million against $4.60 billion). With the report library in use today, 26 answers are shown, 19 are scored correct and 11 are labelled SEC verified.</p>
 
   <h2 id="operations">Running it and measuring it</h2>
   <dl>
     <dt>Automatic, verified releases</dt>
-    <dd>Every change merged into the code is tested, built into a container image and published. The server picks up the new image within two minutes, checks that it answers, and returns to the previous version by itself if it does not. No cloud credentials are stored in the code repository.</dd>
+    <dd>Every change merged into the code is tested, built into a container image and delivered to a staging copy of the site. A published version sends the same image to this site. In both cases the server picks up the image within two minutes, checks that it answers, and returns to the previous version by itself if it does not. No cloud credentials are stored in the code repository.</dd>
     <dt>Observability: traces and live metrics</dt>
     <dd>Every answer is recorded as a trace, a timed record of each step, in the OpenTelemetry standard: the passages found and their scores, the exact prompt, the model's raw output and the result of each check. The same trace is shown to visitors under each answer as &ldquo;How this answer was made&rdquo;, and is sent to Phoenix, where every request can be inspected. A wrong answer can thus be traced to the step that failed without running it again. The traces are also aggregated into live metrics on the <a href="/performance">performance page</a>: answers, declines by reason, failures, answers blocked by the checks, calculations corrected, and the median and 95th-percentile time of each step.</dd>
     <dt>Protection against abuse</dt>
@@ -442,7 +442,7 @@
       <tr><td>Prompt reading speed</td><td class="num">79 tokens/s</td><td class="num">151 tokens/s</td><td>Same</td></tr>
     </table>
   </div>
-  <p class="muted" style="margin-top:8px">The gap between 33 correct with the right page and 21 with the search shows where the next gain lies: finding the right passage. Live figures from the running server are on the <a href="/performance">performance page</a>.</p>
+  <p class="muted" style="margin-top:8px">The gap between 33 correct with the right page and 19 with the search shows where the next gain lies: finding the right passage. Live figures from the running server are on the <a href="/performance">performance page</a>.</p>
 
   <h2 id="studies">Comparative studies and ablations</h2>
   <p>An ablation changes one part of the system and keeps everything else fixed, so that the effect of that part can be measured. All comparisons below use the same questions, prompts and decoding settings; where two results are compared question by question, McNemar's exact test gives the probability <i>p</i> that a difference this large arises by chance.</p>
@@ -534,10 +534,10 @@
       <tr><td>Right page given instead of searched (upper bound)</td><td class="num">33</td><td class="num">14</td></tr>
       <tr><td>4 passages, first search design (measured 22 Dec)</td><td class="num">15</td><td class="num">13</td></tr>
       <tr><td>3 passages, first search design (22 Dec; 31% faster)</td><td class="num">13</td><td class="num">10</td></tr>
-      <tr class="ours"><td>4 passages, current search (served)</td><td class="num">24</td><td class="num">19</td></tr>
+      <tr><td>4 passages, second search design</td><td class="num">24</td><td class="num">19</td></tr>
     </table>
   </div>
-  <p class="muted">Shortening each passage to the lines that share words with the question was also tested on the server setup: 19 correct with whole passages, 13, 6 and 5 at 1,200, 800 and 500 characters. Both speed-ups were rejected.</p>
+  <p class="muted">Shortening each passage to the lines that share words with the question was also tested on the server setup: 19 correct with whole passages, 13, 6 and 5 at 1,200, 800 and 500 characters. Both speed-ups were rejected. The search in use today gives 19 correct answers; the difference to 24 may be chance, and the larger tests above decided for it.</p>
 
   <h3>7. Speed of the model on the processor</h3>
   <div class="card tbl scroll">
@@ -557,7 +557,7 @@
     <dt>The search is the weakest step.</dt>
     <dd>For about half of the FinanceBench questions, the passage with the answer is not among the four found. The question is then declined.</dd>
     <dt>Neighbouring years in a table.</dt>
-    <dd>A 10-K table usually shows three years side by side. The model can occasionally take the figure from the wrong column. For a standard item, the comparison with the company's SEC data catches this. For any other item it cannot, so the answer is labelled &ldquo;Found in the filing, not SEC verified&rdquo; and the source passage is shown.</dd>
+    <dd>A 10-K table usually shows three years side by side. The model can occasionally take the figure from the wrong column. For a standard item, the comparison with the company's SEC data catches this. For any other item the program reads the table itself and withholds a figure that stands under another year. This stops about half of such errors in a test; in the others the passage does not show the years clearly. The answer is therefore labelled &ldquo;Found in the filing, not SEC verified&rdquo; and the source passage is shown.</dd>
     <dt>Figures, not narrative.</dt>
     <dd>The model was trained on figures and calculations. Descriptive questions, such as risk factors, are often declined.</dd>
   </dl>
