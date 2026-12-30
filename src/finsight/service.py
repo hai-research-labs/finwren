@@ -243,6 +243,19 @@ class AnswerService:
         companies = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
         return {ticker: display_name(name) for ticker, name in companies.items()}
 
+    def _without_company(self, req: AskRequest) -> str:
+        """The question without the name of the one company it is about, else nothing."""
+        from finsight.rag.retriever import detect_tickers, without_names  # rag imports this module
+
+        if req.context:
+            return ""
+        companies = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
+        named = req.filters.ticker if req.filters else None
+        tickers = [named.upper()] if named else detect_tickers(req.question, companies)
+        if len(tickers) != 1 or tickers[0] not in companies:
+            return ""
+        return without_names(req.question, tickers, companies)
+
     def _several_companies(self, req: AskRequest) -> list[str] | None:
         """For a question that compares companies: the question for each of them."""
         if req.context or (req.filters and req.filters.ticker):
@@ -404,7 +417,7 @@ class AnswerService:
                 text = "I can only answer about one company at a time for now. Please choose one."
             return respond(text, [], several).model_copy(update={"suggestions": each})
 
-        options = clarify_margin(req.question)
+        options = clarify_margin(req.question, self._without_company(req))
         if options:
             with tracer.step("clarify") as t:
                 t.ok = False

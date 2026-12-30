@@ -97,6 +97,23 @@ _QUALIFIED = re.compile(
 )
 
 
+# Words before "margin" that do not name one: "its highest margin", "how did margins".
+_NO_NAME_TEXT = """
+    a an the its their his her this that these those of in on at by for to from and or but is are
+    was were be been do does did has have had what whats what's which how why when much many about
+    can could you please tell give show me us i we want know need find calculate compute explain
+    describe compare compared than with between fiscal fy year years annual yearly quarterly full
+    total overall average avg mean whole entire company companies company's s corporate group
+    consolidated business actual current latest last first previous prior same reported report
+    stated high higher highest low lower lowest good better best bad worse worst strong weak big
+    small improve improved improving grow grew increase increased decrease decreased decline
+    declined declining rise rose rising fall fell falling change changed percent
+    percentage pct rate ratio usd dollar
+    ok okay hi hello hey so then now also any own final exact approximate
+"""
+_NO_NAME = frozenset(_NO_NAME_TEXT.split())
+
+
 def correct_spelling(
     question: str, keep: Iterable[str] = (), names: Iterable[str] = ()
 ) -> tuple[str, list[tuple[str, str]]]:
@@ -189,12 +206,18 @@ def _completion(word: str) -> str | None:
     return base
 
 
-def clarify_margin(question: str) -> list[str]:
-    """For a question about an unqualified "margin", the three precise questions."""
-    if not _MARGIN.search(question) or _QUALIFIED.search(question):
-        return []
+def clarify_margin(question: str, without_company: str = "") -> list[str]:
+    """For a question about an unqualified "margin", the three precise questions.
+
+    `without_company`: the question without the name of the company it is about. The word
+    before "margin" then names it ("restaurant margin"), and the report is searched for it.
+    When no company is recognised, that word can be a misspelt company."""
     word = _MARGIN.search(question)
-    assert word is not None
+    if word is None or _QUALIFIED.search(question):
+        return []
+    before = re.search(r"([^\W\d_][\w&'.-]*)[\s%]+margins?\b", without_company, re.IGNORECASE)
+    if before and not re.fullmatch(r"fy\d+", name := before[1].lower()) and name not in _NO_NAME:
+        return []
     start, end = word.span()
     term = word.group(0).lower()
     return [

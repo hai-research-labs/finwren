@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · "Restaurant margin" was asked back as gross, operating or net
+
+**Found by.** Preparing the test questions of A1 (#119).
+**Symptom.** "Yum company restaurant margin % in 2025" and "Marathon Petroleum refining and marketing margin per barrel in 2025" got '"Margin" can mean gross, operating or net margin', although each names one margin that the report prints.
+**Cause.** Only a list of words, such as gross and operating, counted as the name of a margin.
+**Change.** When the company is known, its name is taken out of the question. A word that is then left directly before "margin" names it, and the report is searched. Words such as "its", "highest" or "FY22" name nothing.
+**Decision.** Without a known company nothing changes: in "nkie margin 2022" the word is the misspelt company.
+**Limits.** Only the word before "margin" counts, so "margin of the restaurants" is still asked back. Whether the model then finds the figure is not part of this change.
+**Also.** The user test for "Taco Bell revenue 2025" expected no "SEC verified" label. The site now gives $3,095 million, the revenue of the Taco Bell division in the report, so the test expects this figure.
+**Tests.** `test_a_margin_with_its_own_name_is_not_asked_back`, `test_a_margin_with_its_own_name_is_searched_in_the_report`.
+
 ## 2026-12-30 · The health address told more than visitors need
 
 **Found by.** An outside review of `/health` (#124).

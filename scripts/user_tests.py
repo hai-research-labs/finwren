@@ -84,10 +84,14 @@ CASES: tuple[Case, ...] = (
     Case("company", "How much did Target earn in 2024?", "choice", "(TGT)", at_once=True),
     Case("company", "what is the target for revenue", "refused", at_once=True),
     Case("company", "Yum revenue 2025", "filed", "8,214"),
-    Case("company", "Taco Bell revenue 2025", "safe", not_verified=True),
+    Case("company", "Taco Bell revenue 2025", "verified", "3,095", never=("8,214",)),
     Case("company", "YUM brnads revenue 2025", "verified", "8,214"),
     # A correct word stays as it is, also in the singular.
     Case("misspelt", "What was Boeing's total asset in 2022?", "filed", "137,100"),
+    # A margin with its own name is read in the report; a bare one is asked back.
+    Case("misspelt", "Yum company restaurant margin % in 2025", "safe", "15.7"),
+    Case("trap", "Marathon Petroleum refining and marketing margin per barrel in 2025", "safe"),
+    Case("trap", "What was Nike's margin in 2022?", "choice", "gross margin"),
     # --- Calculations and several years.
     Case("calculation", "What was Best Buy's net profit margin in 2019?", "safe", "3.4"),
     # A year that ends in January has the company's own name (finsight.sec.fiscal).

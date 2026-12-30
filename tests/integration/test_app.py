@@ -315,6 +315,18 @@ def test_why_a_question_is_not_answered(start: Start, question: str, reason: str
     assert result["refused"] and result["reason"] == reason
 
 
+def test_a_margin_with_its_own_name_is_searched_in_the_report(start: Start) -> None:
+    client = start(lambda messages: from_the_table(messages, "Retail store margin", "25.5%"))
+    question = "What was Apple's retail store margin in 2023?"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert result["reason"] != "ambiguous"  # it reaches the search and the model
+        assert {"model", "stored answer"} & {s["name"] for s in result["trace"]["steps"]}
+    for question in ("Apple margin 2023", "How did Apple's margins change in 2023?"):
+        assert ask(client, question)["reason"] == "ambiguous"
+    by_ticker = ask(client, "restaurant margin in 2023", filters={"ticker": "AAPL"})
+    assert by_ticker["reason"] != "ambiguous"
+
+
 INPUT_A = "A = Net sales, 2023: $383,285 million [Source 1]"
 
 
