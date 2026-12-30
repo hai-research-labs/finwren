@@ -289,6 +289,23 @@ class QdrantIndex:
     def companies(self) -> dict[str, str]:
         return dict(self._names)
 
+    def texts(self, ticker: str, year: int) -> list[str]:
+        """Every passage of one report."""
+        found: list[str] = []
+        offset: Any = None
+        while True:
+            points, offset = self.client.scroll(
+                self.collection,
+                scroll_filter=_filter(ticker=ticker, fiscal_year=year),
+                limit=500,
+                offset=offset,
+                with_payload=["text"],
+                with_vectors=False,
+            )
+            found += [p.payload["text"] for p in points if p.payload]
+            if offset is None:
+                return found
+
     def search(
         self,
         query: str,

@@ -60,7 +60,12 @@ class Library:
 
     def __init__(self) -> None:
         self.names = {"AAPL": "Apple Inc.", "MSFT": "MICROSOFT CORP"}
-        self.index = SimpleNamespace(companies=self.names, catalog=self.catalog, size=1)
+        self.index = SimpleNamespace(
+            companies=self.names,
+            catalog=self.catalog,
+            size=1,
+            texts=lambda ticker, year: [PASSAGE, TABLE, LONG_PASSAGE],
+        )
 
     def catalog(self) -> dict[str, tuple[str, set[int]]]:
         return {ticker: (name, {2022, 2023}) for ticker, name in self.names.items()}

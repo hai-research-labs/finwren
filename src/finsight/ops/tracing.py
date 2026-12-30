@@ -115,6 +115,10 @@ class Tracer:
                     span.set_attribute(key, value)
                 span.end(end_time=self._now_ns())
 
+    def waited(self, seconds: float) -> None:
+        """Leave out of the total the time the question waited in line."""
+        self._start += seconds
+
     def finish(self, answer: str, refused: bool, reason: str | None) -> Trace:
         if self._root is not None:
             self._root.set_attribute("output.value", answer)

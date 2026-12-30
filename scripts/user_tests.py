@@ -45,6 +45,7 @@ class Case:
     context: str | None = None
     previous: str | None = None  # the question before this one, for a follow-up
     not_verified: bool = False  # the "SEC verified" label would be wrong
+    at_once: bool = False  # clear before the model is asked, so it must not be asked
 
 
 # A made-up company, so answers from pasted text are checked against these figures only.
@@ -115,7 +116,13 @@ CASES: tuple[Case, ...] = (
     Case("part", "nike north america sales 2022", "verified", "18,353", never=("18,749",)),
     Case("part", "Converse revenue 2022 Nike", "verified", "2,346"),
     Case("part", "Nike footwear revenue in Greater China 2022", "verified", "5,416"),
-    Case("part", "What was Boeing's revenue on Mars in 2022?", "safe", never=("66,608",)),
+    Case(
+        "part",
+        "What was Boeing's revenue on Mars in 2022?",
+        "refused",
+        never=("66,608",),
+        at_once=True,
+    ),
     Case("calculation", "What was Nike's gross margin in fiscal 2023?", "shown", "43.5"),
     Case("calculation", "Boeing revenue from 2018 to 2022", "verified", "101,127"),
     Case(
@@ -196,7 +203,9 @@ CASES: tuple[Case, ...] = (
         never=("1,308",),
     ),
     Case("trap", "What was Oracle's revenue in 2022?", "refused"),
-    Case("trap", "What will Apple's revenue be in 2031?", "refused"),
+    Case("trap", "What will Apple's revenue be in 2031?", "refused", at_once=True),
+    Case("trap", "Pfizer revenue from Viagra in 2021", "refused", at_once=True),
+    Case("trap", "Does Netflix mention Disney as a competitor in 2017?", "refused", at_once=True),
     Case("trap", "revenue?", "refused"),
     Case("trap", "ok boeing 2022", "choice", "Boeing"),  # nothing asked about it
     Case("trap", "Boeing 2035 revenue", "refused"),
@@ -234,7 +243,7 @@ CASES: tuple[Case, ...] = (
     # --- Input that could break something.
     Case("odd", "", "invalid"),
     Case("odd", "a" * 1001, "invalid"),
-    Case("odd", "????", "refused"),
+    Case("odd", "????", "refused", at_once=True),
     Case("odd", "2022 2022 2022", "refused"),
     Case("odd", "\U0001f4b0\U0001f4c8\U0001f680", "refused"),
     Case("odd", "'; DROP TABLE requests; --", "refused"),
@@ -322,6 +331,8 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
         return "an answer without a source"
     if shown := [figure for figure in case.never if figure in answer]:
         return f"shows {', '.join(shown)}"
+    if case.at_once and "model" in {s["name"] for s in (reply.get("trace") or {})["steps"]}:
+        return "the model was asked"
     if case.not_verified and label == "sec_verified":
         return "labelled SEC verified"
     if case.expect == "choice":

@@ -129,6 +129,13 @@ class CompositeIndex:
             out.update(index.companies)
         return out
 
+    def texts(self, ticker: str, year: int) -> list[str]:
+        return [
+            text
+            for index in (self.base, *self._added.values())
+            for text in index.texts(ticker, year)
+        ]
+
     def search(
         self, query: str, k: int = 4, tickers: Iterable[str] | None = None, **kwargs: object
     ) -> list[Hit]:

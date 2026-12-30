@@ -33,7 +33,7 @@ Cause = Literal["reading", "search", "model", "calculator", "check"]
 # The question was not searched, or no company was found in it.
 _BEFORE_SEARCH = {
     "ambiguous", "wrong_year", "no_item", "not_filed", "no_report", "no_sources", "off_topic",
-    "several_companies", "prompt_injection", "investment_advice", "share_price",
+    "future_year", "several_companies", "prompt_injection", "investment_advice", "share_price",
 }  # fmt: skip
 _POWERS = (1.0, *SCALES.values())
 _CLOSE = 0.01

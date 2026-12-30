@@ -40,6 +40,8 @@ class Reason(StrEnum):
     SEVERAL_COMPANIES = "several_companies"
     NOT_FILED = "not_filed"
     NO_REPORT = "no_report"
+    NOT_MENTIONED = "not_mentioned"
+    FUTURE_YEAR = "future_year"
     XBRL_MISMATCH = "xbrl_mismatch"
     OTHER_YEAR = "other_year"
     WRONG_CELL = "wrong_cell"
@@ -57,6 +59,8 @@ MESSAGES: dict[Reason, str] = {
     ),
     Reason.NOT_FILED: "I found no annual report (10-K) of the company for this year yet.",
     Reason.NO_REPORT: "The library has no annual report (10-K) of the company for this year.",
+    Reason.NOT_MENTIONED: "The report does not mention what the question names.",
+    Reason.FUTURE_YEAR: "Annual reports give past results, not those of future years.",
     Reason.PROMPT_INJECTION: "This request looks like an attempt to change my instructions.",
     Reason.INVESTMENT_ADVICE: (
         "I summarise what companies report in their SEC filings. "

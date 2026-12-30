@@ -6,6 +6,7 @@ import json
 import re
 import time
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
@@ -104,6 +105,26 @@ def test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown(start: 
     assert "54" in ask(client, STORES)["answer"]  # the report for this year is held
 
 
+def test_a_hopeless_question_is_answered_at_once_with_the_reason(start: Start) -> None:
+    client = start(lambda _: "Total net sales, 2023: $383,285 million [Source 1]")
+    for question, words, offered in (
+        ("What was Apple's revenue on Mars in 2023?", 'fiscal 2023 does not mention "Mars"', []),
+        (
+            "What will Apple's revenue be in 2060?",
+            "past results",
+            ["What was Apple Inc.'s total revenue in fiscal 2023?"],
+        ),
+    ):
+        for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+            assert result["refused"] and words in result["answer"]
+            assert "383,285" not in result["answer"]
+            assert result["suggestions"] == offered
+            assert "model" not in {s["name"] for s in result["trace"]["steps"]}
+    # A name that the report does mention goes to the model, also in another form.
+    question = "How many Japanese stores of Apple were there in 2023?"
+    assert "model" in {s["name"] for s in ask(client, question)["trace"]["steps"]}
+
+
 def test_a_count_is_shown_without_the_dollars_the_model_made_up(start: Start) -> None:
     def model(messages: Sequence[Message]) -> str:
         return from_the_table(messages, "Retail stores in China", 54).replace("54", "$54 million")
@@ -188,7 +209,9 @@ def test_a_conversation(start: Start) -> None:
         ("Apple revenue growth from 2021 to 2023", "ambiguous"),
         ("Apple revenue in 2918", "wrong_year"),
         ("ok apple 2023", "no_item"),
-        ("What was Apple's revenue in 2035?", "not_filed"),
+        (f"What was Apple's revenue in {datetime.now(UTC).year + 1}?", "not_filed"),
+        ("What will Apple's revenue be in 2060?", "future_year"),
+        ("What was Apple's revenue on Mars in 2023?", "not_mentioned"),
         ("Compare Apple and Boeing revenue in 2022", "several_companies"),
         ("How many retail stores did Apple have in China in 2025?", "no_report"),
         ("What was Apple's inventory reserve in fiscal 2023?", "model_refused"),

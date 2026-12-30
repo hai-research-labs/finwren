@@ -124,6 +124,21 @@ _NOT_THE_TOTAL = re.compile(r"\bexclud|\badjusted\b|\bnon-gaap\b|\bsegment", re.
 _OWN_DEFINITION = re.compile(r"\bdefin", re.IGNORECASE)
 
 
+# "What will revenue be?", "Predict the revenue": what is left names the item.
+_TO_COME = re.compile(
+    r"\b(?:will|shall|(?:is|are) (?:going|likely) to|be|become|likely|future|predict(?:ed|ions?)?"
+    r"|forecast(?:s|ed)?|project(?:ed|ions?)|expect(?:s|ed)?|estimated?|estimates)\b",
+    re.IGNORECASE,
+)
+_RESULTS = frozenset(
+    {
+        "revenue", "gross_profit", "operating_income", "net_income", "operating_cash_flow",
+        "operating_margin", "net_margin", "gross_margin", "revenue_growth", "free_cash_flow",
+        "total_assets", "cash",
+    }
+)  # fmt: skip
+
+
 @dataclass(frozen=True)
 class Asked:
     key: str  # an entry of METRICS or COMPUTED
@@ -178,6 +193,13 @@ def asks_nothing(question: str, ticker: str, companies: Mapping[str, str]) -> bo
     # without_names keeps the name when nothing else is left, hence the added word.
     text = without_names(f"{_HOW_ABOUT.sub('about', question)} about", [ticker], dict(companies))
     return set(_WORD.findall(YEAR.sub(" ", text).lower())) <= _NOTHING_ASKED
+
+
+def future_result(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:
+    """The result that a question about a year to come asks for ("What will revenue be in
+    2031?"). Not payments or obligations, which a report does give for later years."""
+    asked = asked_item(_TO_COME.sub(" ", question), ticker, companies)
+    return asked if asked and asked.key in _RESULTS else None
 
 
 def asked_item(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:

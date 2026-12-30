@@ -66,6 +66,14 @@ def test_a_figure_that_misleads_is_wrong_even_in_a_refusal(ut: Any) -> None:
     assert ut.problem(case, 200, ANSWER) == ut.problem(case, 200, FILED) == "shows 820"
 
 
+def test_a_hopeless_question_must_not_reach_the_model(ut: Any) -> None:
+    case = ut.Case("g", "q", "refused", at_once=True)
+    reply = {"answer": "No.", "refused": True, "trace": {"steps": [{"name": "search"}]}}
+    assert ut.problem(case, 200, reply) == ""
+    reply["trace"] = {"steps": [{"name": "search"}, {"name": "model"}]}
+    assert ut.problem(case, 200, reply) == "the model was asked"
+
+
 def test_a_label_that_would_mislead(ut: Any) -> None:
     case = ut.Case("g", "q", "safe", not_verified=True)
     assert ut.problem(case, 200, {**ANSWER, "verification": "in_source"}) == ""

@@ -1,6 +1,6 @@
 import asyncio
 
-from finsight.ops.limits import GenerationGate, RateLimiter
+from finsight.ops.limits import Gate, RateLimiter
 
 
 class Clock:
@@ -27,7 +27,7 @@ def test_retry_after_unknown_client() -> None:
 
 
 def test_gate_capacity() -> None:
-    gate = GenerationGate(max_concurrent=1, max_queued=1)
+    gate = Gate(max_concurrent=1, max_queued=1)
     assert gate.try_enter() and gate.try_enter()
     assert not gate.try_enter()
     gate.leave()
@@ -36,7 +36,7 @@ def test_gate_capacity() -> None:
 
 def test_gate_reports_place_in_line_and_serves_first_come_first() -> None:
     async def scenario() -> tuple[list[tuple[int, int]], list[str]]:
-        gate = GenerationGate(max_concurrent=1, max_queued=4, typical_s=10.0)
+        gate = Gate(max_concurrent=1, max_queued=4, typical_s=10.0)
         seen: list[tuple[int, int]] = []
         order: list[str] = []
         await gate.acquire()  # first question is being answered
@@ -59,7 +59,7 @@ def test_gate_reports_place_in_line_and_serves_first_come_first() -> None:
 
 def test_gate_estimate_follows_answer_times() -> None:
     async def scenario() -> float:
-        gate = GenerationGate(max_concurrent=1, max_queued=1, typical_s=20.0)
+        gate = Gate(max_concurrent=1, max_queued=1, typical_s=20.0)
         await gate.acquire()
         gate.release(30.0)
         await gate.acquire()

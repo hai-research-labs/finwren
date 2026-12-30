@@ -12,10 +12,10 @@ import threading
 import time
 import uuid
 from collections import OrderedDict
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Generator, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING, Any, Protocol
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from finsight.checks import calculator
 from finsight.checks.guardrails import (
@@ -27,6 +27,7 @@ from finsight.checks.guardrails import (
     check_output,
     cited_sources,
 )
+from finsight.checks.mentions import names_in, not_mentioned
 from finsight.checks.tables import Claim, Fault, misplaced
 from finsight.checks.units import as_printed, in_asked_unit, in_printed_scale
 from finsight.llm import LLM, DecodingParams
@@ -86,6 +87,30 @@ def split_context(context: str, max_passages: int = 6) -> list[Passage]:
     return [Passage(text=c, source="pasted context") for c in chunks]
 
 
+class Answering:
+    """One question on its way to an answer, in two parts, so that only a question that needs
+    the model has to wait for it."""
+
+    def __init__(self, work: Generator[None, None, AskResponse]) -> None:
+        self._work = work
+
+    def before_model(self) -> AskResponse | None:
+        """The answer when it needs no model, else None: call with_model() next."""
+        return self._go_on()
+
+    def with_model(self) -> AskResponse:
+        answer = self._go_on()
+        assert answer is not None  # the work pauses once only
+        return answer
+
+    def _go_on(self) -> AskResponse | None:
+        try:
+            next(self._work)
+        except StopIteration as done:
+            return cast(AskResponse, done.value)
+        return None
+
+
 @dataclass
 class AnswerService:
     llm: LLM
@@ -110,14 +135,6 @@ class AnswerService:
         default_factory=OrderedDict, init=False, repr=False
     )
     _lock: threading.Lock = field(default_factory=threading.Lock, init=False, repr=False)
-
-    def is_stored(self, req: AskRequest) -> bool:
-        """True if this question was answered before and is still in the cache."""
-        if self.cache_size <= 0:
-            return False
-        req, _ = self._normalized(req)
-        with self._lock:
-            return _cache_key(req) in self._cache
 
     def _normalized(self, req: AskRequest) -> tuple[AskRequest, str | None]:
         """The request with misspelt finance terms corrected and what a follow-up leaves out
@@ -227,6 +244,17 @@ class AnswerService:
         )
 
     def answer(self, req: AskRequest, on_step: StepCallback | None = None) -> AskResponse:
+        """Answer one question in one go."""
+        answering = self.start(req, on_step)
+        return answering.before_model() or answering.with_model()
+
+    def start(self, req: AskRequest, on_step: StepCallback | None = None) -> Answering:
+        """The same in two parts. Nothing runs before the first part is asked for."""
+        return Answering(self._completed(req, on_step))
+
+    def _completed(
+        self, req: AskRequest, on_step: StepCallback | None
+    ) -> Generator[None, None, AskResponse]:
         """Answer one question (see _answer), after correcting its spelling and completing it."""
         from finsight.rag.followup import carried  # rag imports this module
 
@@ -234,11 +262,14 @@ class AnswerService:
         previous = req.previous
         req, interpreted = self._normalized(req)
         keep = None if req.context else carried(req.question, previous, companies)
-        result = self._answer(req, on_step)
+        result = yield from self._answer(req, on_step)
         return result.model_copy(update={"interpreted": interpreted, "carried": keep})
 
-    def _answer(self, req: AskRequest, on_step: StepCallback | None = None) -> AskResponse:
-        """Answer one question. `on_step(key, text)` reports each stage as it
+    def _answer(
+        self, req: AskRequest, on_step: StepCallback | None
+    ) -> Generator[None, None, AskResponse]:
+        """Answer one question. Yields once, before the model is used, and not at all when the
+        answer needs no model. `on_step(key, text)` reports each stage as it
         starts, so a client can show progress during the ~20 s CPU answer.
         The response carries a trace of every stage (finsight.ops.tracing)."""
         start = time.perf_counter()
@@ -342,25 +373,30 @@ class AnswerService:
             )
 
         key = _cache_key(req)
-        if self.cache_size > 0:
+
+        def stored() -> AskResponse | None:
             with self._lock:
-                hit = self._cache.get(key)
-                if hit is not None:
-                    self._cache.move_to_end(key)
-            if hit is not None:
-                with tracer.step("stored answer") as t:
-                    t.detail = "Asked before: the stored answer was returned without the model"
-                trace = tracer.finish(hit.answer, hit.refused, hit.reason)
-                if hit.trace is not None:
-                    trace.passages = hit.trace.passages
-                return hit.model_copy(
-                    update={
-                        "request_id": request_id,
-                        "latency_ms": int((time.perf_counter() - start) * 1000),
-                        "cached": True,
-                        "trace": trace,
-                    }
-                )
+                hit = self._cache.get(key) if self.cache_size > 0 else None
+                if hit is None:
+                    return None
+                self._cache.move_to_end(key)
+            with tracer.step("stored answer") as t:
+                t.detail = "Asked before: the stored answer was returned without the model"
+            trace = tracer.finish(hit.answer, hit.refused, hit.reason)
+            if hit.trace is not None:
+                trace.passages = hit.trace.passages
+            return hit.model_copy(
+                update={
+                    "request_id": request_id,
+                    "latency_ms": int((time.perf_counter() - start) * 1000),
+                    "cached": True,
+                    "trace": trace,
+                }
+            )
+
+        hit = stored()
+        if hit is not None:
+            return hit
 
         if self.series and self.series_answers and not req.context:
             answered = self._from_sec_data(req, tracer, step)
@@ -377,6 +413,14 @@ class AnswerService:
                         update={**update, "verification": "sec_verified"}
                     )
                 return respond(text, [], Verdict(False, Reason.AMBIGUOUS)).model_copy(update=update)
+            future = self._future_year(req)
+            if future is not None:
+                text, choice = future
+                with tracer.step("clarify") as t:
+                    t.ok = False
+                    t.detail = "Asks for the result of a year that has not ended"
+                not_yet = Verdict(ok=False, reason=Reason.FUTURE_YEAR)
+                return respond(text, [], not_yet).model_copy(update={"suggestions": [choice]})
             not_filed = self._not_filed(req, tracer)
             if not_filed is not None:
                 text, choice = not_filed
@@ -443,6 +487,26 @@ class AnswerService:
                     "missing_report": missing.report,
                 }
             )
+
+        unknown = self._not_mentioned(req, passages)
+        if unknown is not None:
+            with tracer.step("names") as t:
+                t.ok = False
+                t.detail = unknown
+            check = self._filed_value(req, tracer) if self._can_ask_sec(req) else SecCheck()
+            nothing = Verdict(False, Reason.NOT_MENTIONED)
+            return respond(check.message or unknown, passages, nothing).model_copy(
+                update={"from_sec": check.message is not None}
+            )
+
+        line = time.perf_counter()
+        yield
+        waited = time.perf_counter() - line
+        start += waited
+        tracer.waited(waited)
+        hit = stored()  # the same question may have been answered while this one waited
+        if hit is not None:
+            return hit
 
         step("generate", "Writing the answer")
         messages = build_messages(req.question, sources, self.answer_format)
@@ -686,6 +750,66 @@ class AnswerService:
             f"I found no annual report (10-K) of {display_name(query.company)} for fiscal "
             f"{max(years)} yet. The latest one I found is for fiscal {latest}.",
             choice,
+        )
+
+    def _future_year(self, req: AskRequest) -> tuple[str, str] | None:
+        """For the result of a year to come ("What will Apple's revenue be in 2031?"): a message
+        and the question for the latest report. The next year goes to the model, because a
+        report can say what the company expects of it."""
+        from finsight.sec.asked import future_result
+
+        assert self.series is not None
+        company = self.series.company(req.question, req.filters.ticker if req.filters else None)
+        if company is None:
+            return None
+        ticker, name = company
+        asked = future_result(req.question, ticker, {ticker: name})
+        held = self.series.years().get(ticker, set()) if self.series.years else set()
+        if asked is None or not held or asked.year is None:
+            return None
+        if asked.year <= max(*held, datetime.now(UTC).year) + 1:
+            return None
+        name = display_name(name)
+        return (
+            f"Annual reports (10-K) give past results, so I can't say what the {asked.label} of "
+            f"{name} will be in fiscal {asked.year}. The latest report I have is for fiscal "
+            f"{max(held)}.",
+            f"What was {name}'s {asked.label} in fiscal {max(held)}?",
+        )
+
+    def _not_mentioned(self, req: AskRequest, passages: Sequence[Passage]) -> str | None:
+        """For a question with a name ("revenue on Mars") that stands in none of the passages:
+        a message that says so, and whether the whole report was looked through. Not for
+        pasted text, which often leaves out the company's name."""
+        if req.context:
+            return None
+        from finsight.rag.retriever import detect_tickers, without_names  # rag imports this module
+        from finsight.sec.years import listed, report_year
+
+        index = getattr(self.retriever, "index", None)
+        companies = getattr(index, "companies", None) or {}
+        tickers = [req.filters.ticker.upper()] if req.filters and req.filters.ticker else []
+        tickers = tickers or detect_tickers(req.question, companies)
+        if len(tickers) != 1 or tickers[0] not in companies:
+            return None
+        names = names_in(without_names(req.question, tickers, companies))
+        unknown = not_mentioned(names, [p.text for p in passages])
+        if not unknown:
+            return None
+        name = display_name(companies[tickers[0]])
+        years = sorted({y for p in passages if (y := report_year(p.source)) is not None})
+        whole = [text for year in years for text in index.texts(tickers[0], year)] if index else []
+        nowhere = not_mentioned(unknown, whole) if whole else []
+        when = f" for fiscal {listed(years)}" if years else ""
+        if nowhere:
+            subject, verb = ("reports", "do") if len(years) > 1 else ("report", "does")
+            return (
+                f'The annual {subject} of {name}{when} {verb} not mention "{nowhere[0]}", '
+                "so I can't answer this."
+            )
+        return (
+            f'I found no passage about "{unknown[0]}" that could answer this. The annual report '
+            f"of {name}{when} may still cover it, perhaps in other words."
         )
 
     def _missing_report(self, req: AskRequest, passages: Sequence[str]) -> MissingReport | None:

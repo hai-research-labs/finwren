@@ -9,6 +9,23 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · Questions without a possible answer waited for the model
+
+**Found by.** The user tests of v0.5.8 and a remark that some questions take long and then fail (#140).
+**Symptom.** "????" took 23 seconds. "What was Boeing's revenue on Mars in 2022?" took 21 seconds and "What will Apple's revenue be in 2031?" 30 seconds, and both ended with "Insufficient verified data".
+**Cause.** (1) Every new question waited in one line for the model before any work began, also when it needed no model: SEC figures, a missing report, a misspelt year, "????". On staging "?????" took 8.2 seconds next
+to another question, and the work itself 1 millisecond. (2) A name that stands nowhere in the report, or a year to come, went to the model, which reads for about 20 seconds to find nothing.
+**Change.** (1) An answer is made in two parts (`Answering` in `service.py`). The search and the SEC data come first, up to 4 questions at a time; only a question that needs the model then waits for it. When the line for the model
+is full, questions without the model are still answered. The time in line is left out of the time of the answer, as before. (2) A name in the question (a word with a capital inside a sentence, or words in
+quotes) that stands in none of the passages is told at once: "does not mention" when it is nowhere in the whole report, else "I found no passage about". (3) A question about a result of a year after the next one is told that annual reports
+give past results, with the same question for the latest report.
+**Result.** With a stand-in model of 5 seconds and two questions before it, a question without the model took 9.5 seconds before and 0.01 seconds after. On the saved answers of the 196 discussion questions, the rule for names
+stops 14 of the 57 that the model declined and none of the 126 others; on FinanceBench it stops none of the 62 answers that were shown. The 662 trap questions still give no wrong label.
+**Limits.** 43 of the 57 still wait for the model and are then declined. Names in small letters ("boeing revenue on mars") and short forms ("EMEA") are not looked up. The rule was made with the questions it was measured on.
+**Tried and dropped.** Stopping the model as soon as it begins to decline: nearly all of the time goes into reading.
+**Tests.** `test_only_a_question_that_needs_the_model_waits_for_it`, `test_the_work_before_the_model_has_a_limit_too`, `test_a_name_that_is_not_in_the_report_needs_no_model`, `test_a_name_elsewhere_in_the_report_is_not_called_absent`,
+`test_the_result_of_a_year_to_come`, `test_a_hopeless_question_is_answered_at_once_with_the_reason`; the user tests fail when such a question reaches the model.
+
 ## 2026-12-30 · The number of stores at the start of a year was given for its end
 
 **Found by.** Work on #152: "How many stores did Ulta Beauty have at the end of fiscal 2022?" was answered with 1,308.

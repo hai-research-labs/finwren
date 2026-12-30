@@ -223,6 +223,16 @@ def test_a_missing_report_can_be_added_from_the_answer(page: Page) -> None:
     expect(page.locator("#log .q").last).to_contain_text("fiscal 2023")
 
 
+def test_a_hopeless_question_says_why_and_offers_what_can_be_asked(page: Page) -> None:
+    ask(page, "What was Apple's revenue on Mars in 2023?")
+    expect(page.locator(".refused .label").last).to_have_text("Not mentioned")
+    assert 'does not mention "Mars"' in last(page)
+    ask(page, "What will Apple's revenue be in 2060?")
+    expect(page.locator(".refused .label").last).to_have_text("Not known yet")
+    page.locator(".choices .chip").last.click()
+    expect(page.locator("#log .q").last).to_contain_text("fiscal 2023")
+
+
 def test_a_choice_is_asked_with_one_click(page: Page) -> None:
     ask(page, "What was Apple's margin in fiscal 2023?")
     choices = page.locator(".choices .chip")

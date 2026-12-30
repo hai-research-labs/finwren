@@ -112,6 +112,10 @@ class Settings(BaseSettings):
     rate_limit_per_minute: int = 10
     max_concurrent_generations: int = 1
     max_queued_requests: int = 4
+    # The work before the model (search, SEC data) takes well under a second. Many questions
+    # end there, so they do not wait for the model. 4 leaves threads free for the rest.
+    max_concurrent_lookups: int = 4
+    max_queued_lookups: int = 16
     # Answers kept in memory for repeated questions (0 = off). A CPU answer takes
     # ~20 s; decoding is greedy (temperature 0), so a repeat gets the same answer.
     answer_cache_size: int = 256
