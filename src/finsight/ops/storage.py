@@ -59,7 +59,7 @@ MIGRATIONS: tuple[str, ...] = (
 Channel = Literal["web", "mcp", "check"]  # check: our own tests of a release
 Action = Literal["question", "search", "add_company"]  # briefs and screens join these later
 # running: not ended yet. interrupted: the server stopped while it was running, so
-# what it had used by then is not known.
+# what it had used by then is not known. stopped: by the visitor.
 Outcome = Literal[
     "running",
     "answered",
@@ -67,6 +67,7 @@ Outcome = Literal[
     "failed",
     "busy",
     "rate_limited",
+    "stopped",
     "interrupted",
 ]
 # new: this request ran the work. shared: it joined a run another request had

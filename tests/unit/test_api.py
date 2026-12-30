@@ -137,6 +137,73 @@ def test_a_timed_out_answer_keeps_its_slot_until_the_model_is_done() -> None:
         assert late.status_code == 200 and late.json()["cached"]
 
 
+ONE, TWO = "1" * 32, "2" * 32  # ids of two requests
+
+
+def wait_until(ready: Callable[[], bool]) -> None:
+    end = time.monotonic() + 10
+    while not ready():
+        assert time.monotonic() < end
+        time.sleep(0.01)
+
+
+def test_stop_ends_a_question_that_waits_in_line() -> None:
+    llm = StuckLLM()
+    app = create_app(Settings(backend="fake", max_queued_requests=1), llm=llm)
+    at_model = {"question": "What were net sales in 2023?", "context": CTX}
+    in_line = {**at_model, "question": "What were total net sales in 2023?"}
+    with TestClient(app) as c, ThreadPoolExecutor(3) as visitors, llm:
+        first = visitors.submit(c.post, "/ask", json=at_model)
+        wait_until(lambda: llm.entered == 1)
+        url, headers = "/ask/stream", {"X-Ask-Id": TWO}
+        second = visitors.submit(c.post, url, json=in_line, headers=headers)
+        time.sleep(0.3)
+        assert c.delete(f"/ask/{TWO}").json() == {"stopped": True}
+        assert "result" not in second.result(5).text  # at once, with the model still busy
+        assert c.delete(f"/ask/{TWO}").json() == {"stopped": False}
+        # Its place in the line is free again.
+        third = visitors.submit(c.post, "/ask", json={**in_line, "question": "Sales in 2023?"})
+        time.sleep(0.3)
+        assert not third.done()
+        llm.finish.set()
+        assert first.result(10).status_code == third.result(10).status_code == 200
+        assert llm.entered == 2 and llm.most_at_once == 1
+        stats = c.get("/stats").json()
+        assert (stats["questions"], stats["answered"], stats["stopped"]) == (3, 2, 1)
+
+
+def test_the_model_takes_the_next_question_only_after_the_stopped_one_has_ended() -> None:
+    """This stand-in cannot be interrupted, like a model that is in the middle of its reading."""
+    llm = StuckLLM()
+    app = create_app(Settings(backend="fake"), llm=llm)
+    body = {"question": "What were net sales in 2023?", "context": CTX}
+    with TestClient(app) as c, ThreadPoolExecutor(2) as visitors, llm:
+        stopped = visitors.submit(c.post, "/ask/stream", json=body, headers={"X-Ask-Id": ONE})
+        wait_until(lambda: llm.entered == 1)
+        assert c.delete(f"/ask/{ONE}").json() == {"stopped": True}
+        assert "result" not in stopped.result(5).text
+        again = visitors.submit(c.post, "/ask", json=body)  # starts anew, does not join it
+        time.sleep(0.3)
+        assert not again.done() and llm.entered == 1
+        llm.finish.set()
+        assert again.result(10).status_code == 200 and llm.most_at_once == 1
+
+
+def test_stop_knows_only_its_own_question() -> None:
+    llm = StuckLLM()
+    app = create_app(Settings(backend="fake"), llm=llm)
+    body = {"question": "What were net sales in 2023?", "context": CTX}
+    with TestClient(app) as c, ThreadPoolExecutor(1) as visitors, llm:
+        for bad in ("short", "x" * 65):  # an id that others could guess, or a very long one
+            assert c.post("/ask/stream", json=body, headers={"X-Ask-Id": bad}).status_code == 422
+        asked = visitors.submit(c.post, "/ask/stream", json=body)  # sent without an id
+        wait_until(lambda: llm.entered == 1)
+        for other in (ONE, "x", "None"):
+            assert c.delete(f"/ask/{other}").json() == {"stopped": False}
+        llm.finish.set()
+        assert "result" in asked.result(10).text
+
+
 def test_only_a_question_that_needs_the_model_waits_for_it() -> None:
     llm = StuckLLM()
     settings = Settings(backend="fake", max_queued_requests=1, rate_limit_per_minute=100)

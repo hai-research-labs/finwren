@@ -20,9 +20,11 @@ import os
 import re
 import ssl
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -286,7 +288,7 @@ CASES: tuple[Case, ...] = (
 
 # What a visitor can use on the chat page (its ids). tests/browser uses each of them.
 CONTROLS = (
-    *("ask-form", "question", "send", "newchat", "ctxtoggle", "context", "examples"),
+    *("ask-form", "question", "send", "stop", "newchat", "ctxtoggle", "context", "examples"),
     *("addform", "ticker", "tyear", "addbtn", "filter", "companies", "theme"),
 )
 PAGES = ("/", "/architecture", "/development", "/integrations", "/performance", "/connect")
@@ -315,13 +317,18 @@ class Site:
         self.failed = False  # a run without an answer has no trace to compare with
 
     def call(
-        self, path: str, body: dict[str, Any] | None = None, method: str | None = None
+        self,
+        path: str,
+        body: dict[str, Any] | None = None,
+        method: str | None = None,
+        ask_id: str = "",
     ) -> tuple[int, str]:
         data = None if body is None else json.dumps(body).encode()
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream, text/html",
             "X-Release-Check": "1",  # kept apart from the visitors in the meter
+            **({"X-Ask-Id": ask_id} if ask_id else {}),
         }
         request = urllib.request.Request(self.url + path, data, headers, method=method)
         try:
@@ -391,6 +398,28 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
     if case.expect == "shown" and cited and not reply.get("calculation"):
         return "" if case.has in " ".join(cited) else f"the source shown does not hold {case.has}"
     return ""
+
+
+def stop_problem(site: Site) -> str:
+    """Asks something that nobody has asked before, and stops it while the model works."""
+    ask_id = uuid.uuid4().hex
+    text = f"Note {ask_id[:6]}. Total net sales were $383,285 million in 2023."
+    body = {"question": "What were total net sales in 2023?", "context": text}
+    replies: list[tuple[int, str]] = []
+    asked = threading.Thread(
+        target=lambda: replies.append(site.call("/ask/stream", body, ask_id=ask_id))
+    )
+    asked.start()
+    time.sleep(2)
+    began = time.perf_counter()
+    status, text = site.call(f"/ask/{ask_id}", method="DELETE")
+    asked.join(60)
+    if status != 200 or not replies or replies[0][0] != 200:
+        return f"HTTP {status}, {replies}"
+    if '"result"' in replies[0][1]:  # a model that needs less than two seconds
+        return "" if "false" in text else "the answer came all the same"
+    seconds = time.perf_counter() - began
+    return "" if seconds < 3 else f"after {seconds:.0f} s"
 
 
 def check_site(site: Site) -> list[tuple[str, str]]:
@@ -466,6 +495,7 @@ def check_site(site: Site) -> list[tuple[str, str]]:
         metered, traced = used["small_model_ms"], site.model_ms
         wrong = "" if abs(metered - traced) <= 100 + traced / 50 else f"{metered}, not {traced} ms"
         found.append(("the meter's model time agrees with the traces", wrong))
+    found.append(("Stop ends a question at once", stop_problem(site)))
     status, _ = site.call("/me", method="DELETE")
     left = json.loads(site.call("/me")[1] or "{}").get("requests") if status == 200 else status
     found.append(("a visitor can delete their data", "" if left == 0 else f"{left} left"))

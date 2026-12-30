@@ -1,6 +1,9 @@
 import json
 import sys
+import threading
+import time
 import types
+from collections.abc import Iterator
 from typing import Any
 
 import httpx
@@ -13,9 +16,12 @@ from finsight.llm import (
     LlamaCppLLM,
     LlamaServerLLM,
     OllamaLLM,
+    Stopped,
     build_llm,
+    stop_signal,
 )
 from finsight.prompts import build_messages, render_chat, render_gemma4
+from tests.helpers import ModelServer
 
 
 def test_fake_echoes_first_source() -> None:
@@ -195,3 +201,36 @@ def test_build_llm_llama_server() -> None:
     assert build_llm(s).name == "llamaserver:x"
     with pytest.raises(ValueError):
         build_llm(Settings(backend="llamaserver", prompt_format="native"))
+
+
+@pytest.fixture
+def stop() -> Iterator[threading.Event]:
+    signal = threading.Event()
+    token = stop_signal.set(signal)
+    yield signal
+    stop_signal.reset(token)
+
+
+def test_a_stopped_question_closes_the_connection_to_the_model(stop: threading.Event) -> None:
+    with ModelServer("42 [Source 1]") as server:
+        llm = LlamaServerLLM(server.url, "m")
+        messages = build_messages("Q", ["p"])
+        assert llm.generate(messages, DecodingParams()).completion_tokens == 3  # not stopped
+        server.hold.clear()
+        threading.Timer(0.2, stop.set).start()
+        began = time.perf_counter()
+        with pytest.raises(Stopped):
+            llm.generate(messages, DecodingParams())
+        assert time.perf_counter() - began < 3
+        end = time.monotonic() + 5
+        while not server.given_up and time.monotonic() < end:
+            time.sleep(0.01)
+        assert server.given_up == 1
+
+
+def test_a_model_server_that_is_down_is_an_error_not_a_stop(stop: threading.Event) -> None:
+    with ModelServer("") as server:
+        url = server.url
+    for llm in (LlamaServerLLM(url, "m"), OllamaLLM(url, "m")):
+        with pytest.raises(httpx.ConnectError):
+            llm.generate(build_messages("Q", ["p"]), DecodingParams())

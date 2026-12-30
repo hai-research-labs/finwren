@@ -40,7 +40,7 @@ _OUTPUT_CHECKS = {
     Reason.UNGROUNDED_INPUTS.value,
     Reason.BAD_CALCULATION.value,
 }
-FAILURES = ("failed", "busy", "rate_limited")
+FAILURES = ("failed", "busy", "rate_limited", "stopped")
 log = logging.getLogger("finsight")
 
 
@@ -136,7 +136,7 @@ class Metrics:
 
     def record_failure(self, kind: str) -> None:
         """A question that got no answer: "failed" (model error or timeout),
-        "busy" (queue full) or "rate_limited"."""
+        "busy" (queue full), "rate_limited" or "stopped" (by the visitor)."""
         if kind not in FAILURES:
             raise ValueError(kind)
         with self._lock:
@@ -176,6 +176,7 @@ class Metrics:
             "failed": counts.get("failed", 0),
             "busy": counts.get("busy", 0),
             "rate_limited": counts.get("rate_limited", 0),
+            "stopped": counts.get("stopped", 0),
             "stored_answers": counts.get("stored", 0),
             "declined_by_reason": reasons,
             "blocked_by_checks": counts.get("blocked_by_checks", 0),
@@ -201,6 +202,7 @@ class Metrics:
                         "failed",
                         "busy",
                         "rate_limited",
+                        "stopped",
                         "blocked_by_checks",
                         "calculations",
                         "calculations_corrected",

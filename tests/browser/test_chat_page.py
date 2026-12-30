@@ -75,6 +75,57 @@ def test_new_chat_works_while_an_answer_is_written(page: Page, site: Site) -> No
     expect(page.locator("#log .msg")).to_have_count(0)
 
 
+def start_slowly(page: Page, site: Site) -> None:
+    site.model.wait.clear()
+    page.locator("#question").fill(SALES)
+    page.locator("#send").click()
+    expect(page.locator(".steps li.active")).to_have_text("Writing the answer")
+
+
+def test_stop_gives_the_question_back_and_the_next_one_works(page: Page, site: Site) -> None:
+    stop = page.get_by_role("button", name="Stop")
+    expect(stop).to_be_hidden()
+    start_slowly(page, site)
+    expect(stop).to_be_in_viewport()
+    expect(page.locator("#send")).to_be_hidden()
+    stop.click()
+    expect(page.locator("#log .msg.refused")).to_contain_text("You stopped this question.")
+    expect(page.locator(".clock")).to_have_count(0)
+    expect(stop).to_be_hidden()
+    expect(page.locator("#question")).to_have_value(SALES)
+    expect(page.locator("#question")).to_be_focused()
+    site.model.wait.set()
+    page.keyboard.press("Enter")
+    expect(page.locator("#log .msg.a")).to_contain_text("383,285")
+    page.reload()
+    expect(page.locator("#log .msg.refused")).to_contain_text("You stopped this question.")
+    expect(page.locator("#log .msg.a")).to_have_count(1)
+
+
+def test_stop_works_after_a_return_and_keeps_what_was_typed(page: Page, site: Site) -> None:
+    start_slowly(page, site)
+    page.goto("/architecture")
+    page.goto("/")
+    expect(page.locator(".clock")).to_be_visible()
+    page.locator("#question").fill("What was Boeing's revenue?")
+    page.locator("#question").press("Enter")  # one question at a time
+    expect(page.locator("#log .q")).to_have_count(1)
+    page.get_by_role("button", name="Stop").click()
+    expect(page.locator("#log .msg.refused")).to_have_count(1)
+    expect(page.locator("#question")).to_have_value("What was Boeing's revenue?")
+    page.reload()  # it is over: the page does not ask it again
+    expect(page.locator("#log .msg.refused")).to_have_count(1)
+    expect(page.locator(".clock")).to_have_count(0)
+
+
+def test_new_chat_stops_the_question(page: Page, site: Site) -> None:
+    start_slowly(page, site)
+    with page.expect_request(lambda r: r.method == "DELETE" and "/ask/" in r.url):
+        page.get_by_role("button", name="New chat").click()
+    expect(page.locator("#log .msg")).to_have_count(0)
+    expect(page.locator("#send")).to_be_enabled()
+
+
 def test_a_follow_up_uses_the_question_before(page: Page) -> None:
     ask(page, SALES)
     ask(page, "and in 2022?")

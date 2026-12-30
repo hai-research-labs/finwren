@@ -6,6 +6,7 @@ import json
 import re
 import time
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,9 +14,10 @@ import pytest
 from fastapi.testclient import TestClient
 
 from finsight import mcp_server
+from finsight.api import create_app
 from finsight.config import Settings
 from finsight.prompts import Message
-from tests.helpers import load_script
+from tests.helpers import ModelServer, load_script
 from tests.integration.conftest import Start, read_the_passage
 from tests.integration.sec_site import SecSite
 
@@ -69,6 +71,34 @@ def test_a_wrong_figure_of_the_model_is_never_shown_as_the_answer(start: Start) 
     assert result["refused"] and result["verification"] != "sec_verified"
     invented = start(lambda _: "Total net sales, 2023: $999,999 million [Source 1]")
     assert "999,999" not in ask(invented, NET_SALES)["answer"]
+
+
+def test_stop_frees_the_model_for_the_next_question() -> None:
+    """With the model behind its own server, as on the site: page address, line, thread and
+    connection to that server together."""
+    text = {"context": "Total net sales were $383,285 million in 2023."}
+    with ModelServer("Total net sales, 2023: $383,285 million [Source 1]") as model:
+        settings = Settings(
+            backend="llamaserver", prompt_format="gemma4", llama_server_url=model.url
+        )
+        with TestClient(create_app(settings)) as client, ThreadPoolExecutor(1) as pool:
+            model.hold.clear()
+            url, headers = "/ask/stream", {"X-Ask-Id": "a" * 32}
+            body = {"question": "What were total net sales in 2023?", **text}
+            stopped = pool.submit(client.post, url, json=body, headers=headers)
+            assert model.began.wait(10)
+            assert client.delete("/ask/" + "a" * 32).json() == {"stopped": True}
+            assert "result" not in stopped.result(5).text
+            end = time.monotonic() + 5
+            while not model.given_up and time.monotonic() < end:
+                time.sleep(0.01)
+            assert model.given_up == 1  # the model's server has seen it, and nobody waited
+            model.hold.set()
+            began = time.perf_counter()
+            assert "383,285" in ask(client, body["question"], **text)["answer"]
+            assert time.perf_counter() - began < 3
+            stats = client.get("/stats").json()
+            assert (stats["questions"], stats["answered"], stats["stopped"]) == (2, 1, 1)
 
 
 STORES = "How many retail stores did Apple have in China in 2023?"
@@ -541,8 +571,11 @@ def test_the_checks_around_the_user_tests_pass_on_a_good_site(start: Start) -> N
     script, client = load_script("user_tests"), start()
     site = script.Site("http://testserver")
 
-    def call(path: str, body: Any = None, method: str | None = None) -> tuple[int, str]:
+    def call(
+        path: str, body: Any = None, method: str | None = None, ask_id: str = ""
+    ) -> tuple[int, str]:
         headers = {"Accept": "application/json, text/event-stream"}
+        headers |= {"X-Ask-Id": ask_id} if ask_id else {}
         verb = method or ("GET" if body is None else "POST")
         reply = client.request(verb, path, json=body, headers=headers)
         return reply.status_code, reply.text

@@ -235,6 +235,70 @@ def test_a_run_given_up_on_is_charged_until_the_model_stops(db: Path) -> None:
     assert len(rows(db)) == 1
 
 
+def test_a_stopped_question_is_charged_until_the_model_stops(db: Path) -> None:
+    llm = Slow()
+    with TestClient(app(db, llm)) as c, ThreadPoolExecutor(1) as pool:
+        asked = pool.submit(c.post, "/ask/stream", json=ASK, headers={"X-Ask-Id": "a" * 32})
+        assert llm.started.wait(10)
+        assert c.delete("/ask/" + "a" * 32).json() == {"stopped": True}
+        asked.result(5)
+        wait_for(lambda: rows(db)[0]["outcome"] == "stopped")
+        before = rows(db)[0]["small_model_ms"]
+        time.sleep(0.3)
+        llm.release.set()
+        wait_for(lambda: rows(db)[0]["small_model_ms"] >= before + 150)
+        assert c.get("/me").json()["requests"] == 1
+    [row] = rows(db)
+    assert (row["outcome"], row["source"], row["small_model"]) == ("stopped", "new", "fake")
+
+
+@pytest.mark.parametrize("first_stops", [True, False])
+def test_stopping_one_of_two_identical_questions_leaves_the_other(
+    db: Path, first_stops: bool
+) -> None:
+    llm = Slow()
+    ids = ["a" * 32, "b" * 32]
+    with TestClient(app(db, llm)) as c, ThreadPoolExecutor(2) as pool:
+        asked = []
+        for ask_id in ids:
+            headers = {"X-Ask-Id": ask_id}
+            asked.append(pool.submit(c.post, "/ask/stream", json=ASK, headers=headers))
+            assert llm.started.wait(10)
+            wait_for(lambda: len(rows(db)) == len(asked))
+        time.sleep(0.2)
+        stopped, other = (0, 1) if first_stops else (1, 0)
+        assert c.delete(f"/ask/{ids[stopped]}").json() == {"stopped": True}
+        time.sleep(0.2)
+        assert not asked[other].done()
+        llm.release.set()
+        assert "383,285" in asked[other].result(10).text
+        wait_for(lambda: all(r["outcome"] != "running" for r in rows(db)))
+        assert c.get("/stats").json()["stopped"] == 0  # the work was not given up
+    got = rows(db)
+    assert [r["outcome"] for r in got] == (
+        ["stopped", "answered"] if first_stops else ["answered", "stopped"]
+    )
+    assert got[0]["small_model_ms"] >= 100 and got[1]["small_model_ms"] == 0  # one cost, once
+
+
+def test_a_visitor_who_returned_can_stop_the_question(db: Path) -> None:
+    """The page sends the question again with the same id, and joins its own run."""
+    llm = Slow()
+    headers = {"X-Ask-Id": "a" * 32}
+    with TestClient(app(db, llm)) as c, ThreadPoolExecutor(2) as pool:
+        asked = []
+        for n in (1, 2):
+            asked.append(pool.submit(c.post, "/ask/stream", json=ASK, headers=headers))
+            assert llm.started.wait(10)
+            wait_for(lambda n=n: len(rows(db)) == n)  # type: ignore[misc]
+        time.sleep(0.2)
+        assert c.delete("/ask/" + "a" * 32).json() == {"stopped": True}
+        for one in asked:
+            assert "result" not in one.result(5).text
+        llm.release.set()
+        wait_for(lambda: [r["outcome"] for r in rows(db)] == ["stopped", "stopped"])
+
+
 @pytest.mark.usefixtures("failing_checks")
 def test_a_run_that_fails_after_the_model_keeps_its_tokens(db: Path) -> None:
     llm = Counting(1)
@@ -407,8 +471,8 @@ class Counting(FakeLLM):
 @pytest.mark.usefixtures("failing_checks")
 def test_the_meter_agrees_with_an_independent_count(db: Path, seed: int) -> None:
     """Five visitors and some MCP clients send a random mix, six at a time: new, repeated and
-    shared questions, declined ones, visitors who leave early, timeouts, and faults before, in
-    and after the model."""
+    shared questions, declined ones, visitors who leave early or stop, timeouts, and faults
+    before, in and after the model."""
     llm = Counting(seed)
     application = app(
         db, llm, request_timeout_s=0.2, rate_limit_per_minute=10_000, max_queued_requests=5
@@ -422,7 +486,7 @@ def test_the_meter_agrees_with_an_independent_count(db: Path, seed: int) -> None
     url = f"http://127.0.0.1:{port.getsockname()[1]}"
     visitors = [httpx.Client(base_url=url, timeout=20) for _ in range(5)]
     sent = Counter[int]()
-    kinds = ("new", "new", "repeat", "repeat", "leave", "advice", "mcp")
+    kinds = ("new", "new", "repeat", "repeat", "leave", "stop", "advice", "mcp")
     faults = ("crash", "slowly", "search down", "break the checks")
     plan = [(n, llm.random.randrange(5), llm.random.choice(kinds + faults)) for n in range(150)]
 
@@ -438,6 +502,11 @@ def test_the_meter_agrees_with_an_independent_count(db: Path, seed: int) -> None
         elif kind == "leave":
             with client.stream("POST", "/ask/stream", json={**ASK, "question": question}) as r:
                 next(r.iter_lines())
+        elif kind == "stop":
+            body, headers = {**ASK, "question": question}, {"X-Ask-Id": f"{number:032}"}
+            with client.stream("POST", "/ask/stream", json=body, headers=headers) as r:
+                next(r.iter_lines())
+                client.delete(f"/ask/{number:032}")
         elif kind == "search down":
             client.post("/ask", json={"question": question})
         else:  # the model repeats the pasted text, so this one reaches the checks

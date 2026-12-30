@@ -49,6 +49,8 @@
   textarea { min-height:90px; margin-top:8px; }
   button.send { font:inherit; font-weight:600; padding:9px 20px; border:0; border-radius:9px; background:var(--accent); color:var(--on-accent); cursor:pointer; white-space:nowrap; }
   button.send:disabled { opacity:.5; cursor:default; }
+  button.send[hidden] { display:none; }
+  button.send.stop { background:none; color:var(--accent); box-shadow:inset 0 0 0 1.5px var(--accent); }
   button.send.small { padding:7px 13px; font-size:13.5px; }
   .formfoot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:10px; margin-top:7px; font-size:12px; color:var(--muted); }
   .linkbtn { font:inherit; font-size:12px; background:none; border:0; color:var(--accent); cursor:pointer; padding:0; text-decoration:underline; }
@@ -208,6 +210,7 @@
         <div class="row">
           <input id="question" maxlength="1000" placeholder="e.g. What was Walmart's net income in fiscal 2026?" required autocomplete="off" aria-label="Your question">
           <button id="send" class="send" type="submit">Ask</button>
+          <button id="stop" class="send stop" type="button" title="Stop this question" hidden>Stop</button>
         </div>
         <div id="ctxwrap" hidden>
           <textarea id="context" maxlength="12000" placeholder="Paste a section of an annual report (up to 12,000 characters). The answer will use only this text."></textarea>
@@ -277,6 +280,7 @@
   let replaying = false;
   const newchat = document.getElementById("newchat");
   newchat.addEventListener("click", () => {
+    stopAsking();
     cleared = true;
     sessionStorage.removeItem(STORE);
     location.reload();
@@ -989,17 +993,43 @@
     addMsg(div);
   }
 
-  async function ask(question, context, since) {
+  // The question being answered: its random id, and what ends the reading of its answer.
+  let asking = null;
+  const stop = document.getElementById("stop");
+
+  function randomId() {  // crypto.randomUUID is missing on a plain http address
+    return Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  function stopAsking() {
+    if (!asking) return false;
+    fetch("/ask/" + asking.id, { method: "DELETE", keepalive: true }).catch(() => {});
+    asking.stopped = true;
+    asking.reading.abort();
+    return true;
+  }
+
+  stop.addEventListener("click", () => {
+    const { question } = chat.pending || {};
+    if (!stopAsking()) return;
+    if (!questionEl.value) questionEl.value = question;  // to change it, or to ask it again
+    questionEl.focus();
+  });
+
+  async function ask(question, context, since, id) {
     const previous = context ? null : chat.previous || null;
-    chat.pending = { question, context, since: since || Date.now() };
+    const mine = asking = { id: id || randomId(), reading: new AbortController(), stopped: false };
+    chat.pending = { question, context, since: since || Date.now(), id: mine.id };
     save();
-    send.disabled = true;
+    send.disabled = send.hidden = true;
+    stop.hidden = false;
     const progress = progressCard(chat.pending.since);
     try {
       const res = await fetch("/ask/stream", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", "X-Ask-Id": mine.id },
         body: JSON.stringify({ question, context: context || null, previous }),
+        signal: mine.reading.signal,
       });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
@@ -1043,6 +1073,12 @@
         bubble("The connection closed early. Please try again.", "refused", "Error");
       }
     } catch (err) {
+      if (mine.stopped) {
+        chat.pending = null;
+        progress.close();
+        if (!cleared) bubble("You stopped this question.", "refused", "Stopped");
+        return;
+      }
       // Leaving the page aborts the request: keep it pending so it resumes on return.
       if (document.visibilityState !== "hidden" && !leaving) {
         chat.pending = null;
@@ -1050,7 +1086,9 @@
       }
     } finally {
       progress.close();
-      send.disabled = false;
+      asking = null;
+      stop.hidden = true;
+      send.disabled = send.hidden = false;
       save();
     }
   }
@@ -1078,7 +1116,7 @@
     replaying = false;
     showNewest("instant");
   }
-  if (chat.pending) ask(chat.pending.question, chat.pending.context, chat.pending.since);
+  if (chat.pending) ask(chat.pending.question, chat.pending.context, chat.pending.since, chat.pending.id);
 </script>
 </body>
 </html>

@@ -9,6 +9,29 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A question could not be stopped (issue #121)
+
+**Found.** By yoga, listing what the page lacks.
+**Symptom.** After a wrong click or a typing error the visitor waited about 20 seconds for an answer
+nobody wanted, and so did everyone in the line behind.
+**Cause.** Leaving the page does not end the work on purpose, so that a visitor can come back to
+the answer. Nothing told the server that an answer was no longer wanted, and the thread that waits
+for the model could not be interrupted.
+**Change.** While an answer is written, a Stop button stands in the place of Ask. It gives the
+question back at once, to change it or ask it again. "New chat" also stops the question. The page names each request with
+a random id (header `X-Ask-Id`) and ends it with `DELETE /ask/{id}`. Identical questions share one
+run: it ends only when each of them has been stopped. The connection to the model server is then
+closed, and llama.cpp and Ollama give up the work. The meter writes the outcome "stopped" and
+charges the time until the model has really ended.
+**Limits.** llama.cpp looks for a stop only between two steps. It reads up to 2,048 tokens in one
+step, so a question stopped while the model reads can keep it busy until that step ends; the
+next question waits for it. The tokens of a stopped answer are not known, only its time. A model
+that runs inside the app (`llamacpp`) finishes its answer.
+**Tests.** `test_stop_frees_the_model_for_the_next_question`,
+`test_stopping_one_of_two_identical_questions_leaves_the_other`,
+`test_a_stopped_question_is_charged_until_the_model_stops`, the random mix of
+`test_the_meter_agrees_with_an_independent_count`, and three browser tests in all screen sizes.
+
 ## 2026-12-30 · A figure without its year passed the year check
 
 **Found by.** The user tests of 0.5.9 on staging: "How many stores did Ulta Beauty have at the end of fiscal 2022?" was answered with "1,308".

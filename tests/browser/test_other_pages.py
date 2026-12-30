@@ -25,6 +25,7 @@ STATS = {
         "declined_by_reason": {"ungrounded_numbers": 20, "share_price": 5},
         "rate_limited": 11,
         "busy": 2,
+        "stopped": 4,
     },
     "latency_ms": {
         "new_answer": {"p50": 21_400, "p95": 33_000, "n": 80},
@@ -51,6 +52,7 @@ def test_the_performance_page_shows_the_counts(page: Page, site: Site) -> None:
     checks = page.locator("#checks")
     expect(checks).to_contain_text("a figure was not in its source")
     expect(checks).to_contain_text("Asked for a share price")
+    expect(checks.locator("tr", has_text="Stopped by the visitor")).to_contain_text("4")
     expect(checks).not_to_contain_text("ungrounded_numbers")
 
 

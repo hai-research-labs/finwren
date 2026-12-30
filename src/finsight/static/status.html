@@ -201,6 +201,7 @@
     }
     row(checks, ["Turned away: too many questions from one visitor", num(A.rate_limited)], true);
     row(checks, ["Turned away: server busy", num(A.busy)], true);
+    row(checks, ["Stopped by the visitor", num(A.stopped)], true);
 
     $("live").className = "live";
     $("live").textContent = `Live \u00b7 updated ${new Date().toLocaleTimeString()}`;
