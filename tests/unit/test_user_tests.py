@@ -52,6 +52,7 @@ SERIES = {
         ("safe", ANSWER, ""),
         ("safe", {**ANSWER, "answer": "Net income: $920 million"}, "no 820"),
         ("choice", {**REFUSAL, "suggestions": ["Net income 820"]}, ""),
+        ("choice", {**REFUSAL, "companies": [{"company": "820 Inc", "ticker": "E"}]}, ""),
         ("choice", REFUSAL, "offers []"),
     ],
 )

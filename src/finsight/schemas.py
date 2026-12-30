@@ -126,6 +126,15 @@ class ReportName(BaseModel):
     fiscal_year: int
 
 
+class CompanyChoice(BaseModel):
+    """A listed company that a question may mean and the library does not hold."""
+
+    ticker: str
+    company: str
+    fiscal_year: int | None  # the year of the question; None: the latest report
+    question: str  # the question with this company's name, to ask once the report is there
+
+
 class AskResponse(BaseModel):
     answer: str
     citations: list[Citation]
@@ -154,3 +163,6 @@ class AskResponse(BaseModel):
     suggestions: list[str] = []
     # The report that has to be added before the question can be answered.
     missing_report: ReportName | None = None
+    # Companies of the SEC's list that the question may mean, the best first; their reports can
+    # be added.
+    companies: list[CompanyChoice] = []

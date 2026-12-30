@@ -91,3 +91,4 @@ def test_the_largest_companies_once_each() -> None:
     )
     client = EdgarClient("Test test@example.com", client=http, min_interval_s=0)
     assert client.largest(2) == [("GOOGL", 1, "Alphabet"), ("NUE", 2, "Nucor")]
+    assert [ticker for ticker, _, _ in client.listed()] == ["GOOGL", "GOOG", "NUE", "X"]

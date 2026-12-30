@@ -35,6 +35,7 @@ from finsight.ops.tracing import Tracer
 from finsight.prompts import AnswerFormat, build_messages
 from finsight.rag.normalize import (
     clarify_margin,
+    correct_names,
     correct_spelling,
     name_words,
     suggest_companies,
@@ -45,6 +46,7 @@ from finsight.schemas import (
     AskResponse,
     CalculationInfo,
     Citation,
+    CompanyChoice,
     Filters,
     ReportName,
     TracePassage,
@@ -52,6 +54,7 @@ from finsight.schemas import (
 )
 
 if TYPE_CHECKING:
+    from finsight.rag.directory import ListedCompanies
     from finsight.sec.asked import Asked
     from finsight.sec.parts import PartsLookup
     from finsight.sec.series import SeriesLookup
@@ -125,6 +128,7 @@ class AnswerService:
     # Multi-year questions answered from SEC XBRL data (None = off; they are declined).
     series: SeriesLookup | None = None
     parts: PartsLookup | None = None  # figures of segments, products and regions
+    listed: ListedCompanies | None = None  # to suggest a company that the library lacks
     # Check each standard figure of an answer against the company's SEC XBRL
     # data before it is shown (finsight.sec.xbrl_check). Needs `series` for SEC access.
     xbrl_check: bool = False
@@ -147,7 +151,8 @@ class AnswerService:
             from finsight.rag.retriever import name_variants  # rag imports this module
 
             names = [v for t, c in companies.items() for v in name_variants(t, c) if " " not in v]
-        question, _ = correct_spelling(req.question, keep, names)
+        question = correct_names(req.question, self._full_names())
+        question, _ = correct_spelling(question, keep, names)
         if req.previous and companies and not req.context and not req.filters:
             from finsight.rag.followup import complete
 
@@ -155,6 +160,13 @@ class AnswerService:
         changed = question != req.question
         req = req.model_copy(update={"question": question, "previous": None})
         return req, question if changed else None
+
+    def _full_names(self) -> list[tuple[str, str]]:
+        """(ticker, name without "Inc.") of the companies of the library."""
+        from finsight.rag.retriever import short_name  # rag imports this module
+
+        companies = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
+        return [(ticker, short_name(name)) for ticker, name in companies.items()]
 
     def _similar_companies(self, req: AskRequest) -> list[str]:
         """For a question that names no listed company: the same question with each listed
@@ -166,6 +178,42 @@ class AnswerService:
             return []  # the company is known; its filing does not hold the answer
         names = [[v.title() for v in name_variants(t, c)] for t, c in companies.items()]
         return suggest_companies(req.question, names, SHORT_WORDS)
+
+    def _companies_meant(self, req: AskRequest) -> tuple[list[str], list[CompanyChoice]]:
+        """For a question without a company of the library: the question with the name of one
+        that is probably meant, and the listed companies whose report could be added."""
+        similar = self._similar_companies(req)
+        from finsight.rag.directory import question_about  # rag imports this module
+        from finsight.rag.retriever import detect_tickers, detect_year
+
+        held = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
+        ticker = req.filters.ticker if req.filters else None
+        directory = None
+        if ticker not in held and (ticker or not detect_tickers(req.question, held)):
+            directory = self.listed.directory() if self.listed else None
+        if directory is None:
+            return similar, []
+        year = (req.filters.year if req.filters else None) or detect_year(req.question)
+        if year is not None and not 2001 <= year <= datetime.now(UTC).year:
+            year = None
+        if ticker:
+            named = directory.by_ticker(ticker)
+            if named is None:
+                return [], []
+            return [], [_choice(named.ticker, named.name, year, req.question)]
+        found = directory.find(req.question)
+        if similar and not any(f.sure for f in found):
+            return similar, []
+        questions, others = [], []
+        for f in found:
+            name = display_name(f.company.name)
+            holder = next((t for t in f.company.tickers if t in held), None)
+            if holder is not None:
+                questions.append(question_about(req.question, f, display_name(held[holder])))
+            else:
+                about = question_about(req.question, f, name)
+                others.append(_choice(f.company.ticker, name, year, about))
+        return (questions or ([] if others else similar)), others
 
     def _possible_years(self, req: AskRequest) -> list[str]:
         """For a question about one listed company and a year that cannot be meant ("2918"):
@@ -451,8 +499,18 @@ class AnswerService:
                 if p.score is not None:
                     t.attributes[f"retrieval.documents.{i}.document.score"] = p.score
         if not passages:
+            suggestions, others = ([], []) if req.context else self._companies_meant(req)
+            if others:
+                with tracer.step("companies") as t:
+                    t.ok = False
+                    t.detail = "On the SEC's list, but not in the library: " + ", ".join(
+                        f"{c.company} ({c.ticker})" for c in others
+                    )
+                not_held = Verdict(False, Reason.COMPANY_NOT_HELD)
+                return respond(_companies_message(others, req), [], not_held).model_copy(
+                    update={"companies": others, "suggestions": suggestions}
+                )
             no_src = Verdict(False, Reason.NO_SOURCES)
-            suggestions = [] if req.context else self._similar_companies(req)
             return respond(no_src.message, [], no_src).model_copy(
                 update={"suggestions": suggestions}
             )
@@ -961,6 +1019,22 @@ class SecCheck:
     sec_reached: bool = True
 
 
+def _choice(ticker: str, name: str, year: int | None, question: str) -> CompanyChoice:
+    return CompanyChoice(
+        ticker=ticker, company=display_name(name), fiscal_year=year, question=question
+    )
+
+
+def _companies_message(companies: Sequence[CompanyChoice], req: AskRequest) -> str:
+    names = [f"{c.company} ({c.ticker})" for c in companies]
+    if req.filters and req.filters.ticker:
+        return f"I have no annual report (10-K) of {names[0]} yet."
+    if len(names) == 1:
+        return f"Are you looking for {names[0]}? I have no annual report (10-K) of it yet."
+    listed = f"{', '.join(names[:-1])} or {names[-1]}"
+    return f"Are you looking for {listed}? I have no annual report (10-K) of them yet."
+
+
 def _years_message(missing: Sequence[int], given: Sequence[int]) -> str:
     from finsight.sec.years import listed
 
@@ -1071,7 +1145,7 @@ def display_name(name: str) -> str:
     for word in _STATE_SUFFIX.sub("", name).split(" "):
         letters = re.sub(r"[^A-Za-z]", "", word)
         keep = not letters or not re.search(r"[AEIOUY]", letters) or re.search(r"[0-9&]", word)
-        words.append(word if keep else word.capitalize())
+        words.append(word if keep else "-".join(p.capitalize() for p in word.split("-")))
     return " ".join(words)
 
 

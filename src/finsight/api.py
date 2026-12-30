@@ -43,6 +43,7 @@ from finsight.service import (
 if TYPE_CHECKING:
     from mcp.server.mcpserver import MCPServer
 
+    from finsight.rag.directory import ListedCompanies
     from finsight.rag.live import CompanyLoader
     from finsight.rag.store import QdrantIndex
     from finsight.sec.parts import PartsLookup
@@ -156,6 +157,16 @@ def build_parts(settings: Settings) -> PartsLookup | None:
     return PartsLookup(lambda: EdgarClient(settings.sec_edgar_user_agent), directory)
 
 
+def build_listed(settings: Settings) -> ListedCompanies | None:
+    """The SEC's list of companies, to suggest one that the library does not hold."""
+    if "@" not in settings.sec_edgar_user_agent:
+        return None
+    from finsight.rag.directory import ListedCompanies
+    from finsight.sec.edgar import EdgarClient
+
+    return ListedCompanies(lambda: EdgarClient(settings.sec_edgar_user_agent))
+
+
 def build_service(
     settings: Settings, llm: LLM | None = None, retriever: Retriever | None = None
 ) -> AnswerService:
@@ -171,6 +182,7 @@ def build_service(
     )
     service.series = build_series(settings, retriever)
     service.parts = build_parts(settings)
+    service.listed = build_listed(settings)
     service.xbrl_check = settings.xbrl_check
     return service
 

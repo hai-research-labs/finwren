@@ -29,6 +29,7 @@ class Reason(StrEnum):
     SHARE_PRICE = "share_price"
     OFF_TOPIC = "off_topic"
     NO_SOURCES = "no_sources"
+    COMPANY_NOT_HELD = "company_not_held"
     MODEL_REFUSED = "model_refused"
     UNGROUNDED_NUMBERS = "ungrounded_numbers"
     MISSING_CITATION = "missing_citation"
@@ -57,6 +58,7 @@ MESSAGES: dict[Reason, str] = {
         "I can only answer about one company at a time for now. "
         "Please ask about each company separately."
     ),
+    Reason.COMPANY_NOT_HELD: "The library has no annual report (10-K) of this company yet.",
     Reason.NOT_FILED: "I found no annual report (10-K) of the company for this year yet.",
     Reason.NO_REPORT: "The library has no annual report (10-K) of the company for this year.",
     Reason.NOT_MENTIONED: "The report does not mention what the question names.",

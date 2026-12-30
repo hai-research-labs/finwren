@@ -85,6 +85,8 @@ def test_reads_other_forms(question: str, key: str, year: int | None) -> None:
     "question",
     [
         "What was Netflix's streaming revenue in 2023?",  # a part of revenue
+        "Netflix company sales 2023",  # of a chain's own stores, without the franchises
+        "What were Netflix's company sales in 2023?",
         "What was Netflix's net income per share in 2023?",
         "What were Netflix's unit sales in 2023?",
         "How many units were Netflix's sales in 2023?",

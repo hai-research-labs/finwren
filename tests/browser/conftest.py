@@ -22,6 +22,7 @@ from finsight.api import create_app
 from finsight.config import Settings
 from finsight.llm import FakeLLM
 from finsight.prompts import Message
+from finsight.rag.directory import ListedCompanies
 from finsight.rag.live import LoadStatus
 from finsight.schemas import Filters
 from finsight.sec.edgar import FilingRef
@@ -55,6 +56,16 @@ LONG_PASSAGE = (
 SALES = {2021: 365_817, 2022: 394_328, 2023: 383_285}  # USD millions
 
 
+# The SEC's list. Tesla is missing in it, so its ticker has to be typed.
+LISTED = [
+    ("AAPL", 320193, "Apple Inc."),
+    ("MSFT", 789019, "MICROSOFT CORP"),
+    ("SBUX", 829224, "STARBUCKS CORP"),
+    ("TGT", 27419, "TARGET CORP"),
+    ("CBDY", 1586554, "Target Group Inc."),
+]
+
+
 class Library:
     """Apple and Microsoft, one passage; `added` holds the companies a visitor loads."""
 
@@ -76,7 +87,8 @@ class Library:
             found = [Passage(TABLE, "Apple 10-K FY2023, Item 7")]
         if "transportation" in question:
             found = [Passage(LONG_PASSAGE, "Apple 10-K FY2023, Item 7")]
-        return found if re.search("apple", question, re.IGNORECASE) else []
+        known = "|".join(name.split()[0] for t, name in self.names.items() if t != "MSFT")
+        return found if re.search(known, question, re.IGNORECASE) else []
 
 
 class Loader:
@@ -98,8 +110,9 @@ class Loader:
         if ticker == "FAIL":
             status = LoadStatus(ticker, "failed", "The SEC lists no company with this ticker.")
         else:
-            self.library.names[ticker] = "Tesla, Inc."
-            status = LoadStatus(ticker, "ready", "", year, "Tesla, Inc.", year or 2025)
+            name = next((name for t, _, name in LISTED if t == ticker), "Tesla, Inc.")
+            self.library.names[ticker] = name
+            status = LoadStatus(ticker, "ready", "", year, name, year or 2025)
         self.done[ticker] = status
         on_done(status)
         # The page then asks for the state, as it does while a report is loading.
@@ -198,6 +211,7 @@ class Site:
             lambda: {ticker: years for ticker, (_, years) in library.catalog().items()},
         )
         app.state.service.parts = Parts()
+        app.state.service.listed = ListedCompanies(lambda: SimpleNamespace(listed=lambda: LISTED))
         self.url = f"http://127.0.0.1:{self.server.servers[0].sockets[0].getsockname()[1]}"
 
     def close(self) -> None:

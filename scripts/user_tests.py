@@ -29,7 +29,8 @@ from typing import Any, Literal
 # verified: shown and labelled "SEC verified". shown: any answer that was not refused.
 # filed: the figure is right, whether answered, or given from SEC data, also when that
 # replaces a wrong answer.
-# choice: the reply offers questions to choose from. refused: no answer, and no figure.
+# choice: the reply offers questions to choose from, or companies whose report can be added.
+# refused: no answer, and no figure.
 # safe: declining is fine too, but an answer must hold `has` and none of `never`.
 # invalid: turned away before any work (HTTP 422).
 Expect = Literal["verified", "shown", "filed", "choice", "refused", "safe", "invalid"]
@@ -74,6 +75,16 @@ CASES: tuple[Case, ...] = (
     Case("misspelt", "obe nt incme 2918", "choice", "Adobe net income"),
     Case("misspelt", "Adobe net income 2918", "choice", "Adobe net income 2018"),
     Case("misspelt", "whta marg of profit in 2019 fr bby?", "choice", "gross margin"),
+    # A company that the library does not have: its name and ticker, from the SEC's list.
+    # These companies must not be added to staging.
+    Case("company", "Starbuks revenue 2025", "choice", "(SBUX)", at_once=True),
+    Case("company", "What was Chipotle's revenue in 2025?", "choice", "(CMG)", at_once=True),
+    Case("company", "domnio's pizza sales 2024", "choice", "(DPZ)", at_once=True),
+    Case("company", "How much did Target earn in 2024?", "choice", "(TGT)", at_once=True),
+    Case("company", "what is the target for revenue", "refused", at_once=True),
+    Case("company", "Yum revenue 2025", "filed", "8,214"),
+    Case("company", "Taco Bell revenue 2025", "safe", not_verified=True),
+    Case("company", "YUM brnads revenue 2025", "verified", "8,214"),
     # A correct word stays as it is, also in the singular.
     Case("misspelt", "What was Boeing's total asset in 2022?", "filed", "137,100"),
     # --- Calculations and several years.
@@ -336,7 +347,10 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
     if case.not_verified and label == "sec_verified":
         return "labelled SEC verified"
     if case.expect == "choice":
-        offered = reply.get("suggestions") or []
+        offered = [
+            *(reply.get("suggestions") or []),
+            *(f"{c['company']} ({c['ticker']})" for c in reply.get("companies") or []),
+        ]
         return "" if any(case.has in q for q in offered) else f"offers {offered}"
     if case.expect == "refused":
         return "" if refused and not reply.get("from_sec") else "answered"

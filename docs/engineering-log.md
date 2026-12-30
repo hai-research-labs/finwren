@@ -9,6 +9,25 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A company outside the library had to be added by its ticker
+
+**Found by.** A request to suggest the company or its ticker (#141), and tries on staging.
+**Symptom.** "Starbuks revenue 2025", "What was Chipotle's revenue in 2025?" and "Taco Bell revenue 2025" got "I couldn't find this in the 10-K library" and an empty field for a ticker. "Yum revenue 2025" got the same, although
+the report of Yum Brands is there. "YUM brnads revenue 2025" got the right figure without the label "SEC verified".
+**Cause.** Names were compared only with the companies of the library. "Yum" was on the list of short words that are no company. The misspelt "brnads" stayed in the question as a word that could change what is asked.
+**Change.** (1) When a question names no company of the library, `rag/directory.py` looks for one in the SEC's list of about 8,000 companies: by ticker, name, part of a name, brand, or a name that looks alike. The answer asks "Are
+you looking for Starbucks Corp (SBUX)?" and the page offers to add the report of the year in the question; one click then asks the question again with the right name. Up to three companies are offered, and none is added without a click. Programs
+get the same in `companies` over MCP. (2) Words such as "target", "gap" or "now" count as a name only with a capital letter in a sentence. (3) A short list of brands (Taco Bell and KFC are Yum) is kept by hand, because the SEC's list has none.
+(4) "Yum" names the company, and the misspelt rest of a known name is corrected and shown as "Interpreted as". (5) A report that cannot be found for one year says which year, and how to get the latest one.
+**Result.** On the SEC's list of 2026-12-30: of 60 new questions about companies outside the library, some misspelt, 52 gave the right company first before any change made for them, and 58 after; the other two are
+not on the list under that name. Of 945 questions with the company's name taken out, 9 still found a company ("Safety Services" gives Safety Insurance Group). The search takes a few milliseconds.
+**Found on the way.** With "Yum" recognised, the trap questions showed two wrong labels: "Yum company sales 2023" was answered with the total revenue, $7,076 million, instead of the sales of its own restaurants, $2,142 million. The word "company"
+was read as part of the name. "Yum Brands company sales" was read this way before too. "Company sales" is now an item of its own, which is not compared with the total. The 662 trap questions give no wrong label.
+**Limits.** The word lists were made with the library's reports and the 945 questions, so new everyday words can still be taken for a name; the visitor sees the name before anything is added. Brands outside the short list are not known.
+A company that files no 10-K, such as a foreign one, is offered too, and the page then says that there is no report.
+**Tests.** `tests/unit/rag/test_directory.py`, `test_the_misspelt_rest_of_a_name_is_corrected`, `test_a_misspelt_company_is_suggested_added_and_asked_about` (whole app, and in the browser), `test_several_companies_of_one_name_are_offered`,
+and the group "company" of the user tests.
+
 ## 2026-12-30 · Questions without a possible answer waited for the model
 
 **Found by.** The user tests of v0.5.8 and a remark that some questions take long and then fail (#140).

@@ -100,6 +100,8 @@ def build(
         is computed from SEC data: `calculation` then holds the inputs, the formula and, in
         `filings`, the 10-Ks they come from, and there are no citations. If the filings
         do not support an answer, `refused` is true and `reason` says why.
+        With `reason` "company_not_held", `companies` names those that may be meant; a report
+        can be added on the website by its ticker.
         """
         client = _client.get()
         if not allow(client):
