@@ -300,6 +300,15 @@ def test_spelling_is_corrected_and_reported() -> None:
     assert result.interpreted == "What were total net sales in 2023?"
 
 
+def test_the_model_is_asked_for_the_weighted_average_of_shares() -> None:
+    llm = FakeLLM()
+    result = AnswerService(llm=llm).answer(
+        AskRequest(question="What were average diluted shares in 2023?", context=CTX)
+    )
+    assert result.interpreted == "What were weighted average diluted shares in 2023?"
+    assert "weighted average diluted shares in 2023" in str(llm.calls[0])
+
+
 def test_a_comparison_of_companies_is_offered_one_by_one_without_the_model() -> None:
     llm = FakeLLM(reply="should not be asked")
     index = SimpleNamespace(companies={"AAPL": "Apple Inc.", "BA": "BOEING CO"}, chunks=[])

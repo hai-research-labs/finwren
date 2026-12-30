@@ -10,6 +10,7 @@ from finsight.rag.normalize import (
     clarify_margin,
     correct_names,
     correct_spelling,
+    name_average_shares,
     name_words,
     suggest_companies,
     suggest_years,
@@ -222,3 +223,34 @@ FULL_NAMES = [
 )
 def test_the_misspelt_rest_of_a_name_is_corrected(question: str, expected: str) -> None:
     assert correct_names(question, FULL_NAMES) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "read_as"),
+    [
+        (
+            "What was Coca-Cola's average diluted shares outstanding in 2022?",
+            "What was Coca-Cola's weighted average diluted shares outstanding in 2022?",
+        ),
+        ("nike avg basic shares FY22", "nike weighted average basic shares FY22"),
+        (
+            "KO average number of common shares 2022",
+            "KO weighted average number of common shares 2022",
+        ),
+        *(
+            (same, same)
+            for same in (
+                "KO weighted average diluted shares 2022",
+                "KO weighted-average diluted shares 2022",
+                "KO 3-year average diluted shares in 2022",
+                "KO three year average diluted shares in 2022",
+                "KO average diluted shares 2020 to 2022",
+                "KO average diluted shares",
+                "KO average common share price 2022",
+                "KO average inventory in 2022",
+            )
+        ),
+    ],
+)
+def test_average_shares_of_one_year_are_one_figure(question: str, read_as: str) -> None:
+    assert name_average_shares(question) == read_as

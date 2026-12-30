@@ -193,6 +193,14 @@ CASES: tuple[Case, ...] = (
         "1.23",
     ),
     Case("ratio", "What was Nike's average inventory in 2022?", "safe", not_verified=True),
+    # The report's own figure of 2022, not the mean of three years (4,338).
+    Case(
+        "ratio",
+        "What was Coca-Cola's average diluted shares outstanding in 2022?",
+        "safe",
+        "4,350",
+        never=("4,338",),
+    ),
     Case("ratio", "What was Nike's footwear gross margin in 2022?", "safe", not_verified=True),
     Case("ratio", "What was Nike's debt to equity ratio in 2022?", "safe", not_verified=True),
     Case(

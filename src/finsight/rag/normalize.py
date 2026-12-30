@@ -26,6 +26,8 @@ import difflib
 import re
 from collections.abc import Collection, Iterable
 
+from finsight.sec.years import years_in
+
 # Terms that questions about 10-K reports use, the targets of spelling correction.
 _FINANCE_WORDS = """
     revenue revenues sales income gross operating margin margins profit profits earnings
@@ -218,6 +220,23 @@ def _completion(word: str) -> str | None:
     if any(t not in (base + "s", base + "es") for t in found[1:]):
         return None  # "oper" -> operating or operations: do not guess
     return base
+
+
+# "3-year average diluted shares" and "average of the shares" do ask for a calculation.
+_AVERAGE_SHARES = re.compile(
+    r"(?<!weighted )(?<!weighted-)(?<!year )(?<!years )(?<!yr )(?<!-year )\b(?:average|avg\.?)"
+    r"(?= (?:number of )?(?:(?:fully|basic|diluted|common|and) )+(?:shares?|stock)\b"
+    r"(?! (?:price|repurchase|buyback|issue|sold|bought|compensation)))",
+    re.IGNORECASE,
+)
+
+
+def name_average_shares(question: str) -> str:
+    """ "Average diluted shares in 2022" is the name of one figure: every report gives the
+    weighted average of the year. Without "weighted" the model averaged three years."""
+    if len(years_in(question)) != 1:
+        return question
+    return _AVERAGE_SHARES.sub("weighted average", question)
 
 
 def clarify_margin(question: str, without_company: str = "") -> list[str]:

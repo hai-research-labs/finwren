@@ -37,6 +37,7 @@ from finsight.rag.normalize import (
     clarify_margin,
     correct_names,
     correct_spelling,
+    name_average_shares,
     name_words,
     suggest_companies,
     suggest_years,
@@ -159,6 +160,7 @@ class AnswerService:
             from finsight.rag.followup import complete
 
             question = complete(question, req.previous, self._shown_names()) or question
+        question = name_average_shares(question)
         changed = question != req.question
         req = req.model_copy(update={"question": question, "previous": None})
         return req, question if changed else None

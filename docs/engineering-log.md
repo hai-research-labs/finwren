@@ -9,6 +9,19 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The average number of shares was averaged once more
+
+**Found.** An audit of staging: Coca-Cola's "average diluted shares outstanding in 2022".
+**Symptom.** 4,338 million, the mean of 2020, 2021 and 2022. The report gives 4,350 million for 2022.
+**Cause.** Reports print the weighted average number of shares of each year. "Average" belongs to the name
+of the figure, and the model took it for a calculation. It did not when "weighted" was in the question.
+**Change.** `name_average_shares` adds the word when one year is asked for, and the page shows how
+the question was read. "3-year average" and questions about several years stay as they are.
+**Limits.** Only shares. Another item with "average" in its name, such as an average exchange rate, is not
+covered; "average inventory in 2022" can mean several things and stays with the model.
+**Tests.** `test_average_shares_of_one_year_are_one_figure`,
+`test_the_model_is_asked_for_the_weighted_average_of_shares`, and a user test.
+
 ## 2026-12-30 · The Development page ended on its fifth day
 
 **Found.** The owner asked whether the page tells the whole story.
