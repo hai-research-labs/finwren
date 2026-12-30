@@ -50,21 +50,23 @@ def has_logo(name: str) -> bool:
 
 
 def logo(name: str) -> str:
-    """The logo for a light and a dark page. The name is its text for screen readers, and
-    what is shown when the picture does not load. Without a logo that spells this name: the
-    name with its second part in the accent colour, Fin<span>Wren</span>."""
+    """The logo for a light and a dark page; site.css shows one of them. The name is its text
+    for screen readers, and what is shown when the picture does not load. Without a logo that
+    spells this name: the name with its second part in the accent colour,
+    Fin<span>Wren</span>."""
     if has_logo(name):
+        size = f'alt="{escape(name)}" width="135" height="30"'
         return (
-            '<picture><source media="(prefers-color-scheme: dark)" srcset="/brand/logo-dark.svg">'
-            f'<img src="/brand/logo.svg" alt="{escape(name)}" width="135" height="30"></picture>'
+            f'<img class="light" src="/brand/logo.svg" {size}>'
+            f'<img class="dark" src="/brand/logo-dark.svg" {size}>'
         )
     parts = re.fullmatch(r"(.[^A-Z]*)([A-Z].*)", name)
     return f"{escape(parts[1])}<span>{escape(parts[2])}</span>" if parts else escape(name)
 
 
 def head(page: str, path: str, settings: Settings) -> str:
-    """The icons, and what another site or a chat shows when someone shares a link to this
-    page: its own title and description, and a picture."""
+    """The theme, the icons, and what another site or a chat shows when someone shares a link
+    to this page: its own title and description, and a picture."""
     title = re.search(r"<title>(.*?)</title>", page)
     description = re.search(r'<meta name="description" content="(.*?)">', page)
     site = escape(settings.site_url.rstrip("/"))
@@ -83,6 +85,7 @@ def head(page: str, path: str, settings: Settings) -> str:
             "og:image:alt": f"The logo of {escape(settings.product_name)}",
         }
     lines = [
+        '<script src="/theme.js"></script>',
         '<link rel="icon" href="/favicon.ico" sizes="32x32">',
         '<link rel="icon" href="/brand/icon.svg" type="image/svg+xml">',
         '<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">',

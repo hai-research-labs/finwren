@@ -134,11 +134,89 @@ def test_every_page_shows_the_logo_in_light_and_dark(
     logo = page.get_by_role("link", name="FinWren").get_by_role("img")
     expect(logo).to_be_visible()
     file = "logo-dark.svg" if theme == "dark" else "logo.svg"
-    drawn = "i => i.decode().then(() => [i.currentSrc.split('/').pop(), i.naturalWidth > 0])"
+    drawn = "i => i.decode().then(() => [i.src.split('/').pop(), i.naturalWidth > 0])"
     assert logo.evaluate(drawn) == [file, True]
     box = logo.bounding_box()
     assert box
     assert box["width"] / box["height"] == pytest.approx(1318 / 293, rel=0.02)  # not squeezed
+
+
+BACKGROUND = "getComputedStyle(document.body).backgroundColor"
+
+
+def test_the_theme_is_the_one_of_the_system_until_the_visitor_chooses(
+    page: Page, site: Site
+) -> None:
+    html, theme = page.locator("html"), page.get_by_label("Theme")
+    page.emulate_media(color_scheme="dark")
+    expect(theme).to_have_value("")
+    expect(html).to_have_attribute("data-theme", "dark")  # also when the system changes
+    dark = page.evaluate(BACKGROUND)
+    theme.select_option("Light")
+    expect(html).to_have_attribute("data-theme", "light")
+    assert page.evaluate(BACKGROUND) != dark
+    expect(page.locator(".logo .light")).to_be_visible()
+    expect(page.locator(".logo .dark")).to_be_hidden()
+    # The choice holds on every page, after a reload, and against the system.
+    for path in PAGES:
+        page.goto(site.url + path)
+        expect(theme).to_have_value("light")
+        expect(html).to_have_attribute("data-theme", "light")
+    page.emulate_media(color_scheme="light")
+    theme.select_option("Dark")
+    page.reload()
+    expect(html).to_have_attribute("data-theme", "dark")
+    assert page.evaluate(BACKGROUND) == dark
+    page.goto(f"{site.url}/architecture")
+    page.get_by_label("Theme").select_option("System")
+    page.go_back()  # the browser can keep the page as it was
+    expect(theme).to_have_value("")
+    expect(html).to_have_attribute("data-theme", "light")
+
+
+def test_the_theme_is_known_before_the_page_is_drawn(page: Page, site: Site) -> None:
+    page.get_by_label("Theme").select_option("Dark")
+    page.add_init_script(
+        "new MutationObserver((_, me) => { if (document.body) {"
+        " window.atFirst = document.documentElement.dataset.theme; me.disconnect(); } })"
+        ".observe(document, { childList: true, subtree: true })"
+    )
+    page.reload()
+    assert page.evaluate("window.atFirst") == "dark"
+
+
+def test_a_theme_chosen_in_one_tab_shows_in_the_others(page: Page, site: Site) -> None:
+    other = page.context.new_page()
+    other.goto(f"{site.url}/performance")
+    page.get_by_label("Theme").select_option("Dark")
+    expect(other.locator("html")).to_have_attribute("data-theme", "dark")
+    expect(other.get_by_label("Theme")).to_have_value("dark")
+
+
+@pytest.mark.parametrize(
+    "storage",
+    [
+        "localStorage.setItem('finsight.theme', 'purple')",
+        "Object.defineProperty(window, 'localStorage', { get() { throw new Error('blocked') } })",
+    ],
+)
+def test_the_theme_works_with_a_wrong_or_no_stored_choice(
+    page: Page, site: Site, storage: str
+) -> None:
+    page.add_init_script(storage)
+    page.goto(f"{site.url}/architecture")
+    theme = page.get_by_label("Theme")
+    expect(theme).to_have_value("")
+    theme.select_option("Dark")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+
+
+def test_a_chat_goes_on_when_the_theme_changes(page: Page, site: Site) -> None:
+    ask(page, "What were Apple's net sales in 2023?")
+    answer = page.get_by_text("383,285").first
+    expect(answer).to_be_visible()
+    page.get_by_label("Theme").select_option("Dark")
+    expect(answer).to_be_visible()
 
 
 def test_without_the_picture_the_name_is_shown_and_still_leads_home(page: Page, site: Site) -> None:

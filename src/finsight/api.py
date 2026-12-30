@@ -287,6 +287,7 @@ def create_app(
         "/integrations": "connect.html",
         "/performance": "status.html",
         "/site.css": "site.css",
+        "/theme.js": "theme.js",
     }
     old_paths = {
         "/how-it-works": "/architecture",
@@ -328,6 +329,10 @@ def create_app(
     @app.get("/site.css", include_in_schema=False)
     def stylesheet() -> Response:
         return Response(pages["/site.css"], media_type="text/css")
+
+    @app.get("/theme.js", include_in_schema=False)
+    def theme() -> Response:
+        return Response(pages["/theme.js"], media_type="text/javascript")
 
     @app.get("/brand/{name}", include_in_schema=False)
     def picture(name: str) -> Response:

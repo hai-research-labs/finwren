@@ -1,7 +1,7 @@
 /* Shared look for all pages. The site has three colours beside black and white; every other
    shade is one of them mixed with black or white, so a page never names a colour itself. */
 :root {
-  color-scheme:light dark; /* scrollbars and form controls follow the theme */
+  color-scheme:light; /* scrollbars and form controls follow the theme */
   --navy:#14283f; --blue:#0b5cad; --sky:#5aa2f0; /* Midnight Navy, the product's blue, Dark Mode Blue */
   --bg:color-mix(in srgb, var(--navy) 4%, #fff); --card:#fff;
   --head:var(--navy); --fg:color-mix(in srgb, var(--navy) 35%, #000);
@@ -12,14 +12,14 @@
   --ok:var(--accent); --warn:var(--head);
   --mono:ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg:color-mix(in srgb, var(--navy) 38%, #000); --card:color-mix(in srgb, var(--navy) 68%, #000);
-    --head:#fff; --fg:color-mix(in srgb, var(--navy) 8%, #fff);
-    --muted:color-mix(in srgb, var(--navy) 32%, #fff); --line:color-mix(in srgb, var(--navy) 84%, #fff);
-    --accent:var(--sky); --on-accent:var(--navy);
-    --accent-soft:color-mix(in srgb, var(--sky) 10%, var(--navy)); --bar:color-mix(in srgb, var(--sky) 45%, var(--navy));
-  }
+/* Set by theme.js: what the visitor chose, or what the system uses. */
+:root[data-theme="dark"] {
+  color-scheme:dark;
+  --bg:color-mix(in srgb, var(--navy) 38%, #000); --card:color-mix(in srgb, var(--navy) 68%, #000);
+  --head:#fff; --fg:color-mix(in srgb, var(--navy) 8%, #fff);
+  --muted:color-mix(in srgb, var(--navy) 32%, #fff); --line:color-mix(in srgb, var(--navy) 84%, #fff);
+  --accent:var(--sky); --on-accent:var(--navy);
+  --accent-soft:color-mix(in srgb, var(--sky) 10%, var(--navy)); --bar:color-mix(in srgb, var(--sky) 45%, var(--navy));
 }
 * { box-sizing:border-box; }
 body { margin:0; font:15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color:var(--fg); background:var(--bg); }
@@ -32,9 +32,13 @@ a { color:var(--accent); }
 .top .wrap { display:flex; align-items:center; justify-content:space-between; height:54px; gap:12px; }
 .logo { white-space:nowrap; font-weight:800; font-size:18px; letter-spacing:-.01em; color:var(--head); text-decoration:none; }
 .logo img { height:30px; width:auto; vertical-align:middle; }
+.logo .dark, [data-theme="dark"] .logo .light { display:none; }
+[data-theme="dark"] .logo .dark { display:inline; }
 .logo span { color:var(--accent); }
 .logo .label { margin-left:8px; padding:2px 8px; border-radius:999px; background:var(--accent); color:var(--on-accent); font-size:11px; font-weight:700; vertical-align:middle; }
-nav { display:flex; gap:4px; }
+nav { display:flex; gap:4px; margin-left:auto; }
+#theme { font:inherit; font-size:13px; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:5px 6px; cursor:pointer; }
+#theme:hover { color:var(--fg); }
 nav a { text-decoration:none; color:var(--muted); font-size:14px; font-weight:500; padding:6px 10px; border-radius:8px; white-space:nowrap; }
 nav a:hover { color:var(--fg); background:var(--bg); }
 nav a[aria-current="page"] { color:var(--accent); background:var(--accent-soft); }
@@ -49,7 +53,8 @@ footer p { font-size:12px; color:var(--muted); line-height:1.7; margin:0 0 8px; 
   .logo img { height:24px; }
 }
 @media (max-width:720px) {
-  /* Logo on one line, the page links below it, scrollable if they do not fit. */
+  /* Logo and theme on one line, the page links below them, scrollable if they do not fit. */
   .top .wrap { height:auto; flex-wrap:wrap; gap:2px; padding-top:8px; padding-bottom:6px; }
-  nav { width:100%; overflow-x:auto; margin:0 -7px; }
+  nav { order:1; width:100%; overflow-x:auto; margin:0 -7px; }
+  #theme { margin-left:auto; padding:2px 4px; font-size:16px; } /* smaller, and an iPhone zooms in */
 }

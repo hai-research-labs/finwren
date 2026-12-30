@@ -64,8 +64,8 @@ def test_a_name_without_a_logo_is_written(name: str, shown: str) -> None:
 
 @pytest.mark.parametrize("name", ["FinWren", "Finwren"])
 def test_the_logo_has_a_dark_version_and_the_name_as_its_text(name: str) -> None:
-    assert re.search(r'dark\)" srcset="/brand/logo-dark\.svg"', logo(name))
-    assert f'src="/brand/logo.svg" alt="{name}"' in logo(name)
+    assert f'class="light" src="/brand/logo.svg" alt="{name}"' in logo(name)
+    assert f'class="dark" src="/brand/logo-dark.svg" alt="{name}"' in logo(name)
 
 
 def test_a_logo_file_that_names_nothing_is_not_shown(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -92,8 +92,8 @@ def test_every_page_has_the_logo_the_icons_and_a_picture_for_shared_links(
         assert len(shared["og:description"]) > 50, path
         assert shared["og:image"] == "https://finwren.yogasuhas.com/brand/share.png"
         assert 'src="/brand/logo.svg"' in text
-        used = set(re.findall(r'"(/(?:brand/|favicon|site\.web)[^"]*)"', text))
-        assert len(used) == 6, used
+        used = set(re.findall(r'"(/(?:brand/|theme|favicon|site\.web)[^"]*)"', text))
+        assert len(used) == 7, used
         for address in used:
             assert site.get(address).status_code == 200, address
 
