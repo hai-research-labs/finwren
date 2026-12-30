@@ -9,6 +9,21 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · An answer could not be taken along (issue #123)
+
+**Found.** By yoga, listing what the page lacks.
+**Symptom.** Whoever wanted a figure in a note or a spreadsheet copied it by hand and lost the source,
+the formula and the label that tells how far it was checked.
+**Change.** Each answer has a Copy button. The text holds the question, the answer, the inputs and the
+formula, how far it was checked, and the sources with links to the reports. A table of several
+years also has "Download table", a CSV file with the company, item, year, value in whole dollars,
+unit, filing date and link of each year. Both are made in the browser from the answer it already has;
+nothing is sent to the server.
+**Limits.** A name that begins like a formula gets an apostrophe in front, because a spreadsheet would
+run it. An answer that is withheld has no Copy button.
+**Tests.** `test_a_copied_answer_holds_its_formula_its_source_and_its_check`,
+`test_a_table_with_gaps_losses_and_odd_names`, and five more browser tests in all screen sizes.
+
 ## 2026-12-30 · A heading of dates over two lines hid the years of a table
 
 **Found.** The audit of pull request 154, with Ulta Beauty's 10-K for fiscal 2022.

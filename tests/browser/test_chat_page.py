@@ -3,7 +3,10 @@ feature: a control that disappears or stops working then fails the pull request.
 
 from __future__ import annotations
 
+import csv
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -423,6 +426,112 @@ def test_several_companies_of_one_name_are_offered(page: Page) -> None:
     box.get_by_role("button", name="Add", exact=True).click()
     box.get_by_role("button", name="Ask about it").click()
     expect(page.locator("#question")).to_have_value(re.compile("Tesla, Inc.'s total revenue"))
+
+
+# ---- taking an answer along --------------------------------------------------------------
+
+
+def copied(page: Page) -> str:
+    """What the Copy button of the last answer puts on the clipboard."""
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.locator("#log .msg").last.get_by_role("button", name="Copy").click()
+    expect(page.get_by_role("button", name="Copied")).to_be_visible()
+    return str(page.evaluate("navigator.clipboard.readText()"))
+
+
+def test_a_copied_answer_holds_its_formula_its_source_and_its_check(page: Page) -> None:
+    ask(page, "What share of Apple's sales was research in 2023?")
+    text = copied(page)
+    for line in (
+        "Question: What share of Apple's sales was research in 2023?",
+        "Answer: 7.8%",
+        "  A = Research and development, 2023: $29,915 million",
+        "  B = Total net sales, 2023: $383,285 million",
+        "  A / B * 100 = 7.8%",
+    ):
+        assert line in text.splitlines()
+    assert "Check: Found in the filing, not SEC verified." in text
+    assert re.search(r"^- .+: https://www\.sec\.gov/Archives/\S+\.htm$", text, re.MULTILINE)
+    assert "[Source" not in text and "undefined" not in text and "null" not in text
+    page.reload()
+    assert copied(page) == text
+
+
+def test_a_copied_table_names_the_report_of_each_year(page: Page) -> None:
+    ask(page, SALES)
+    ask(page, "and from 2021 to 2023?")
+    text = copied(page)
+    assert "Interpreted as: " in text and "USD millions" in text
+    assert "FY2022: 394,328" in text and "Check: SEC verified." in text
+    assert len(re.findall(r"^- 10-K filed \d{4}-\d\d-\d\d: https://", text, re.MULTILINE)) == 3
+
+
+def test_copy_works_without_the_clipboard_of_a_secure_page(page: Page) -> None:
+    page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+    page.reload()
+    ask(page, SALES)
+    page.locator("#log .msg").last.get_by_role("button", name="Copy").click()
+    expect(page.get_by_role("button", name="Copied")).to_be_visible()
+    page.locator("#question").focus()
+    page.keyboard.press("Control+V")
+    expect(page.locator("#question")).to_have_value(re.compile(r"Question: .+\$383,285 million"))
+
+
+def table(page: Page, folder: Path) -> tuple[str, list[dict[str, str]]]:
+    with page.expect_download() as started:
+        page.locator("#log .msg").last.get_by_role("button", name="Download table").click()
+    file = folder / "table.csv"
+    started.value.save_as(file)
+    with file.open(encoding="utf-8-sig", newline="") as f:
+        return started.value.suggested_filename, list(csv.DictReader(f))
+
+
+def test_the_table_of_several_years_can_be_downloaded(page: Page, tmp_path: Path) -> None:
+    ask(page, SALES)
+    expect(page.get_by_role("button", name="Download table")).to_have_count(0)  # one figure
+    ask(page, "Apple net sales from 2021 to 2023")
+    name, rows = table(page, tmp_path)
+    assert name == "AAPL-total-revenue-2021-2023.csv"
+    assert [r["Fiscal year"] for r in rows] == ["2021", "2022", "2023"]
+    assert rows[1]["Value"] == "394328000000" and rows[1]["Unit"] == "USD"
+    assert rows[1]["10-K filed"] == "2022-11-03"
+    assert rows[1]["Report"].startswith("https://www.sec.gov/")
+
+
+def test_a_table_with_gaps_losses_and_odd_names(page: Page, tmp_path: Path) -> None:
+    """A name must not run as a formula in a spreadsheet, and a gap is not a zero."""
+    company = '=HYPERLINK("http://x","Apple, Inc.")'
+    link = "https://www.sec.gov/Archives/a.htm"
+    year = {"period_end": None, "ratio": None, "note": None, "filed": None, "filing_url": None}
+    points = [
+        {**year, "fiscal_year": 2021, "value_usd": -1234567.5, "filed": "2022-01-02"},
+        {**year, "fiscal_year": 2022, "value_usd": None},
+        {
+            **year,
+            "fiscal_year": 2023,
+            "value_usd": 0,
+            "note": "a\nb",
+            "filed": "2024-01-02",
+            "filing_url": link,
+        },
+    ]
+    series = {"ticker": "AAPL", "company": company, "metric": "net income", "points": points}
+    result = {"answer": "x", "citations": [], "refused": False, "model": "m", "request_id": "r"}
+    result |= {"latency_ms": 1, "verification": "sec_verified", "series": {**series, "unit": "usd"}}
+    body = json.dumps({"result": result}) + "\n"
+    page.route("**/ask/stream", lambda route: route.fulfill(body=body))
+    ask(page, "Apple net income from 2021 to 2023")
+    _, rows = table(page, tmp_path)
+    assert [r["Value"] for r in rows] == ["-1234567.5", "", "0"]
+    assert rows[0]["Company"] == "'" + company and rows[2]["Note"] == "a\nb"
+    text = copied(page)
+    assert "FY2021: -1\nFY2022: not available\nFY2023 (a\nb): 0\n" in text
+    assert text.count("- 10-K filed") == 1  # the only one with a link
+
+
+def test_a_question_without_an_answer_has_nothing_to_copy(page: Page) -> None:
+    ask(page, "Should I buy Apple stock?")
+    expect(page.get_by_role("button", name="Copy")).to_have_count(0)
 
 
 # ---- the page as a whole ----------------------------------------------------------------

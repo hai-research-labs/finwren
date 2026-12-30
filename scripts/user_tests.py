@@ -439,6 +439,7 @@ def check_site(site: Site) -> list[tuple[str, str]]:
 
     text = site.call("/")[1]
     lost = [name for name in CONTROLS if f'id="{name}"' not in text]
+    lost += [name for name in ("Copy", "Download table") if f'"chip", "{name}"' not in text]
     found.append(("the chat page has all its controls", f"without {lost}" if lost else ""))
 
     shared = re.search(r'"og:image" content="https?://[^/"]+([^"]+)"', text)

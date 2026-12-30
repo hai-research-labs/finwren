@@ -68,6 +68,7 @@
   .check b { display:inline-block; margin-right:8px; padding:1px 9px; border:1px solid var(--warn); border-radius:999px; color:var(--warn); font-weight:600; }
   .check.verified b { border-color:var(--ok); background:var(--ok); color:var(--on-accent); }
   .check.verified b::before { content:"\2713  "; }
+  .keep { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
   .headline { font-size:17px; font-weight:600; }
   .hint { color:var(--muted); font-size:13px; margin-top:6px; }
   .interp { color:var(--muted); font-size:12.5px; margin-bottom:6px; }
@@ -588,23 +589,28 @@
     return new Date(day + "T00:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
   }
 
-  function seriesBlock(s) {
-    const wrap = document.createDocumentFragment();
+  const valueOf = (p) => p.value_usd ?? p.ratio ?? null;
+  const writtenIn = (s, v) => s.unit === "pct" ? v.toFixed(1) + "%" : s.unit === "ratio" ? v.toFixed(2)
+    : Math.round(v / 1e6).toLocaleString("en-US");
+
+  function seriesTitle(s) {
     // "2018\u20132022" without a gap, else "2018, 2020 and 2022".
     const years = [...new Set(s.points.map((p) => p.fiscal_year))], last = years[years.length - 1];
     const span = years.length > 1 && last - years[0] === years.length - 1 ? years[0] + "\u2013" + last
       : years.slice(0, -1).join(", ") + (years.length > 1 ? " and " : "") + last;
     const metric = /^.[A-Z]/.test(s.metric) ? s.metric : s.metric.charAt(0).toUpperCase() + s.metric.slice(1);  // "iPhone" stays
-    const title = metric + " of " + displayName(s.company) + ", fiscal " + span;
-    wrap.appendChild(el("div", "text headline", title));
+    return metric + " of " + displayName(s.company) + ", fiscal " + span;
+  }
+
+  function seriesBlock(s) {
+    const wrap = document.createDocumentFragment();
+    wrap.appendChild(el("div", "text headline", seriesTitle(s)));
     const box = el("div", "series");
     const table = document.createElement("table");
     const head = document.createElement("tr");
     for (const h of ["Fiscal year", UNIT_HEADS[s.unit] || "USD millions", "", "Source"]) head.appendChild(el("th", "", h));
     table.appendChild(head);
-    const valueOf = (p) => p.value_usd ?? p.ratio ?? null;
-    const written = (v) => s.unit === "pct" ? v.toFixed(1) + "%" : s.unit === "ratio" ? v.toFixed(2)
-      : Math.round(v / 1e6).toLocaleString("en-US");
+    const written = (v) => writtenIn(s, v);
     const max = Math.max(...s.points.map((p) => Math.abs(valueOf(p) || 0))) || 1;
     for (const p of s.points) {
       const tr = document.createElement("tr");
@@ -918,18 +924,116 @@
   }
 
   // How far the answer was checked (`verification`, finsight.schemas).
-  function checkBlock(data, hadContext) {
+  function checkWords(data, hadContext) {
     const verified = data.verification === "sec_verified";
-    const box = el("div", "check" + (verified ? " verified" : ""));
-    box.appendChild(el("b", "", verified ? "SEC verified"
-      : "Found in " + (hadContext ? "your text" : "the filing") + ", not SEC verified"));
-    box.appendChild(el("span", "", verified
+    return [verified ? "SEC verified"
+      : "Found in " + (hadContext ? "your text" : "the filing") + ", not SEC verified", verified
       ? (fromFilings(data) ? "Calculated by the program, without the language model, from the figures the company filed with the SEC."
         : data.series ? "These are the figures the company filed with the SEC." : "The result matches the figures the company filed with the SEC.")
       : /\d/.test(stripTags(data.answer))
         ? "Each figure is in the passage it cites, but the result was not compared with SEC data. Please check the source passage."
-        : "The answer cites the source passage. Text cannot be compared with SEC data, so please read the passage."));
+        : "The answer cites the source passage. Text cannot be compared with SEC data, so please read the passage."];
+  }
+
+  function checkBlock(data, hadContext) {
+    const box = el("div", "check" + (data.verification === "sec_verified" ? " verified" : ""));
+    const [label, words] = checkWords(data, hadContext);
+    box.append(el("b", "", label), el("span", "", words));
     return box;
+  }
+
+  // An answer as plain text for a note or an e-mail: with its sources and how far it was
+  // checked, so that the figure never travels without them.
+  function answerAsText(data, question, hadContext) {
+    const out = ["Question: " + question];
+    if (data.interpreted) out.push("Interpreted as: " + data.interpreted);
+    const s = data.series, calc = data.calculation, reports = new Map();
+    const report = (url, text) => { if (filingLink(url, "", "x")) reports.set(url, text); };
+    if (s) {
+      out.push("Answer: " + seriesTitle(s) + (UNIT_HEADS[s.unit] ? "" : ", USD millions"));
+      for (const p of s.points) {
+        const has = valueOf(p) !== null, ended = yearEnd(p.period_end);
+        out.push("FY" + p.fiscal_year + (ended ? " (ended " + ended + ")" : "") + (p.note ? " (" + p.note + ")" : "")
+          + ": " + (has ? writtenIn(s, valueOf(p)) : "not available"));
+        if (has) report(p.filing_url, "10-K filed " + p.filed);
+      }
+      out.push("As first reported in each year's annual report; later reports may restate the figures.");
+    } else {
+      out.push("Answer: " + ((calc && headline(data.answer)) || stripTags(data.answer)));
+    }
+    if (calc) {
+      if (fromFilings(data)) out.push(data.answer.split("\n")[0].replace(/:$/, "."));
+      for (const [name, value] of Object.entries(calc.inputs)) out.push("  " + name + " = " + stripTags(value));
+      out.push("  " + calc.formula + " = " + calc.result);
+      for (const f of calc.filings || []) report(f.url, "10-K filed " + f.filed);
+    }
+    if (data.verification) out.push("Check: " + checkWords(data, hadContext).join(". "));
+    const sources = data.citations.map((c) => c.source + (filingLink(c.url, "", "x") ? ": " + c.url : ""));
+    for (const [url, text] of reports) sources.push(text + ": " + url);
+    if (sources.length) out.push("Sources:", ...[...new Set(sources)].map((line) => "- " + line));
+    out.push("From {{product}}, " + location.origin);
+    return out.join("\n");
+  }
+
+  // The table of several years for a spreadsheet: whole dollars, not the rounded millions.
+  function seriesAsCsv(s) {
+    const unit = { pct: "percent", ratio: "ratio" }[s.unit] || "USD";
+    const rows = [["Company", "Ticker", "Item", "Fiscal year", "Year ended", "Value", "Unit", "10-K filed", "Report", "Note"]];
+    for (const p of s.points) {
+      rows.push([displayName(s.company), s.ticker, s.metric, p.fiscal_year, p.period_end, valueOf(p), unit, p.filed, p.filing_url, p.note]);
+    }
+    const cell = (v) => {
+      let text = String(v ?? "");
+      if (typeof v !== "number" && /^[=+\-@\t\r]/.test(text)) text = "'" + text;  // else a spreadsheet runs it
+      return /[",\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+    };
+    return "\ufeff" + rows.map((r) => r.map(cell).join(",")).join("\r\n") + "\r\n";  // the mark tells Excel it is UTF-8
+  }
+
+  async function copyText(text) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch (e) {}  // refused, or missing on a plain http address
+    const area = el("textarea");
+    area.value = text;
+    area.style.position = "fixed"; area.style.opacity = "0";
+    document.body.appendChild(area);
+    area.select();
+    const done = document.execCommand("copy");
+    area.remove();
+    return done;
+  }
+
+  function keepBlock(data, question, hadContext) {
+    const row = el("div", "keep");
+    const copy = el("button", "chip", "Copy");
+    copy.type = "button";
+    copy.title = "Copy the answer with its sources";
+    copy.setAttribute("aria-live", "polite");
+    copy.addEventListener("click", async () => {
+      const done = await copyText(answerAsText(data, question, hadContext));
+      copy.textContent = done ? "Copied" : "Copying is blocked by the browser";
+      copy.focus();
+      setTimeout(() => { copy.textContent = "Copy"; }, 2000);
+    });
+    row.appendChild(copy);
+    if (data.series) {
+      const table = el("button", "chip", "Download table");
+      table.type = "button";
+      table.title = "A CSV file for Excel or another spreadsheet";
+      table.addEventListener("click", () => {
+        const a = el("a");
+        a.href = URL.createObjectURL(new Blob([seriesAsCsv(data.series)], { type: "text/csv;charset=utf-8" }));
+        const years = data.series.points.map((p) => p.fiscal_year);
+        const name = [data.series.ticker, data.series.metric, Math.min(...years), Math.max(...years)].join(" ");
+        a.download = name.replace(/[^\w.]+/g, "-") + ".csv";
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      });
+      row.appendChild(table);
+    }
+    return row;
   }
 
   function fromFilings(data) {
@@ -988,6 +1092,7 @@
       }
       if (data.verification) div.appendChild(checkBlock(data, hadContext));
       if (data.citations.length) div.appendChild(sourcesBlock(data.citations, figuresOf(data)));
+      div.appendChild(keepBlock(data, question, hadContext));
     }
     if (data.trace) div.appendChild(traceBlock(data.trace, data.cached));
     addMsg(div);
