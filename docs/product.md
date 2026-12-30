@@ -44,7 +44,8 @@ R1 is served today for figures: citations, the calculator, the SEC cross-check, 
   or the SEC could not be reached. The reader should check the passage.
 - **Withheld:** an answer was written but failed a check.
 
-Its measurements are in the [README](../README.md#results). Next, in order:
+Its measurements are in the [README](../README.md#results). The features to come have a number each. They are built in this
+order: A1, the first part of A5 (the help chat and a tidier main page), the rest of A3, the agent of A5, A2, A6.
 
 | | Feature | Serves | Measure | Target before the next feature starts |
 |---|---|---|---|---|
@@ -53,11 +54,14 @@ Its measurements are in the [README](../README.md#results). Next, in order:
 | A2 | What changed between two annual reports | R2 | changes found, on report pairs labelled by hand | at least 90% of added and removed risk factors found; at least 80% of those reported are real (proposed) |
 | A3 | Peer comparison and about 25 ratios | R3 | match with values computed by hand from the filings | at least 98%, every mismatch explained (proposed) |
 | A4 | Follow-up questions | R4 | follow-ups rewritten correctly | at least 90%; at least 90% of ambiguous ones ask instead of guessing (proposed) |
-| A5 | Agent for screening and memos | R5 | 30 tasks against a large model working alone | no unsupported number; more correct facts than the large model alone (proposed) |
+| A5, part 1 | Help chat about the product, a page for the operator, a tidier main page | R4, R6 | 50 questions about the product | no statement that the pages do not support (proposed) |
+| A5, part 2 | Agent for screening and memos | R5 | 30 tasks against a large model working alone | no unsupported number; more correct facts than the large model alone (proposed) |
 | A6 | Charts | R3 | visual check against the table | every point links to its filing |
 
-A help chat in a small window of its own will answer questions about the product itself: what it does, where its figures come from and what it cannot do
-(R4, [issue #138](https://github.com/hai-research-labs/finwren/issues/138)). It stays apart from the main chat. The list of limitations at the bottom of the page goes when it works.
+The help chat answers questions about the product itself: what it does, where its figures come from and what it cannot do
+(R4, [issue #138](https://github.com/hai-research-labs/finwren/issues/138)). It says only what the pages of the site and
+the documents of this repository say, with links to them, and stays apart from the main chat. The list of
+limitations at the bottom of the main page goes when it works.
 
 After these come quarterly (10-Q) and current (8-K) reports, a watchlist that reports what a new
 filing changed, and export of memos with their sources (R2, R5). The watchlist also holds the analyst's own

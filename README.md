@@ -101,6 +101,10 @@ docker compose -f compose.yml -f compose.ci.yml up -d llama qdrant finsight
 Optional settings go in `deploy/hai-lab/finsight.env`:
 - `FINSIGHT_SEC_EDGAR_USER_AGENT="Your Name you@example.com"` turns on the XBRL answers,
   the XBRL check and adding companies by ticker. The SEC requires a contact address.
+- `FINSIGHT_HELP_API_KEY` (OpenRouter) turns on the written answers of the help chat. Without it the
+  chat shows the matching sections of the pages.
+- `FINSIGHT_ADMIN_PASSWORD` (12 characters or more) turns on `/admin`: the questions to the help chat,
+  their cost and a switch. `FINSIGHT_ADMIN_HELP_API_KEY` gives its own chat a separate key.
 - `FINSIGHT_OTEL_ENDPOINT` sends traces.
 
 ### From source

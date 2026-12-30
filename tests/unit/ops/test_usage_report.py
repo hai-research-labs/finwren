@@ -42,9 +42,27 @@ def test_cost_per_request_and_in_total(
     lines = capsys.readouterr().out.splitlines()
     rows = {(w[0], w[2]): w[3:] for w in (line.split() for line in lines[1:-1])}
     # requests, visitors, model seconds, seconds each, tokens in and out each
-    assert rows["web", "new"] == ["2", "2", "30.0", "15.0", "1500", "100"]
-    assert rows["web", "stored"] == ["1", "1", "0.0", "0.0", "0", "0"]
+    assert rows["web", "new"] == ["2", "2", "30.0", "15.0", "1500", "100", "0", "0", "0.0000"]
+    assert rows["web", "stored"] == ["1", "1", "0.0", "0.0", "0", "0", "0", "0", "0.0000"]
     assert lines[-1] == "total: 3 requests, 30.0 model seconds"
+
+
+def test_what_the_large_model_was_charged(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    store = Store(tmp_path / "finsight.db")
+    row = RequestRow(
+        channel="web", action="help", outcome="answered", source="new", total_ms=900,
+        release="dev", large_model="openrouter:m", large_prompt_tokens=2_000,
+        large_output_tokens=80, large_cost_usd=0.0003,
+    )  # fmt: skip
+    store.add_request(Tenant("a", "a"), row)
+    store.add_request(Tenant("b", "b"), row)
+    store.close()
+    report(monkeypatch, "--db", str(tmp_path / "finsight.db"))
+    lines = capsys.readouterr().out.splitlines()
+    assert lines[1].split()[-3:] == ["2000", "80", "0.0006"]
+    assert lines[-1] == "charged for the large model: 0.0006 USD"
 
 
 def test_a_request_cut_off_by_a_restart_is_named(

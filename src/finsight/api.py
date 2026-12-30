@@ -16,15 +16,17 @@ import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
 from dataclasses import asdict, dataclass, field
-from importlib.resources import files
 from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
 from finsight import __version__
-from finsight.brand import manifest, media_type, pictures, product_id, render
+from finsight.brand import PAGE_FILES, manifest, media_type, pictures, product_id, site_pages
 from finsight.config import Settings, get_settings
+from finsight.help.admin import admin_routes
+from finsight.help.routes import build_bot, build_endpoint, build_help_llm
+from finsight.help.sections import HelpIndex, load_sections
 from finsight.llm import LLM, DecodingParams, build_llm, stop_signal
 from finsight.ops import identity
 from finsight.ops.identity import Identity, Tenant, load_secret
@@ -245,6 +247,7 @@ def create_app(
     settings: Settings | None = None,
     llm: LLM | None = None,
     retriever: Retriever | None = None,
+    help_llm: LLM | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     if settings.otel_endpoint:
@@ -292,29 +295,21 @@ def create_app(
     metrics = Metrics(state_file=settings.metrics_file)
     db_file = settings.database_file
     store = Store(db_file)
-    meter = Meter(store, release=settings.git_sha, keep_days=settings.usage_retention_days)
+    meter = Meter(
+        store,
+        release=settings.git_sha,
+        keep_days=settings.usage_retention_days,
+        keep_help_days=settings.help_retention_days,
+    )
     ids = Identity(load_secret(db_file.with_name("identity.key") if db_file else None))
-    # The pages by address, and the addresses they had before, so old links still work.
-    page_files = {
-        "/": "index.html",
-        "/architecture": "how.html",
-        "/development": "story.html",
-        "/integrations": "connect.html",
-        "/performance": "status.html",
-        "/site.css": "site.css",
-        "/theme.js": "theme.js",
-    }
+    pages = site_pages(settings)
+    # Addresses that the pages had before, so old links still work.
     old_paths = {
         "/how-it-works": "/architecture",
         "/story": "/development",
         "/connect": "/integrations",
         "/use-from-claude": "/integrations",
         "/status": "/performance",
-    }
-    static = files("finsight").joinpath("static")
-    pages = {
-        path: render(static.joinpath(name).read_text(encoding="utf-8"), settings, path)
-        for path, name in page_files.items()
     }
 
     @app.middleware("http")
@@ -329,7 +324,7 @@ def create_app(
     def moved(target: str) -> Callable[[], RedirectResponse]:
         return lambda: RedirectResponse(target, status_code=301)
 
-    for path, name in page_files.items():
+    for path, name in PAGE_FILES.items():
         if name.endswith(".html"):
             app.add_api_route(path, page(path), methods=["GET"], include_in_schema=False)
     for old, target in old_paths.items():
@@ -348,6 +343,10 @@ def create_app(
     @app.get("/theme.js", include_in_schema=False)
     def theme() -> Response:
         return Response(pages["/theme.js"], media_type="text/javascript")
+
+    @app.get("/help.js", include_in_schema=False)
+    def help_script() -> Response:
+        return Response(pages["/help.js"], media_type="text/javascript")
 
     @app.get("/brand/{name}", include_in_schema=False)
     def picture(name: str) -> Response:
@@ -403,6 +402,23 @@ def create_app(
                 samesite="lax",
             )
         return tenant
+
+    def held_companies() -> dict[str, str]:
+        held = library_contents(app.state.service.retriever)
+        return {str(c["ticker"]): str(c["company"]) for c in held}
+
+    html = {p: pages[p] for p, name in PAGE_FILES.items() if name.endswith(".html")}
+    help_index = HelpIndex(load_sections(settings, html))
+    help_llm = help_llm or build_help_llm(settings)
+    log.info("help chat: %s", help_llm.name if help_llm else "no key, matching sections only")
+    help_bot = build_bot(settings, help_index, held_companies, help_llm)
+    app.add_api_route("/help", build_endpoint(settings, help_bot, meter, visitor), methods=["POST"])
+    own_llm = build_help_llm(settings, settings.admin_help_api_key) or help_llm
+    admin_bot = build_bot(settings, help_index, held_companies, own_llm)
+    for method, path, endpoint, checks in admin_routes(settings, admin_bot, meter):
+        app.add_api_route(
+            path, endpoint, methods=[method], dependencies=checks, include_in_schema=False
+        )
 
     def watch(entry: Entry, run: Run, shared: bool, ask_id: str | None = None) -> None:
         """Write the entry when the run ends, also if the visitor has left by then. A request

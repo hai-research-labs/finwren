@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+import sqlite3
 import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor
@@ -12,10 +13,13 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
+from pydantic import SecretStr
 
 from finsight import mcp_server
 from finsight.api import create_app
 from finsight.config import Settings
+from finsight.llm import FakeLLM
+from finsight.ops.storage import Store
 from finsight.prompts import Message
 from tests.helpers import ModelServer, load_script
 from tests.integration.conftest import Start, read_the_passage
@@ -607,3 +611,190 @@ def test_each_visitor_sees_only_their_own_use_also_after_a_restart(start: Start)
     again.cookies.update(cookie)  # even with the old cookie nothing comes back
     assert again.get("/me").json()["requests"] == 0
     assert again.get("/stats").json()["all_visitors"]["questions"] == 3
+
+
+def written_from_the_pages(body: dict[str, Any]) -> dict[str, Any]:
+    """The provider of the large model: answers from the first section it was given."""
+    asked = body["messages"][-1]["content"].rsplit("Question: ", 1)[-1]
+    text = "NOT_FOUND" if "weather" in asked else "It is free to use, without an account [1]."
+    return {
+        "model": "small/cheap",
+        "choices": [{"message": {"content": text}}],
+        "usage": {"prompt_tokens": 1_000, "completion_tokens": 20, "cost": 0.0002},
+    }
+
+
+def help_app(settings: Settings, url: str, **more: Any) -> TestClient:
+    key = SecretStr("secret-key")
+    update = {"help_api_key": key, "openrouter_url": url, "help_models": "a/b, c/d", **more}
+    return TestClient(create_app(settings.model_copy(update=update), llm=FakeLLM(read_the_passage)))
+
+
+def stored(settings: Settings, sql: str) -> list[tuple[Any, ...]]:
+    assert settings.database_file is not None
+    db = sqlite3.connect(settings.database_file)
+    rows = db.execute(sql).fetchall()
+    db.close()
+    return rows
+
+
+def test_the_help_chat_answers_from_the_pages_and_is_metered(
+    settings: Settings, sec: SecSite
+) -> None:
+    with (
+        ModelServer(answer=written_from_the_pages) as provider,
+        help_app(settings, provider.url) as client,
+    ):
+        free = client.post("/help", json={"question": "is it free?"}).json()
+        assert (free["kind"], free["links"][0]["url"]) == ("answer", "/")
+        other = client.post("/help", json={"question": "how is the weather?"}).json()
+        assert (other["kind"], other["reason"]) == ("sections", "not_found")
+        # A figure of a company is for the main chat, which still works.
+        figure = client.post("/help", json={"question": "Apple's net sales in 2023"}).json()
+        assert (figure["kind"], len(provider.requests)) == ("main_chat", 2)
+        assert "383,285" in ask(client, NET_SALES)["answer"]
+        assert client.get("/me").json()["requests"] == 4
+        path, headers, body = provider.requests[0]
+        assert path == "/chat/completions" and body["models"] == ["a/b", "c/d"]
+        assert headers["authorization"] == "Bearer secret-key"
+
+        costs = "SELECT large_model, large_prompt_tokens, large_cost_usd, small_model_ms"
+        costs += " FROM requests WHERE action = 'help' ORDER BY id"
+        assert stored(settings, costs) == [
+            ("openrouter:small/cheap", 1_000, 0.0002, 0),
+            ("openrouter:small/cheap", 1_000, 0.0002, 0),
+            (None, 0, 0.0, 0),
+        ]
+        kept = stored(settings, "SELECT question, kind, links FROM help_questions")
+        assert kept[0] == ("is it free?", "answer", "/") and len(kept) == 3
+        assert client.delete("/me").json() == {"deleted": 4}
+        assert stored(settings, "SELECT * FROM help_questions") == []
+
+
+def test_the_limits_of_the_help_chat(settings: Settings, sec: SecSite) -> None:
+    def kinds(client: TestClient, times: int) -> list[str]:
+        replies = [client.post("/help", json={"question": "is it free?"}) for _ in range(times)]
+        return [r.json()["kind"] if r.status_code == 200 else str(r.status_code) for r in replies]
+
+    with ModelServer(answer=written_from_the_pages) as provider:
+        with help_app(settings, provider.url, help_per_session=2, help_per_minute=5) as client:
+            assert kinds(client, 3) == ["answer", "answer", "sections"]
+            client.cookies.clear()  # another browser of the same address
+            assert kinds(client, 3) == ["answer", "answer", "429"]
+            assert client.post("/help", json={"question": "x y"}).headers["retry-after"]
+        for limit in ("help_per_address_a_day", "help_a_day"):
+            with help_app(settings, provider.url, **{limit: 1}) as client:
+                assert kinds(client, 2) == ["answer", "sections"]
+
+
+def test_the_help_chat_works_without_a_key_a_provider_or_the_database(
+    start: Start, settings: Settings, sec: SecSite, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client = start()
+    reply = client.post("/help", json={"question": "is it free?"}).json()
+    assert (reply["kind"], reply["reason"]) == ("sections", "off")
+    assert "free" in reply["links"][0]["excerpt"]
+    for wrong in ("", " ", "x", "x" * 501):
+        assert client.post("/help", json={"question": wrong}).status_code == 422
+    too_many = {"question": "is it free?", "previous": ["ab"] * 4}
+    assert client.post("/help", json=too_many).status_code == 422
+
+    with ModelServer(answer=written_from_the_pages) as provider:
+        url = provider.url
+    with help_app(settings, url) as client:  # nobody listens there any more
+        assert client.post("/help", json={"question": "is it free?"}).json()["reason"] == "busy"
+
+    def full(*_: object) -> None:
+        raise sqlite3.OperationalError("database or disk is full")
+
+    monkeypatch.setattr(Store, "add_help_question", full)
+    assert start().post("/help", json={"question": "is it free?"}).status_code == 200
+
+
+PASSWORD = "a long enough password"
+OPERATOR = ("me", PASSWORD)
+FROM_PAGE = {"X-Admin": "1"}
+
+
+def test_the_operators_page_needs_the_password(
+    start: Start, settings: Settings, sec: SecSite
+) -> None:
+    paths = [("GET", "/admin"), ("GET", "/admin/data")]
+    paths += [("POST", "/admin/switch"), ("POST", "/admin/help")]
+    client = start()  # no password is set: there is no such page
+    body = {"on": False, "question": "is it free?"}
+    for method, path in paths:
+        assert client.request(method, path, json=body, auth=("me", "")).status_code == 404
+    with help_app(settings, "http://unused", admin_password=SecretStr(PASSWORD)) as client:
+        for method, path in paths:
+            asked = client.request(method, path, json=body)
+            assert asked.status_code == 401 and "Basic" in asked.headers["www-authenticate"]
+        # Another site can make the operator's browser send the password, but not this header.
+        for _, path in paths[2:]:
+            assert client.post(path, json=body, auth=OPERATOR).status_code == 403
+        page = client.get("/admin", auth=OPERATOR)
+        assert page.status_code == 200 and page.headers["cache-control"] == "no-store"
+        assert "noindex" in page.headers["x-robots-tag"]
+        assert client.get("/admin/data", auth=OPERATOR).json()["on"] is True
+        assert "/admin" not in client.get("/openapi.json").text
+        for path in ("/", "/architecture", "/development", "/integrations", "/performance"):
+            assert "/admin" not in client.get(path).text
+        for _ in range(10):
+            assert client.get("/admin", auth=("me", "wrong")).status_code == 401
+        assert client.get("/admin", auth=OPERATOR).status_code == 429  # guessing stops here
+    for weak in ("short", "l\u00f6nger than twelve"):  # a browser cannot send the second one
+        with pytest.raises(ValueError, match="12 characters"):
+            help_app(settings, "http://unused", admin_password=SecretStr(weak))
+
+
+def test_the_operator_sees_the_questions_and_asks_without_a_limit(
+    settings: Settings, sec: SecSite
+) -> None:
+    more = {
+        "admin_password": SecretStr(PASSWORD),
+        "admin_help_api_key": SecretStr("own-key"),
+        "help_per_session": 1,
+        "help_a_day": 1,
+        "help_per_minute": 3,
+    }
+    with (
+        ModelServer(answer=written_from_the_pages) as provider,
+        help_app(settings, provider.url, **more) as client,
+    ):
+
+        def data() -> dict[str, Any]:
+            return client.get("/admin/data", auth=OPERATOR).json()  # type: ignore[no-any-return]
+
+        client.post("/help", json={"question": "how is the weather?"})
+        client.post("/help", json={"question": "is it free?"})
+
+        def ask_here() -> str:
+            body = {"question": "is it free?"}
+            reply = client.post("/admin/help", json=body, auth=OPERATOR, headers=FROM_PAGE)
+            return str(reply.json()["kind"])
+
+        for _ in range(6):
+            assert ask_here() == "answer"
+        keys = [headers["authorization"] for _, headers, _ in provider.requests]
+        assert keys == ["Bearer secret-key"] + ["Bearer own-key"] * 6
+
+        seen = data()
+        assert [(q["question"], q["reason"]) for q in seen["questions"]] == [
+            ("is it free?", "limit"),
+            ("how is the weather?", "not_found"),
+        ]
+        use = {(u["channel"], u["result"]): (u["questions"], u["usd"]) for u in seen["days"]["1"]}
+        assert use[("web", "not_found")] == (1, 0.0002) and use[("web", "limit")] == (1, 0)
+        assert use[("admin", "answer")] == (6, pytest.approx(0.0012))
+
+        off = client.post("/admin/switch", json={"on": False}, auth=OPERATOR, headers=FROM_PAGE)
+        assert off.json() == {"on": False} and data()["on"] is False
+        assert client.post("/help", json={"question": "is it free?"}).json()["reason"] == "off"
+        assert len(provider.requests) == 7
+        assert ask_here() == "answer"  # to try it first
+    with help_app(settings, provider.url, admin_password=SecretStr(PASSWORD)) as client:
+        assert data_on(client) is False  # also after a restart
+
+
+def data_on(client: TestClient) -> bool:
+    return bool(client.get("/admin/data", auth=OPERATOR).json()["on"])

@@ -25,6 +25,17 @@ def product_id(settings: Settings) -> str:
     return re.sub(r"[^a-z0-9]+", "-", settings.product_name.lower()).strip("-")
 
 
+# The pages of the site by address, and the files they use.
+PAGE_FILES = {
+    "/": "index.html",
+    "/architecture": "how.html",
+    "/development": "story.html",
+    "/integrations": "connect.html",
+    "/performance": "status.html",
+    "/site.css": "site.css",
+    "/theme.js": "theme.js",
+    "/help.js": "help.js",
+}
 MEDIA_TYPES = {"svg": "image/svg+xml", "png": "image/png", "ico": "image/x-icon"}
 
 
@@ -65,8 +76,8 @@ def logo(name: str) -> str:
 
 
 def head(page: str, path: str, settings: Settings) -> str:
-    """The theme, the icons, and what another site or a chat shows when someone shares a link
-    to this page: its own title and description, and a picture."""
+    """The theme, the help chat, the icons, and what another site shows when someone shares a
+    link to this page: its own title and description, and a picture."""
     title = re.search(r"<title>(.*?)</title>", page)
     description = re.search(r'<meta name="description" content="(.*?)">', page)
     site = escape(settings.site_url.rstrip("/"))
@@ -86,6 +97,7 @@ def head(page: str, path: str, settings: Settings) -> str:
         }
     lines = [
         '<script src="/theme.js"></script>',
+        help_chat(settings),
         '<link rel="icon" href="/favicon.ico" sizes="32x32">',
         '<link rel="icon" href="/brand/icon.svg" type="image/svg+xml">',
         '<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">',
@@ -94,6 +106,16 @@ def head(page: str, path: str, settings: Settings) -> str:
         '<meta name="twitter:card" content="summary_large_image">',
     ]
     return "\n".join(lines)
+
+
+def help_chat(settings: Settings) -> str:
+    """The script of the help chat, which every page has. `outside`: a model of another
+    provider writes the answers, which the visitor is told."""
+    outside = "yes" if settings.help_api_key.get_secret_value().strip() else ""
+    return (
+        f'<script src="/help.js" data-name="{escape(settings.help_name)}"'
+        f' data-product="{escape(settings.product_name)}" data-outside="{outside}"></script>'
+    )
 
 
 def manifest(settings: Settings) -> dict[str, object]:
@@ -132,3 +154,12 @@ def render(page: str, settings: Settings, path: str = "/") -> str:
     for key, value in values.items():
         page = page.replace("{{" + key + "}}", value)
     return page
+
+
+def site_pages(settings: Settings) -> dict[str, str]:
+    """Each file of PAGE_FILES by its address, as served."""
+    static = files("finsight") / "static"
+    return {
+        path: render((static / name).read_text(encoding="utf-8"), settings, path)
+        for path, name in PAGE_FILES.items()
+    }

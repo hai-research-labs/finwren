@@ -9,6 +9,85 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The chat did not say that a report had been added
+
+**Found by** a visitor who added Yum Brands, switched to another window, and saw no sign of it on return.
+**Symptom.** Only a small line beside the form said "Ready". After a reload or a visit to another page even that was
+gone, although the server had added the report.
+**Cause.** The page asked the server for the state only while it stayed open, and kept nothing about it.
+**Change.** The tab remembers the reports it asked for and goes on waiting after a reload, on return from another page and
+after "New chat". The chat then says that the report is ready, with four questions to click, or why it failed. If a
+question was waiting for the report, only that question is offered. The four questions ask for figures that nearly every
+company files; an operating margin is not among them, because banks have none.
+**A fault found by the test.** The report was first remembered after the server's reply, so a reload within that moment
+lost it. It is now remembered before the request.
+**Main page.** The paragraph of limitations and the five blocks at the top are gone, because the help chat and the
+Architecture page say the same. One line stays: "Not investment advice. Check answers that are not SEC verified."
+**Limits.** The memory belongs to the tab. A visitor who closes it is not told.
+**Tests.** `test_the_chat_says_when_a_report_is_ready_and_offers_questions`,
+`test_a_visitor_who_leaves_while_a_report_loads_is_told_on_return`, `test_two_reports_asked_for_in_a_row_are_both_reported`,
+`test_a_report_that_fails_is_reported_in_the_chat_also_after_a_reload`,
+`test_a_question_that_waits_for_a_report_is_kept_over_a_reload`, `test_the_page_holds_only_what_is_needed_to_ask`.
+
+## 2026-12-30 · Design: a help chat that can only repeat our own pages
+
+**Need.** Visitors ask what the product is, why a question was declined, and how it was built. The answers
+exist, but on five pages and in three documents (issue #138). The chat page lists limits at the bottom that few read.
+**Decision.** A second, small chat with work of its own. A large model of an outside provider writes the
+answers, because the small model on our server answers one question at a time and was trained to read annual
+reports. The model is a setting, with a second one for when the first is down.
+**What holds it.** Code, not trust in the model:
+- The search reads the pages as they are served, so the help and the pages cannot disagree. Short answers to common
+  questions are in one file, `help/guide.md`.
+- The model sees the guide and at most five more sections, and must cite them. An answer without a valid citation, or with a number or a
+  web address that the sections do not hold, is not shown.
+- A question about a company's figures goes to the main chat, where figures are checked.
+- Without a key, at a limit, or when the provider is down, the visitor gets the matching sections.
+**Search.** By keywords, with a short list of what visitors say ("price", "login", "llm"). A few hundred short texts
+whose words we know need no embeddings. For 26 everyday questions
+the right section is among the first four, but they were written together with the guide. Of 37 questions written later,
+the search missed three common ones, such as "how can i report a mistake". The guide is short, so the model now always
+gets all of it, and the search chooses only among the pages and documents. The questions of `docs/help-questions.tsv`
+test the written answers (`scripts/eval_help.py`), with the real model.
+**First run with the real model** (Claude Haiku 5.5): 48 of 50 as wanted, 5 of 5 follow-ups, and all 50 answers were read
+against the pages. No made-up fact was found. Wrong were: "can it compare apple and microsoft side by side" and "does it
+know share prices" went to the main chat, because the rule for the model did not tell a question about a company from one
+about what the product can do. Weak were: the reason for the model ("why not a bigger one?") and what happens after a
+broken release, which only long texts held, and "the sections" as a word that no visitor understands. The rule now names
+the difference, the guide has a part on each of the two subjects, and the log is no longer offered when nothing was found
+("what is your phone number" had led to an entry on Adobe).
+**Second run and a visitor's test.** One answer was now false: "Yes, FinWren can compare two companies side by side". It
+came from an entry of this log on how such questions are recognized, and the log tells what happened on a date, not what
+the product can do today. Its parts are now marked as history, and the other sections are right when they differ. A
+question about the measured accuracy got no number, because the guide only pointed to the Performance page; it now
+holds the main results, and a test compares them with the README. A follow-up that asked for a summary of that answer
+got one of the whole product, because the search saw only those words; it now also searches with the question before. Both
+were added to the test questions. "The sections", which the model still wrote once, is replaced in code.
+**Third run:** 51 of 52, all answers read, none false. The one that failed began with "Section 8 gives the usual reasons":
+the check read 8 as a number without a source and held the answer back. The rule now names that wording. A visitor's
+"tell me in %" was held back for a similar reason: the shares were right, but no page stated them. The guide now gives
+each result with its share, a test calculates them again, and the question is the 53rd of the test. The name stood twice at
+the top of the main page, so the heading is now what the product does, with the bird.
+**The window.** One script adds it to every page, at the bottom right, where the open window lies over the
+list of companies and not over the conversation. Its conversation is its own and stays when the
+visitor changes the page. A question about a company can be handed to the main chat with one click, and is never asked
+there without it. On small screens the button leaves while a visitor types in the main chat. A browser test found that it came
+back too early: a tap on "New chat", which was below it then, ended the typing, and the button returned under the finger and took the tap. It now
+waits half a second.
+**The operator's page.** `/admin` shows what visitors asked, what the pages did not answer, and what it cost. It has a
+switch for the written answers and a chat without a limit of questions, with a key of its own so that trying things out
+does not use up the visitors' budget. It exists only when a password is set (`FINSIGHT_ADMIN_PASSWORD`), stops an address
+after ten wrong ones, and no page links to it. The password is checked in the app and not in Caddy, so staging and live
+work alike and the server's configuration stays as it is. Changes need a header that another site cannot send.
+**Storage.** The meter counts the large model's tokens and what the provider charged, apart from our own model.
+The text of help questions is kept for 30 days to see what the pages do not answer, and goes with `DELETE /me`.
+**Limits.** The check compares numbers and addresses, not the meaning of a sentence.
+**Tests.** `unit/help/test_bot.py`, `unit/help/test_sections.py`, `test_the_help_chat_answers_from_the_pages_and_is_metered`,
+`test_the_limits_of_the_help_chat`, `test_the_help_chat_works_without_a_key_a_provider_or_the_database`,
+`browser/test_help_chat.py`, `unit/evals/test_help_chat.py`,
+`test_the_operators_page_needs_the_password`, `test_the_operator_sees_the_questions_and_asks_without_a_limit`,
+`browser/test_admin_page.py`.
+
 ## 2026-12-30 · The average number of shares was averaged once more
 
 **Found.** An audit of staging: Coca-Cola's "average diluted shares outstanding in 2022".

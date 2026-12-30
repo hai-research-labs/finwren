@@ -64,6 +64,9 @@ WORKDIR /app
 
 COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --from=weights --chown=app:app /weights /weights
+# What the help chat answers from, besides the pages of the site.
+COPY README.md /app/about/
+COPY docs/product.md docs/data.md docs/engineering-log.md /app/about/docs/
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \
@@ -76,6 +79,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     FINSIGHT_PROMPT_FORMAT=gemma4 \
     FINSIGHT_ANSWER_FORMAT=show_work \
     FINSIGHT_LIBRARY_DIR=/weights/index \
+    FINSIGHT_HELP_DIR=/app/about \
     FINSIGHT_METRICS_FILE=/app/state/metrics.json \
     FINSIGHT_DATABASE_FILE=/app/state/finsight.db
 

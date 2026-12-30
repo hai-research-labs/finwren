@@ -93,7 +93,9 @@ def test_every_page_has_the_logo_the_icons_and_a_picture_for_shared_links(
         assert shared["og:image"] == "https://finwren.yogasuhas.com/brand/share.png"
         assert 'src="/brand/logo.svg"' in text
         used = set(re.findall(r'"(/(?:brand/|theme|favicon|site\.web)[^"]*)"', text))
-        assert len(used) == 7, used
+        bird = {"/brand/bird.svg", "/brand/bird-dark.svg"}  # beside the name on the main page
+        assert bird <= used if path == "/" else not bird & used
+        assert len(used - bird) == 7, used
         for address in used:
             assert site.get(address).status_code == 200, address
 

@@ -13,9 +13,11 @@ from finsight.config import Settings
 from finsight.llm import (
     DecodingParams,
     FakeLLM,
+    Generation,
     LlamaCppLLM,
     LlamaServerLLM,
     OllamaLLM,
+    OpenRouterLLM,
     Stopped,
     build_llm,
     stop_signal,
@@ -248,3 +250,70 @@ def test_a_model_server_that_is_down_is_an_error_not_a_stop(stop: threading.Even
     for llm in (LlamaServerLLM(url, "m"), OllamaLLM(url, "m")):
         with pytest.raises(httpx.ConnectError):
             llm.generate(build_messages("Q", ["p"]), DecodingParams())
+
+
+def _openrouter(status: int, body: dict[str, Any]) -> tuple[OpenRouterLLM, list[httpx.Request]]:
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(status, json=body)
+
+    llm = OpenRouterLLM("key", ["a/first", "b/second"], base_url="http://test/v1")
+    headers = llm._client.headers
+    llm._client = httpx.Client(
+        base_url="http://test/v1", headers=headers, transport=httpx.MockTransport(handler)
+    )
+    return llm, seen
+
+
+def test_openrouter_request_and_what_it_charged() -> None:
+    body = {
+        "model": "b/second",
+        "choices": [{"message": {"content": " Yes. [1] "}}],
+        "usage": {"prompt_tokens": 900, "completion_tokens": 20, "cost": 0.0001},
+    }
+    llm, seen = _openrouter(200, body)
+    got = llm.generate([{"role": "user", "content": "Q"}], DecodingParams(max_new_tokens=50))
+    assert got == Generation("Yes. [1]", "openrouter:b/second", 900, 20, 0.0001)
+    sent = json.loads(seen[0].content)
+    assert str(seen[0].url) == "http://test/v1/chat/completions"
+    assert seen[0].headers["authorization"] == "Bearer key"
+    assert sent["models"] == ["a/first", "b/second"] and sent["max_tokens"] == 50
+    assert sent["provider"] == {"data_collection": "deny"}
+    assert llm.name == "openrouter:a/first"
+
+
+@pytest.mark.parametrize(
+    ("status", "body", "error"),
+    [
+        (402, {"error": {"message": "no credit"}}, httpx.HTTPStatusError),
+        (403, {"error": {"message": "key limit"}}, httpx.HTTPStatusError),
+        (200, {"error": {"message": "provider down"}}, RuntimeError),
+        (200, {"choices": []}, IndexError),
+    ],
+)
+def test_openrouter_without_an_answer_is_an_error(
+    status: int, body: dict[str, Any], error: type[Exception]
+) -> None:
+    llm, _ = _openrouter(status, body)
+    with pytest.raises(error):
+        llm.generate([{"role": "user", "content": "Q"}], DecodingParams())
+
+
+def test_openrouter_needs_a_model_and_survives_missing_counts() -> None:
+    with pytest.raises(ValueError, match="at least one model"):
+        OpenRouterLLM("key", [])
+    llm, _ = _openrouter(200, {"choices": [{"message": {"content": None}}]})
+    got = llm.generate([{"role": "user", "content": "Q"}], DecodingParams())
+    assert (got.text, got.prompt_tokens, got.cost_usd) == ("", None, None)
+
+
+def test_the_key_is_sent_also_when_a_question_can_be_stopped(stop: threading.Event) -> None:
+    def answer(_: dict[str, Any]) -> dict[str, Any]:
+        return {"choices": [{"message": {"content": "ok"}}]}
+
+    with ModelServer(answer=answer) as server:
+        llm = OpenRouterLLM("key", ["m"], base_url=server.url)
+        assert llm.generate([{"role": "user", "content": "Q"}], DecodingParams()).text == "ok"
+        assert server.requests[0][1]["authorization"] == "Bearer key"

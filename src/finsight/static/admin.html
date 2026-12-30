@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>{{product}} · help chat, for the operator</title>
+<script src="/theme.js"></script>
+<link rel="icon" href="/brand/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/site.css">
+<style>
+  main.wrap { padding-top:20px; padding-bottom:40px; }
+  h1 { font-size:24px; margin:0 0 4px; }
+  h2 { font-size:17px; margin:26px 0 8px; }
+  .lead, .small { color:var(--muted); margin:0 0 10px; }
+  .small { font-size:13px; }
+  .bar { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
+  .btn { font:inherit; font-weight:600; font-size:14px; padding:8px 14px; border:1px solid var(--accent); border-radius:9px; background:var(--card); color:var(--accent); cursor:pointer; }
+  .btn.main { background:var(--accent); color:var(--on-accent); }
+  .btn[aria-pressed="true"] { background:var(--accent-soft); }
+  .btn:disabled { opacity:.5; }
+  .scroll { overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; font-size:13.5px; background:var(--card); }
+  th, td { padding:7px 10px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line); }
+  th { font-size:12px; color:var(--muted); }
+  td.n, th.n { text-align:right; font-variant-numeric:tabular-nums; }
+  td p { margin:4px 0 0; color:var(--muted); white-space:pre-wrap; }
+  .when { white-space:nowrap; }
+  form.ask { display:flex; gap:8px; }
+  form.ask input { flex:1; min-width:0; font:inherit; color:var(--fg); background:var(--card); padding:9px 11px; border:1px solid var(--line); border-radius:9px; }
+  #answer { margin-top:10px; white-space:pre-wrap; }
+</style>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/">{{logo}}</a>
+  <select id="theme" aria-label="Theme" title="Theme">
+    <option value="">System</option><option value="light">Light</option><option value="dark">Dark</option>
+  </select>
+</div></header>
+<main class="wrap">
+  <h1>Help chat</h1>
+  <p class="lead">What visitors ask, what the pages do not answer yet, and what it costs. This page is for the operator.</p>
+  <div class="bar card">
+    <span id="state">Loading &hellip;</span>
+    <button class="btn" id="switch" type="button" disabled></button>
+  </div>
+
+  <h2>Use</h2>
+  <div class="scroll"><table><thead><tr><th>Result</th><th class="n">24 hours</th><th class="n">7 days</th><th class="n">30 days</th></tr></thead><tbody id="use"></tbody></table></div>
+  <p class="small">The cost is what the provider reported for each answer. Your own questions on this page are counted apart.</p>
+
+  <h2>Ask without a limit</h2>
+  <form class="ask" id="ask"><input id="question" maxlength="500" autocomplete="off" aria-label="Your question"><button class="btn main" id="send">Send</button><button class="btn" id="clear" type="button">Clear</button></form>
+  <div id="answer" class="card" aria-live="polite" hidden></div>
+
+  <h2>Questions of visitors</h2>
+  <div class="bar"><button class="btn" id="open" type="button" aria-pressed="false">Only without an answer</button><span class="small" id="count"></span></div>
+  <div class="scroll"><table><thead><tr><th>Time</th><th>Question and answer</th><th>Result</th></tr></thead><tbody id="list"></tbody></table></div>
+</main>
+<script>
+  "use strict";
+  // Everything a visitor or the model wrote is inserted as text, never as HTML.
+  const RESULTS = {
+    answer: "Answered", main_chat: "Sent to the main chat", not_found: "Not on our pages",
+    unchecked: "Answer withheld: not supported", limit: "Over the limit", off: "Switched off or no key",
+    busy: "Model not available", prompt_injection: "Declined: changed rules", investment_advice: "Declined: advice",
+    rate_limited: "Turned away: too many a minute", failed: "Failed",
+  };
+  const NO_ANSWER = new Set(["not_found", "unchecked", "busy"]);
+  const $ = (id) => document.getElementById(id);
+  let data = null, onlyOpen = false, items = [];
+  function cell(tag, text, cls) {
+    const e = document.createElement(tag);
+    e.textContent = text;
+    if (cls) e.className = cls;
+    return e;
+  }
+  async function call(path, body) {
+    const res = await fetch(path, body === undefined ? {} : {
+      method: "POST", headers: { "Content-Type": "application/json", "X-Admin": "1" }, body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return res.json();
+  }
+  function draw() {
+    $("state").textContent = data.model === null ? "No key is set, so visitors get the matching sections of our pages."
+      : data.on ? "Written answers are on (" + data.model + ")." : "Written answers are off. Visitors get the matching sections of our pages.";
+    $("switch").textContent = data.on ? "Switch off" : "Switch on";
+    $("switch").disabled = data.model === null;
+    const rows = {}, cost = { visitors: {}, admin: {} };
+    for (const [days, uses] of Object.entries(data.days)) for (const u of uses) {
+      const mine = u.channel === "admin";
+      if (!mine) (rows[u.result] = rows[u.result] || {})[days] = ((rows[u.result] || {})[days] || 0) + u.questions;
+      const c = cost[mine ? "admin" : "visitors"];
+      c[days] = (c[days] || 0) + u.usd;
+    }
+    const line = (name, of) => {
+      const tr = document.createElement("tr");
+      tr.append(cell("td", name), ...["1", "7", "30"].map((d) => cell("td", of(d), "n")));
+      return tr;
+    };
+    const names = Object.keys(rows).sort((a, b) => (rows[b][30] || 0) - (rows[a][30] || 0));
+    $("use").replaceChildren(
+      line("All questions of visitors", (d) => String(names.reduce((n, r) => n + (rows[r][d] || 0), 0))),
+      ...names.map((r) => line(RESULTS[r] || r, (d) => String(rows[r][d] || 0))),
+      line("Cost of visitors' questions", (d) => "$" + (cost.visitors[d] || 0).toFixed(4)),
+      line("Cost of your questions here", (d) => "$" + (cost.admin[d] || 0).toFixed(4)));
+    const shown = data.questions.filter((q) => !onlyOpen || NO_ANSWER.has(q.reason));
+    $("count").textContent = shown.length + (shown.length === 1 ? " question" : " questions");
+    $("list").replaceChildren(...shown.map((q) => {
+      const tr = document.createElement("tr");
+      const td = cell("td", q.question);
+      td.append(cell("p", q.answer + (q.links ? "\n" + q.links : "")));
+      tr.append(cell("td", new Date(q.at * 1000).toLocaleString(), "when"), td, cell("td", RESULTS[q.reason || q.kind] || q.kind));
+      return tr;
+    }));
+  }
+  async function load() {
+    try { data = await call("/admin/data"); draw(); } catch (e) { $("state").textContent = "Could not load: " + e.message; }
+  }
+  $("switch").addEventListener("click", async () => {
+    $("switch").disabled = true;
+    try { await call("/admin/switch", { on: !data.on }); } catch (e) {}
+    load();
+  });
+  $("open").addEventListener("click", () => {
+    onlyOpen = !onlyOpen;
+    $("open").setAttribute("aria-pressed", String(onlyOpen));
+    if (data) draw();
+  });
+  $("clear").addEventListener("click", () => { items = []; $("answer").hidden = true; });
+  $("ask").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const question = $("question").value.trim();
+    if (question.length < 2 || $("send").disabled) return;
+    $("send").disabled = true;
+    $("answer").hidden = false;
+    $("answer").textContent = "Looking at our pages …";
+    try {
+      const last = items.at(-1);
+      const reply = await call("/admin/help", {
+        question, previous: items.slice(-3).map((i) => i.question),
+        last_answer: last && last.reply.kind === "answer" ? last.reply.text.slice(0, 2000) : "",
+      });
+      items.push({ question, reply });
+      const links = reply.links.map((l, i) => (i + 1) + ". " + l.title + ": " + l.url).join("\n");
+      $("answer").textContent = question + "\n\n" + reply.text + (links ? "\n\n" + links : "") + "\n\n" + (RESULTS[reply.reason || reply.kind] || reply.kind);
+      $("question").value = "";
+    } catch (err) {
+      $("answer").textContent = "This did not work: " + err.message;
+    }
+    $("send").disabled = false;
+    load();
+  });
+  load();
+</script>
+</body>
+</html>

@@ -9,7 +9,7 @@ import select
 import socket
 import sys
 import threading
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
@@ -59,24 +59,32 @@ CHUNKS = [
 
 class ModelServer:
     """Stands in for llama.cpp's server. With `hold` cleared it works until it may answer or the
-    connection is closed, which is what a Stop does; `given_up` counts those."""
+    connection is closed, which is what a Stop does; `given_up` counts those. With `answer` it
+    stands in for another provider: it makes the reply from the request, both as JSON."""
 
-    def __init__(self, reply: str) -> None:
+    def __init__(
+        self, reply: str = "", answer: Callable[[dict[str, Any]], dict[str, Any]] | None = None
+    ) -> None:
         self.hold, self.began = threading.Event(), threading.Event()
         self.hold.set()
         self.given_up = 0
+        self.requests: list[tuple[str, dict[str, str], dict[str, Any]]] = []
         outer = self
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self) -> None:
-                self.rfile.read(int(self.headers["Content-Length"]))
+                body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+                outer.requests.append(
+                    (self.path, {k.lower(): v for k, v in self.headers.items()}, body)
+                )
                 outer.began.set()
                 while not outer.hold.wait(0.02):
                     readable, _, _ = select.select([self.connection], [], [], 0)
                     if readable and not self.connection.recv(1, socket.MSG_PEEK):
                         outer.given_up += 1
                         return
-                data = json.dumps({"content": reply, "tokens_evaluated": 9, "tokens_predicted": 3})
+                own = {"content": reply, "tokens_evaluated": 9, "tokens_predicted": 3}
+                data = json.dumps(answer(body) if answer else own)
                 self.send_response(200)
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()

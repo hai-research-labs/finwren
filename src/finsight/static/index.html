@@ -11,18 +11,16 @@
   body { min-height:100vh; display:flex; flex-direction:column; }
   main { flex:1; }
   .intro { padding:22px 0 4px; }
-  .intro h1 { font-size:26px; line-height:1.25; letter-spacing:-.02em; margin:0 0 8px; }
+  .intro h1 { display:flex; align-items:center; gap:12px; font-size:26px; line-height:1.25; letter-spacing:-.02em; margin:0 0 8px; }
+  .intro h1 img { height:40px; width:auto; }
+  .intro h1 .dark, [data-theme="dark"] .intro h1 .light { display:none; }
+  [data-theme="dark"] .intro h1 .dark { display:inline; }
   .intro p { color:var(--muted); margin:0 0 6px; max-width:860px; }
   .intro p b { color:var(--fg); font-weight:600; }
-  .intro .tagline { color:var(--head); font-size:19px; font-weight:600; margin:0 0 6px; }
   .stats { list-style:none; margin:14px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; }
   .stats li { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:10px 14px; font-size:12.5px; color:var(--muted); line-height:1.4; }
   .statnote { font-size:12.5px; margin:8px 0 0 !important; }
   .stats b { display:block; color:var(--accent); font-size:22px; letter-spacing:-.01em; margin-bottom:2px; }
-  /* What the service offers: plain information blocks, not controls. */
-  .features { list-style:none; margin:14px 0 0; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(190px, 1fr)); gap:10px; }
-  .features li { border-left:3px solid var(--accent); padding:2px 12px 2px 12px; font-size:13px; color:var(--muted); line-height:1.45; }
-  .features b { display:block; color:var(--fg); font-size:14px; margin-bottom:2px; }
 
   .app { display:grid; grid-template-columns:minmax(0, 1fr) 300px; gap:16px; margin:16px 0 4px; align-items:start; }
   .panel { background:var(--card); border:1px solid var(--line); border-radius:14px; }
@@ -180,16 +178,8 @@
 
 <main class="wrap">
   <section class="intro">
-    <h1>{{product}}</h1>
-    <p class="tagline">Answers from SEC filings you can verify.</p>
+    <h1><img class="light" src="/brand/bird.svg" alt=""><img class="dark" src="/brand/bird-dark.svg" alt="">Answers from SEC filings you can verify.</h1>
     <p>Ask about any US public company's annual report (Form 10-K, filed with the SEC).</p>
-    <ul class="features" aria-label="What {{product}} offers">
-      <li><b>Source quoted</b>Each answer shows the passage of the 10-K it was read from.</li>
-      <li><b>Calculations shown</b>A ratio or growth rate lists the reported values and the formula used.</li>
-      <li><b>Clear labels</b>Each answer says whether it matches the company's SEC data. One that fails a check is withheld.</li>
-      <li><b>Any US company</b>Add a company by its stock ticker; multi-year data comes directly from SEC filings.</li>
-      <li><b>For AI assistants</b>Other AI tools can use the same service through the <a href="/integrations">Model Context Protocol (MCP)</a>.</li>
-    </ul>
   </section>
 
   <div class="app">
@@ -247,7 +237,7 @@
 
 <footer>
   <div class="wrap">
-    <p><b>Limitations.</b> Only annual reports (10-K) of US listed companies are used, so quarterly results, news and share prices are not covered. One report covers at most three fiscal years. {{product}} is built for figures; descriptive questions, such as risk factors, are often declined. The search sometimes misses the right passage, and then the question is declined. A standard figure is compared with the company's SEC data; any other answer is labelled “not SEC verified”, so please check its source passage. The 20 most recently added companies are kept; older additions are removed. Nothing here is investment advice.</p>
+    <p>Not investment advice. Check answers that are not SEC verified.</p>
     <p>{{product}}, an independent project by Yoga Suhas &middot; <a href="{{repo_url}}">Source code</a></p>
   </div>
 </footer>
@@ -271,8 +261,10 @@
   const STORE = "finsight.chat.v1";
   // `previous`: the last question as it was understood, for one that leaves out the company,
   // the item or the year ("and in 2024?").
-  let chat = { items: [], pending: null, previous: null };
+  // `adding`: the reports asked for that are not ready yet, so that the chat can say when they are.
+  let chat = { items: [], pending: null, previous: null, adding: [] };
   try { chat = JSON.parse(sessionStorage.getItem(STORE)) || chat; } catch (e) {}
+  chat.adding = chat.adding || [];  // a chat kept by the release before
   let cleared = false;  // by "New chat": an answer still under way must not bring the chat back
   function save() {
     if (cleared) return;
@@ -284,6 +276,9 @@
     stopAsking();
     cleared = true;
     sessionStorage.removeItem(STORE);
+    if (chat.adding.length) {
+      sessionStorage.setItem(STORE, JSON.stringify({ items: [], pending: null, previous: null, adding: chat.adding }));
+    }
     location.reload();
   });
 
@@ -385,38 +380,105 @@
     return canLoad;
   }).catch(() => false);
 
+  const POLL_MS = 2500, LONGEST_MS = 300000;  // a report usually takes one or two minutes
+
+  // Asks for the state of a report until it is ready or has failed. `job` is {ticker, year, since}.
+  async function untilLoaded(job, say = () => {}) {
+    const url = "/companies/" + encodeURIComponent(job.ticker) + (job.year ? "?fiscal_year=" + job.year : "");
+    do {
+      await new Promise(r => setTimeout(r, POLL_MS));
+      const res = await fetch(url);
+      if (!res.ok) return { state: "failed", message: "The server has no request for it. Please add it again." };
+      const st = await res.json();
+      if (st.state === "ready" || st.state === "failed") return st;
+      say(st.message + "\u2026");
+    } while (Date.now() - job.since < LONGEST_MS);
+    return { state: "failed", message: "This is taking longer than expected. Please check again later." };
+  }
+
+  function noLongerAdding(job) {
+    chat.adding = chat.adding.filter((j) => j !== job);
+    save();
+  }
+
+  // After a reload or a visit to another page: goes on waiting for the reports of this tab.
+  async function resumeAdding(job) {
+    try {
+      const st = await untilLoaded(job);
+      noLongerAdding(job);
+      tellInChat(st, job);
+    } catch (err) {
+      if (!leaving) noLongerAdding(job);
+    }
+  }
+
+  // What the chat says about a report that was asked for. `job.waiting` is the question that
+  // the report was needed for.
+  function tellInChat(st, job) {
+    if (st.state === "ready") {
+      addedMessage({ company: displayName(st.company), year: st.fiscal_year, waiting: job.waiting || null });
+      loadLibrary();
+    } else {
+      const what = job.ticker + (job.year ? ", fiscal " + job.year : "");
+      bubble(what + " could not be added. " + st.message, "refused", "Not added");
+    }
+  }
+
+  // Questions that nearly every annual report answers. A bank has no operating margin, for example.
+  function firstQuestions(company, year) {
+    return [
+      "What was " + company + "'s total revenue in fiscal " + year + "?",
+      "What was " + company + "'s net income in fiscal " + year + "?",
+      company + "'s net income from " + (year - 2) + " to " + year,
+      "What were " + company + "'s total assets in fiscal " + year + "?",
+    ];
+  }
+
+  function addedMessage(item) {
+    if (!replaying) { chat.items.push({ t: "r", ...item }); save(); }
+    const div = el("div", "msg added");
+    div.appendChild(el("div", "label", "Report ready"));
+    div.appendChild(el("div", "text", "You can now ask about " + item.company + ", fiscal " + item.year + "."
+      + (item.waiting ? " Your question is still open:" : " Some questions to start with:")));
+    const row = el("div", "choices");
+    for (const text of item.waiting ? [item.waiting] : firstQuestions(item.company, item.year)) {
+      const chip = el("button", "chip", text);
+      chip.type = "button";
+      chip.addEventListener("click", () => {
+        if (!ctxwrap.hidden) ctxtoggle.click();  // it is about the report, not about pasted text
+        prefill(text);
+        if (!send.disabled) form.requestSubmit();
+      });
+      row.appendChild(chip);
+    }
+    div.appendChild(row);
+    return addMsg(div);
+  }
+
   // `questionFor(ticker)`: the question that waits for this company's report, if any.
   function tickerLoader(formEl, inputEl, yearEl, buttonEl, statusEl, questionFor = () => null) {
     function say(text, cls) {
       statusEl.className = "addstatus" + (cls ? " " + cls : "");
       statusEl.textContent = text;
     }
-    function ready(st) {
+    function finished(st, job) {
+      if (st.state === "failed") {
+        say(st.message, "bad");
+        if (!job.waiting) tellInChat(st, job);
+        return;
+      }
       say("Ready: " + displayName(st.company) + ", fiscal " + st.fiscal_year + ". ", "ok");
       const go = el("button", "linkbtn", "Ask about it");
       go.type = "button";
       go.addEventListener("click", () => {
-        const waiting = questionFor(st.ticker);
-        prefill(waiting || "What was " + displayName(st.company) + "'s total revenue in fiscal " + st.fiscal_year + "?");
-        if (waiting && !send.disabled) form.requestSubmit();
+        prefill(job.waiting || firstQuestions(displayName(st.company), st.fiscal_year)[0]);
+        if (job.waiting && !send.disabled) form.requestSubmit();
       });
       statusEl.appendChild(go);
       // Show the new company in the list rather than leave it somewhere in A-Z order.
       filterEl.value = st.ticker;
-      loadLibrary();
-    }
-    async function poll(ticker, year) {
-      const url = "/companies/" + encodeURIComponent(ticker) + (year ? "?fiscal_year=" + year : "");
-      for (let i = 0; i < 120; i++) {
-        await new Promise(r => setTimeout(r, 2500));
-        const res = await fetch(url);
-        if (!res.ok) break;
-        const st = await res.json();
-        if (st.state === "ready") return ready(st);
-        if (st.state === "failed") return say(st.message, "bad");
-        say(st.message + "\u2026");
-      }
-      say("This is taking longer than expected. Please check again later.", "bad");
+      // The form in the chat that a question waits in says it all.
+      if (job.waiting) loadLibrary(); else tellInChat(st, job);
     }
     formEl.addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -427,20 +489,31 @@
       if (yearText && !(/^\d{4}$/.test(yearText) && year >= 2001 && year <= new Date().getFullYear() + 1)) {
         return say("The year should look like 2022 (reports from 2001 on).", "bad");
       }
+      const job = { ticker, year, since: Date.now(), waiting: questionFor(ticker) };
       buttonEl.disabled = true;
       say("Starting\u2026");
+      chat.adding.push(job);  // before the request, since the visitor may leave at any time
+      save();
       try {
         const res = await fetch("/companies", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(year ? { ticker, fiscal_year: year } : { ticker }),
         });
-        const st = await res.json().catch(() => ({}));
-        if (!res.ok) return say(typeof st.detail === "string" ? st.detail : "Could not start.", "bad");
-        if (st.state === "ready") return ready(st);
-        say(st.message + "\u2026");
-        await poll(ticker, year);
+        let st = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          noLongerAdding(job);
+          return say(typeof st.detail === "string" ? st.detail : "Could not start.", "bad");
+        }
+        if (st.state !== "ready" && st.state !== "failed") {
+          say(st.message + "\u2026");
+          st = await untilLoaded(job, say);
+        }
+        noLongerAdding(job);
+        finished(st, job);
       } catch (err) {
+        if (leaving) return;  // the next page of this tab goes on waiting
+        noLongerAdding(job);
         say("Network error. Please try again.", "bad");
       } finally {
         buttonEl.disabled = false;
@@ -1200,6 +1273,7 @@
 
   let leaving = false;
   window.addEventListener("pagehide", () => { leaving = true; });
+  window.addEventListener("pageshow", () => { leaving = false; });  // back by the browser's button
 
   form.addEventListener("submit", (e) => {
     e.preventDefault();
@@ -1216,12 +1290,30 @@
     replaying = true;
     for (const item of chat.items) {
       if (item.t === "a") showAnswer(item.data, item.question, item.hadContext);
+      else if (item.t === "r") addedMessage(item);
       else bubble(item.text, item.cls, item.label || undefined);
     }
     replaying = false;
     showNewest("instant");
   }
+  chat.adding.forEach(resumeAdding);
   if (chat.pending) ask(chat.pending.question, chat.pending.context, chat.pending.since, chat.pending.id);
+
+  // A question about a company that a visitor typed in the help chat (help.js), here or on
+  // another page. While an answer is being written it only waits in the field.
+  const HANDED_OVER = "finsight.ask";
+  function takeOver(question) {
+    try {
+      question = question || sessionStorage.getItem(HANDED_OVER);
+      sessionStorage.removeItem(HANDED_OVER);
+    } catch (e) {}
+    if (!question) return;
+    if (!ctxwrap.hidden) ctxtoggle.click();  // it is about the report, not about pasted text
+    prefill(question);
+    if (!send.disabled) form.requestSubmit();
+  }
+  addEventListener(HANDED_OVER, (e) => takeOver(e.detail));
+  takeOver();
 </script>
 </body>
 </html>

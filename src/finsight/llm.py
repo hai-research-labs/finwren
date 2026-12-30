@@ -29,6 +29,7 @@ class Generation:
     model: str
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    cost_usd: float | None = None  # what the provider charged; None: our own server
 
 
 @dataclass(frozen=True)
@@ -103,7 +104,9 @@ def _post(client: httpx.Client, path: str, body: dict[str, Any]) -> dict[str, An
 async def _post_until(
     stop: threading.Event, client: httpx.Client, path: str, body: dict[str, Any]
 ) -> httpx.Response:
-    async with httpx.AsyncClient(base_url=client.base_url, timeout=client.timeout) as c:
+    async with httpx.AsyncClient(
+        base_url=client.base_url, timeout=client.timeout, headers=client.headers
+    ) as c:
         request = asyncio.ensure_future(c.post(path, json=body))
         while not request.done():
             if stop.is_set():
@@ -278,6 +281,52 @@ class LlamaCppLLM:
             model=self.name,
             prompt_tokens=usage.get("prompt_tokens"),
             completion_tokens=usage.get("completion_tokens"),
+        )
+
+
+class OpenRouterLLM:
+    """A large model of an outside provider, through OpenRouter. `models`: OpenRouter's names,
+    the best first; it uses the next one when the first is down. Another model is another name."""
+
+    def __init__(
+        self,
+        api_key: str,
+        models: Sequence[str],
+        timeout_s: float = 30.0,
+        base_url: str = "https://openrouter.ai/api/v1",
+    ) -> None:
+        if not models:
+            raise ValueError("OpenRouter needs the name of at least one model.")
+        self.name = f"openrouter:{models[0]}"
+        self._models = list(models)
+        self._client = httpx.Client(
+            base_url=base_url, timeout=timeout_s, headers={"Authorization": f"Bearer {api_key}"}
+        )
+
+    def generate(self, messages: Sequence[Message], params: DecodingParams) -> Generation:
+        data = _post(
+            self._client,
+            "/chat/completions",
+            {
+                "models": self._models,
+                "messages": list(messages),
+                "max_tokens": params.max_new_tokens,
+                "temperature": params.temperature,
+                "reasoning": {"enabled": False},  # short answers from given text
+                # Only providers that do not keep or train on what visitors write.
+                "provider": {"data_collection": "deny"},
+            },
+        )
+        if "error" in data:  # it can also come with the status 200
+            raise RuntimeError(f"OpenRouter: {data['error'].get('message', 'no reason given')}")
+        text = str(data["choices"][0]["message"].get("content") or "").strip()
+        usage = data.get("usage") or {}
+        return Generation(
+            text=text,
+            model=f"openrouter:{data.get('model', self._models[0])}",
+            prompt_tokens=usage.get("prompt_tokens"),
+            completion_tokens=usage.get("completion_tokens"),
+            cost_usd=usage.get("cost"),
         )
 
 
