@@ -9,6 +9,16 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A test of the Stop button failed on Windows only
+
+**Found.** The tests that run before a push, on the laptop.
+**Symptom.** `test_a_stopped_question_closes_the_connection_to_the_model` found no closed connection.
+**Cause.** The test pressed Stop after 0.2 seconds. When the first connection takes longer to set up,
+the question is stopped before it is sent, so there is no connection to close. Shown on Linux
+by adding half a second before the connection. The app was right: the model never got the question.
+**Change.** The test presses Stop when the model has begun. The other case has its own test,
+`test_a_question_stopped_before_it_is_sent_never_reaches_the_model`.
+
 ## 2026-12-30 · Texts on the pages were out of date (issue #107)
 
 **Found.** A review of the live and staging pages, compared with the code.
