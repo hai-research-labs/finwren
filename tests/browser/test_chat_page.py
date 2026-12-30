@@ -3,7 +3,10 @@ feature: a control that disappears or stops working then fails the pull request.
 
 from __future__ import annotations
 
+import csv
+import json
 import re
+from pathlib import Path
 
 import pytest
 
@@ -73,6 +76,57 @@ def test_new_chat_works_while_an_answer_is_written(page: Page, site: Site) -> No
     site.model.wait.set()
     page.reload()
     expect(page.locator("#log .msg")).to_have_count(0)
+
+
+def start_slowly(page: Page, site: Site) -> None:
+    site.model.wait.clear()
+    page.locator("#question").fill(SALES)
+    page.locator("#send").click()
+    expect(page.locator(".steps li.active")).to_have_text("Writing the answer")
+
+
+def test_stop_gives_the_question_back_and_the_next_one_works(page: Page, site: Site) -> None:
+    stop = page.get_by_role("button", name="Stop")
+    expect(stop).to_be_hidden()
+    start_slowly(page, site)
+    expect(stop).to_be_in_viewport()
+    expect(page.locator("#send")).to_be_hidden()
+    stop.click()
+    expect(page.locator("#log .msg.refused")).to_contain_text("You stopped this question.")
+    expect(page.locator(".clock")).to_have_count(0)
+    expect(stop).to_be_hidden()
+    expect(page.locator("#question")).to_have_value(SALES)
+    expect(page.locator("#question")).to_be_focused()
+    site.model.wait.set()
+    page.keyboard.press("Enter")
+    expect(page.locator("#log .msg.a")).to_contain_text("383,285")
+    page.reload()
+    expect(page.locator("#log .msg.refused")).to_contain_text("You stopped this question.")
+    expect(page.locator("#log .msg.a")).to_have_count(1)
+
+
+def test_stop_works_after_a_return_and_keeps_what_was_typed(page: Page, site: Site) -> None:
+    start_slowly(page, site)
+    page.goto("/architecture")
+    page.goto("/")
+    expect(page.locator(".clock")).to_be_visible()
+    page.locator("#question").fill("What was Boeing's revenue?")
+    page.locator("#question").press("Enter")  # one question at a time
+    expect(page.locator("#log .q")).to_have_count(1)
+    page.get_by_role("button", name="Stop").click()
+    expect(page.locator("#log .msg.refused")).to_have_count(1)
+    expect(page.locator("#question")).to_have_value("What was Boeing's revenue?")
+    page.reload()  # it is over: the page does not ask it again
+    expect(page.locator("#log .msg.refused")).to_have_count(1)
+    expect(page.locator(".clock")).to_have_count(0)
+
+
+def test_new_chat_stops_the_question(page: Page, site: Site) -> None:
+    start_slowly(page, site)
+    with page.expect_request(lambda r: r.method == "DELETE" and "/ask/" in r.url):
+        page.get_by_role("button", name="New chat").click()
+    expect(page.locator("#log .msg")).to_have_count(0)
+    expect(page.locator("#send")).to_be_enabled()
 
 
 def test_a_follow_up_uses_the_question_before(page: Page) -> None:
@@ -160,8 +214,22 @@ def test_several_years_come_as_a_table_with_links_to_the_reports(page: Page) -> 
     expect(rows.nth(2)).to_contain_text("394,328")
     links = page.locator(".series a")
     expect(links).to_have_count(3)
-    assert (links.first.get_attribute("href") or "").startswith("https://www.sec.gov/Archives/")
+    assert (links.first.get_attribute("href") or "").endswith("/000032019321000106/aapl-2021.htm")
     expect(page.locator(".check.verified")).to_be_visible()
+
+
+def test_a_source_links_to_its_report(page: Page) -> None:
+    for question, summary in (
+        (SALES, "Show the source passage"),
+        ("Apple made up net sales in fiscal 2023", "Show the passage I read"),
+    ):
+        ask(page, question)
+        answer = page.locator("#log .msg").last
+        answer.get_by_text(summary).click()
+        link = answer.get_by_role("link", name="Open the report")
+        expect(link).to_be_visible()
+        assert (link.get_attribute("href") or "").endswith("/000032019323000106/aapl-2023.htm")
+        assert link.get_attribute("target") == "_blank"  # the chat stays open
 
 
 def test_two_figures_for_one_name_say_what_each_one_is(page: Page) -> None:
@@ -198,6 +266,22 @@ def test_a_wrong_figure_is_withheld(page: Page) -> None:
     assert "not shown" in last(page)
 
 
+def test_the_passages_can_be_read_when_no_answer_is_shown(page: Page) -> None:
+    ask(page, "Apple made up net sales in fiscal 2023")
+    answer = page.locator("#log .msg").last
+    answer.get_by_text("Show the passage I read").click()
+    source = answer.locator("details.sources")
+    expect(source.locator(".passage")).to_contain_text("Total net sales were $383,285 million")
+    expect(source).to_contain_text("did not confirm the answer")
+    expect(source.locator("mark")).to_have_count(0)
+    expect(answer.get_by_text("I can answer this question:")).to_be_visible()
+    page.reload()  # the conversation is drawn again
+    expect(page.get_by_text("Show the passage I read")).to_be_visible()
+    page.locator(".choices .chip").last.click()
+    expect(page.locator("#log .msg.a")).to_have_count(1)
+    assert "383,285" in last(page)
+
+
 def test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why(page: Page) -> None:
     ask(page, "How many stores did Apple have in China in fiscal 2023?")
     assert "54" in last(page)
@@ -228,7 +312,7 @@ def test_a_missing_report_can_be_added_from_the_answer(page: Page) -> None:
 def test_a_hopeless_question_says_why_and_offers_what_can_be_asked(page: Page) -> None:
     ask(page, "What was Apple's revenue on Mars in 2023?")
     expect(page.locator(".refused .label").last).to_have_text("Not mentioned")
-    assert 'does not mention "Mars"' in last(page)
+    assert 'I did not find "Mars"' in last(page)
     ask(page, "What will Apple's revenue be in 2060?")
     expect(page.locator(".refused .label").last).to_have_text("Not known yet")
     page.locator(".choices .chip").last.click()
@@ -342,6 +426,112 @@ def test_several_companies_of_one_name_are_offered(page: Page) -> None:
     box.get_by_role("button", name="Add", exact=True).click()
     box.get_by_role("button", name="Ask about it").click()
     expect(page.locator("#question")).to_have_value(re.compile("Tesla, Inc.'s total revenue"))
+
+
+# ---- taking an answer along --------------------------------------------------------------
+
+
+def copied(page: Page) -> str:
+    """What the Copy button of the last answer puts on the clipboard."""
+    page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+    page.locator("#log .msg").last.get_by_role("button", name="Copy").click()
+    expect(page.get_by_role("button", name="Copied")).to_be_visible()
+    return str(page.evaluate("navigator.clipboard.readText()"))
+
+
+def test_a_copied_answer_holds_its_formula_its_source_and_its_check(page: Page) -> None:
+    ask(page, "What share of Apple's sales was research in 2023?")
+    text = copied(page)
+    for line in (
+        "Question: What share of Apple's sales was research in 2023?",
+        "Answer: 7.8%",
+        "  A = Research and development, 2023: $29,915 million",
+        "  B = Total net sales, 2023: $383,285 million",
+        "  A / B * 100 = 7.8%",
+    ):
+        assert line in text.splitlines()
+    assert "Check: Found in the filing, not SEC verified." in text
+    assert re.search(r"^- .+: https://www\.sec\.gov/Archives/\S+\.htm$", text, re.MULTILINE)
+    assert "[Source" not in text and "undefined" not in text and "null" not in text
+    page.reload()
+    assert copied(page) == text
+
+
+def test_a_copied_table_names_the_report_of_each_year(page: Page) -> None:
+    ask(page, SALES)
+    ask(page, "and from 2021 to 2023?")
+    text = copied(page)
+    assert "Interpreted as: " in text and "USD millions" in text
+    assert "FY2022: 394,328" in text and "Check: SEC verified." in text
+    assert len(re.findall(r"^- 10-K filed \d{4}-\d\d-\d\d: https://", text, re.MULTILINE)) == 3
+
+
+def test_copy_works_without_the_clipboard_of_a_secure_page(page: Page) -> None:
+    page.add_init_script("Object.defineProperty(navigator, 'clipboard', {value: undefined})")
+    page.reload()
+    ask(page, SALES)
+    page.locator("#log .msg").last.get_by_role("button", name="Copy").click()
+    expect(page.get_by_role("button", name="Copied")).to_be_visible()
+    page.locator("#question").focus()
+    page.keyboard.press("Control+V")
+    expect(page.locator("#question")).to_have_value(re.compile(r"Question: .+\$383,285 million"))
+
+
+def table(page: Page, folder: Path) -> tuple[str, list[dict[str, str]]]:
+    with page.expect_download() as started:
+        page.locator("#log .msg").last.get_by_role("button", name="Download table").click()
+    file = folder / "table.csv"
+    started.value.save_as(file)
+    with file.open(encoding="utf-8-sig", newline="") as f:
+        return started.value.suggested_filename, list(csv.DictReader(f))
+
+
+def test_the_table_of_several_years_can_be_downloaded(page: Page, tmp_path: Path) -> None:
+    ask(page, SALES)
+    expect(page.get_by_role("button", name="Download table")).to_have_count(0)  # one figure
+    ask(page, "Apple net sales from 2021 to 2023")
+    name, rows = table(page, tmp_path)
+    assert name == "AAPL-total-revenue-2021-2023.csv"
+    assert [r["Fiscal year"] for r in rows] == ["2021", "2022", "2023"]
+    assert rows[1]["Value"] == "394328000000" and rows[1]["Unit"] == "USD"
+    assert rows[1]["10-K filed"] == "2022-11-03"
+    assert rows[1]["Report"].startswith("https://www.sec.gov/")
+
+
+def test_a_table_with_gaps_losses_and_odd_names(page: Page, tmp_path: Path) -> None:
+    """A name must not run as a formula in a spreadsheet, and a gap is not a zero."""
+    company = '=HYPERLINK("http://x","Apple, Inc.")'
+    link = "https://www.sec.gov/Archives/a.htm"
+    year = {"period_end": None, "ratio": None, "note": None, "filed": None, "filing_url": None}
+    points = [
+        {**year, "fiscal_year": 2021, "value_usd": -1234567.5, "filed": "2022-01-02"},
+        {**year, "fiscal_year": 2022, "value_usd": None},
+        {
+            **year,
+            "fiscal_year": 2023,
+            "value_usd": 0,
+            "note": "a\nb",
+            "filed": "2024-01-02",
+            "filing_url": link,
+        },
+    ]
+    series = {"ticker": "AAPL", "company": company, "metric": "net income", "points": points}
+    result = {"answer": "x", "citations": [], "refused": False, "model": "m", "request_id": "r"}
+    result |= {"latency_ms": 1, "verification": "sec_verified", "series": {**series, "unit": "usd"}}
+    body = json.dumps({"result": result}) + "\n"
+    page.route("**/ask/stream", lambda route: route.fulfill(body=body))
+    ask(page, "Apple net income from 2021 to 2023")
+    _, rows = table(page, tmp_path)
+    assert [r["Value"] for r in rows] == ["-1234567.5", "", "0"]
+    assert rows[0]["Company"] == "'" + company and rows[2]["Note"] == "a\nb"
+    text = copied(page)
+    assert "FY2021: -1\nFY2022: not available\nFY2023 (a\nb): 0\n" in text
+    assert text.count("- 10-K filed") == 1  # the only one with a link
+
+
+def test_a_question_without_an_answer_has_nothing_to_copy(page: Page) -> None:
+    ask(page, "Should I buy Apple stock?")
+    expect(page.get_by_role("button", name="Copy")).to_have_count(0)
 
 
 # ---- the page as a whole ----------------------------------------------------------------

@@ -4,8 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import json
+import select
+import socket
 import sys
+import threading
 from collections.abc import Sequence
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 
 import numpy as np
@@ -50,3 +55,44 @@ CHUNKS = [
     Chunk("m1", "MSFT", "MICROSOFT CORP", 2023, "Item 7. MD&A", "Azure cloud revenue grew 29%"),
     Chunk("m2", "MSFT", "MICROSOFT CORP", 2022, "Item 7. MD&A", "Azure cloud revenue grew 40%"),
 ]
+
+
+class ModelServer:
+    """Stands in for llama.cpp's server. With `hold` cleared it works until it may answer or the
+    connection is closed, which is what a Stop does; `given_up` counts those."""
+
+    def __init__(self, reply: str) -> None:
+        self.hold, self.began = threading.Event(), threading.Event()
+        self.hold.set()
+        self.given_up = 0
+        outer = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self) -> None:
+                self.rfile.read(int(self.headers["Content-Length"]))
+                outer.began.set()
+                while not outer.hold.wait(0.02):
+                    readable, _, _ = select.select([self.connection], [], [], 0)
+                    if readable and not self.connection.recv(1, socket.MSG_PEEK):
+                        outer.given_up += 1
+                        return
+                data = json.dumps({"content": reply, "tokens_evaluated": 9, "tokens_predicted": 3})
+                self.send_response(200)
+                self.send_header("Content-Length", str(len(data)))
+                self.end_headers()
+                self.wfile.write(data.encode())
+
+            def log_message(self, format: str, *args: Any) -> None:
+                pass
+
+        self._server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self._server.server_address[1]}"
+        threading.Thread(target=self._server.serve_forever, daemon=True).start()
+
+    def __enter__(self) -> ModelServer:
+        return self
+
+    def __exit__(self, *failure: object) -> None:
+        self.hold.set()
+        self._server.shutdown()
+        self._server.server_close()

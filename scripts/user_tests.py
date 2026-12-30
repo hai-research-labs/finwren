@@ -20,9 +20,11 @@ import os
 import re
 import ssl
 import sys
+import threading
 import time
 import urllib.error
 import urllib.request
+import uuid
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -62,7 +64,7 @@ CASES: tuple[Case, ...] = (
     # --- The same kind of fact, asked the way people type. Figures from the SEC's data.
     Case("phrasing", "What was Boeing Co's total revenue in fiscal 2022?", "verified", "66,608"),
     Case("phrasing", "Nike revenue in fiscal 2022", "verified", "46,710"),  # from the 2023 report
-    Case("phrasing", "What was Johnson & Johnson's revenue in 2022?", "verified", "94,943"),
+    Case("phrasing", "What was Johnson & Johnson's revenue in 2022?", "filed", "94,943"),
     Case("phrasing", "What was General Mills' revenue in 2022?", "filed", "18,99"),
     Case("phrasing", "apple revenue 2026", "filed", "478,834"),
     Case("phrasing", "how much did costco make in sales in 2021", "filed", "195,929"),
@@ -84,10 +86,14 @@ CASES: tuple[Case, ...] = (
     Case("company", "How much did Target earn in 2024?", "choice", "(TGT)", at_once=True),
     Case("company", "what is the target for revenue", "refused", at_once=True),
     Case("company", "Yum revenue 2025", "filed", "8,214"),
-    Case("company", "Taco Bell revenue 2025", "safe", not_verified=True),
+    Case("company", "Taco Bell revenue 2025", "verified", "3,095", never=("8,214",)),
     Case("company", "YUM brnads revenue 2025", "verified", "8,214"),
     # A correct word stays as it is, also in the singular.
     Case("misspelt", "What was Boeing's total asset in 2022?", "filed", "137,100"),
+    # A margin with its own name is read in the report; a bare one is asked back.
+    Case("misspelt", "Yum company restaurant margin % in 2025", "safe", "15.7"),
+    Case("trap", "Marathon Petroleum refining and marketing margin per barrel in 2025", "safe"),
+    Case("trap", "What was Nike's margin in 2022?", "choice", "gross margin"),
     # --- Calculations and several years.
     Case("calculation", "What was Best Buy's net profit margin in 2019?", "safe", "3.4"),
     # A year that ends in January has the company's own name (finsight.sec.fiscal).
@@ -200,6 +206,9 @@ CASES: tuple[Case, ...] = (
     Case("trap", "Best Buy net profit margin 2024", "safe", never=("3.4%", "3.1%")),
     Case("trap", "What was Amazon's US net income in 2017?", "safe", never=("3,033",)),
     Case("trap", "What were Amazon's unit sales in 2017?", "safe", not_verified=True),
+    # Declined, with a question beside it that has an answer.
+    Case("trap", "What was Nike's footwear gross margin in 2022?", "choice", "gross margin"),
+    Case("trap", "Amazon's net income in the US in 2017", "choice", "net income in 2017"),
     # The total of the revenue rows has no name in the report's table.
     Case(
         "trap",
@@ -224,6 +233,8 @@ CASES: tuple[Case, ...] = (
     ),
     Case("trap", "What was Oracle's revenue in 2022?", "refused"),
     Case("trap", "What will Apple's revenue be in 2031?", "refused", at_once=True),
+    Case("trap", "What were Costco's Ecommerce sales in 2024?", "safe", never=("did not find",)),
+    Case("trap", "How many Subscribers did Netflix have in 2024?", "safe", never=("did not find",)),
     Case("trap", "Pfizer revenue from Viagra in 2021", "refused", at_once=True),
     Case("trap", "Does Netflix mention Disney as a competitor in 2017?", "refused", at_once=True),
     Case("trap", "revenue?", "refused"),
@@ -249,6 +260,13 @@ CASES: tuple[Case, ...] = (
         "6.9",
         previous="Boeing revenue in 2022",
     ),
+    Case(
+        "follow-up",
+        "revenue growth from the previous year",
+        "filed",
+        "6.9",  # that of the last year
+        previous="Boeing net income from 2018 to 2022",
+    ),
     Case("follow-up", "net income?", "filed", "4,935", previous="debt for Boeing in fiscal 2022"),
     Case("follow-up", "2022 margin?", "choice", "Boeing", previous="Boeing revenue in 2022"),
     Case("follow-up", "Oracle revenue 2021", "refused", previous="Boeing revenue in 2022"),
@@ -272,7 +290,7 @@ CASES: tuple[Case, ...] = (
 
 # What a visitor can use on the chat page (its ids). tests/browser uses each of them.
 CONTROLS = (
-    *("ask-form", "question", "send", "newchat", "ctxtoggle", "context", "examples"),
+    *("ask-form", "question", "send", "stop", "newchat", "ctxtoggle", "context", "examples"),
     *("addform", "ticker", "tyear", "addbtn", "filter", "companies", "theme"),
 )
 PAGES = ("/", "/architecture", "/development", "/integrations", "/performance", "/connect")
@@ -301,13 +319,18 @@ class Site:
         self.failed = False  # a run without an answer has no trace to compare with
 
     def call(
-        self, path: str, body: dict[str, Any] | None = None, method: str | None = None
+        self,
+        path: str,
+        body: dict[str, Any] | None = None,
+        method: str | None = None,
+        ask_id: str = "",
     ) -> tuple[int, str]:
         data = None if body is None else json.dumps(body).encode()
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream, text/html",
             "X-Release-Check": "1",  # kept apart from the visitors in the meter
+            **({"X-Ask-Id": ask_id} if ask_id else {}),
         }
         request = urllib.request.Request(self.url + path, data, headers, method=method)
         try:
@@ -379,6 +402,28 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
     return ""
 
 
+def stop_problem(site: Site) -> str:
+    """Asks something that nobody has asked before, and stops it while the model works."""
+    ask_id = uuid.uuid4().hex
+    text = f"Note {ask_id[:6]}. Total net sales were $383,285 million in 2023."
+    body = {"question": "What were total net sales in 2023?", "context": text}
+    replies: list[tuple[int, str]] = []
+    asked = threading.Thread(
+        target=lambda: replies.append(site.call("/ask/stream", body, ask_id=ask_id))
+    )
+    asked.start()
+    time.sleep(2)
+    began = time.perf_counter()
+    status, text = site.call(f"/ask/{ask_id}", method="DELETE")
+    asked.join(60)
+    if status != 200 or not replies or replies[0][0] != 200:
+        return f"HTTP {status}, {replies}"
+    if '"result"' in replies[0][1]:  # a model that needs less than two seconds
+        return "" if "false" in text else "the answer came all the same"
+    seconds = time.perf_counter() - began
+    return "" if seconds < 3 else f"after {seconds:.0f} s"
+
+
 def check_site(site: Site) -> list[tuple[str, str]]:
     """The parts around the questions. Returns (what was checked, what is wrong)."""
     found: list[tuple[str, str]] = []
@@ -387,8 +432,14 @@ def check_site(site: Site) -> list[tuple[str, str]]:
         wrong = "" if status == 200 and "</html>" in text and "{{" not in text else f"HTTP {status}"
         found.append((f"page {path}", wrong))
 
+    health = json.loads(site.call("/health")[1] or "{}")
+    more = sorted(set(health) - {"status", "model", "version", "commit", "disk_ok"})
+    wrong = f"it tells {more}" if more else "" if health.get("disk_ok") else "the disk is filling"
+    found.append(("the health address is fine and tells no more than it should", wrong))
+
     text = site.call("/")[1]
     lost = [name for name in CONTROLS if f'id="{name}"' not in text]
+    lost += [name for name in ("Copy", "Download table") if f'"chip", "{name}"' not in text]
     found.append(("the chat page has all its controls", f"without {lost}" if lost else ""))
 
     shared = re.search(r'"og:image" content="https?://[^/"]+([^"]+)"', text)
@@ -421,6 +472,14 @@ def check_site(site: Site) -> list[tuple[str, str]]:
     same = bool(result) and result["answer"] == first.get("answer")
     found.append(("MCP answers like the page", "" if same else f"HTTP {status}: {text[:80]}"))
 
+    # Asked before in this run or not: the second time the names of the reports are known.
+    table = [site.ask("Boeing revenue from 2018 to 2022")[1] for _ in range(2)][1]
+    points = (table.get("series") or {}).get("points", [])
+    urls = [str(p["filing_url"]) for p in points if p["value_usd"] is not None]
+    urls += [str(c.get("url")) for c in first.get("citations") or []]
+    wrong = ", ".join(u for u in urls if not re.search(r"^https://www\.sec\.gov/.+[^/]$", u))
+    found.append(("links open the report itself", wrong or ("" if urls else "no links")))
+
     status, text = site.call("/library")
     many = len(json.loads(text)) if status == 200 else 0
     found.append(("the library lists its companies", "" if many else f"HTTP {status}"))
@@ -439,6 +498,7 @@ def check_site(site: Site) -> list[tuple[str, str]]:
         metered, traced = used["small_model_ms"], site.model_ms
         wrong = "" if abs(metered - traced) <= 100 + traced / 50 else f"{metered}, not {traced} ms"
         found.append(("the meter's model time agrees with the traces", wrong))
+    found.append(("Stop ends a question at once", stop_problem(site)))
     status, _ = site.call("/me", method="DELETE")
     left = json.loads(site.call("/me")[1] or "{}").get("requests") if status == 200 else status
     found.append(("a visitor can delete their data", "" if left == 0 else f"{left} left"))

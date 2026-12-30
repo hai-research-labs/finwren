@@ -6,6 +6,7 @@ import json
 import re
 import time
 from collections.abc import Sequence
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import Any
 
@@ -13,13 +14,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from finsight import mcp_server
+from finsight.api import create_app
 from finsight.config import Settings
 from finsight.prompts import Message
-from tests.helpers import load_script
-from tests.integration.conftest import Start
+from tests.helpers import ModelServer, load_script
+from tests.integration.conftest import Start, read_the_passage
 from tests.integration.sec_site import SecSite
 
 NET_SALES = "What was Apple's total net sales in fiscal 2023?"
+NOT_FOUND = "Insufficient verified data in the provided sources."
 
 
 def ask(client: TestClient, question: str, **more: Any) -> dict[str, Any]:
@@ -70,6 +73,34 @@ def test_a_wrong_figure_of_the_model_is_never_shown_as_the_answer(start: Start) 
     assert "999,999" not in ask(invented, NET_SALES)["answer"]
 
 
+def test_stop_frees_the_model_for_the_next_question() -> None:
+    """With the model behind its own server, as on the site: page address, line, thread and
+    connection to that server together."""
+    text = {"context": "Total net sales were $383,285 million in 2023."}
+    with ModelServer("Total net sales, 2023: $383,285 million [Source 1]") as model:
+        settings = Settings(
+            backend="llamaserver", prompt_format="gemma4", llama_server_url=model.url
+        )
+        with TestClient(create_app(settings)) as client, ThreadPoolExecutor(1) as pool:
+            model.hold.clear()
+            url, headers = "/ask/stream", {"X-Ask-Id": "a" * 32}
+            body = {"question": "What were total net sales in 2023?", **text}
+            stopped = pool.submit(client.post, url, json=body, headers=headers)
+            assert model.began.wait(10)
+            assert client.delete("/ask/" + "a" * 32).json() == {"stopped": True}
+            assert "result" not in stopped.result(5).text
+            end = time.monotonic() + 5
+            while not model.given_up and time.monotonic() < end:
+                time.sleep(0.01)
+            assert model.given_up == 1  # the model's server has seen it, and nobody waited
+            model.hold.set()
+            began = time.perf_counter()
+            assert "383,285" in ask(client, body["question"], **text)["answer"]
+            assert time.perf_counter() - began < 3
+            stats = client.get("/stats").json()
+            assert (stats["questions"], stats["answered"], stats["stopped"]) == (2, 1, 1)
+
+
 STORES = "How many retail stores did Apple have in China in 2023?"
 
 
@@ -91,6 +122,16 @@ def test_a_figure_from_another_column_or_row_of_the_table_is_withheld(
     step = next(s for s in result["trace"]["steps"] if s["name"] == "table check")
     assert step["ok"] is False
     assert by_mcp(client, "ask_10k", question=STORES)["reason"] == "wrong_cell"
+
+
+def test_a_figure_without_its_year_is_checked_against_the_question(start: Start) -> None:
+    def model(figure: int) -> TestClient:
+        return start(lambda m: re.sub(r".*: ", "", from_the_table(m, "x", figure)))
+
+    for result in (ask(model(51), STORES), by_mcp(model(51), "ask_10k", question=STORES)):
+        assert (result["refused"], result["reason"]) == (True, "wrong_cell")
+        assert "51" not in result["answer"]
+    assert ask(model(54), STORES)["answer"].startswith("54")
 
 
 def test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue(start: Start) -> None:
@@ -126,10 +167,49 @@ def test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown(start: 
     assert "54" in ask(client, STORES)["answer"]  # the report for this year is held
 
 
+REVENUE_2023 = "What was Apple Inc.'s total revenue in 2023?"
+
+
+def test_without_an_answer_the_passages_and_a_question_that_works_are_given(start: Start) -> None:
+    for reply, reason in (
+        (NOT_FOUND, "model_refused"),
+        ("Net sales of phones in Texas, 2023: $999,999 million [Source 1]", "ungrounded_numbers"),
+        ("The company sells phones in Texas.", "missing_citation"),
+    ):
+        client = start(lambda _, reply=reply: reply)
+        question = "What were Apple's sales by phone shops in 2023?"
+        for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+            assert (result["refused"], result["reason"]) == (True, reason)
+            assert not result["citations"] and "999,999" not in json.dumps(result)
+            assert any("Total net sales were" in p["text"] for p in result["passages"])
+            assert result["suggestions"] == [REVENUE_2023]
+        answered = ask(start(), result["suggestions"][0])  # the question it offers has an answer
+        assert "383,285" in answered["answer"] and not answered["passages"]
+
+
+def test_a_part_over_several_years_leads_to_the_question_for_one_year(start: Start) -> None:
+    client = start(lambda _: NOT_FOUND)
+    result = ask(client, "Apple's iPhone revenue from 2021 to 2023")
+    first, second = result["suggestions"]
+    assert "200,583" in ask(client, first)["answer"]  # from the report's tags
+    assert second == REVENUE_2023
+
+
+def test_without_the_sec_no_other_question_is_offered(start: Start, sec: SecSite) -> None:
+    client = start(lambda _: NOT_FOUND)
+    sec.down = True
+    result = ask(client, "What were Apple's sales by phone shops in 2023?")
+    assert result["refused"] and result["passages"] and not result["suggestions"]
+
+
 def test_a_hopeless_question_is_answered_at_once_with_the_reason(start: Start) -> None:
     client = start(lambda _: "Total net sales, 2023: $383,285 million [Source 1]")
     for question, words, offered in (
-        ("What was Apple's revenue on Mars in 2023?", 'fiscal 2023 does not mention "Mars"', []),
+        (
+            "What was Apple's revenue on Mars in 2023?",
+            'I did not find "Mars" in the annual report of Apple Inc. for fiscal 2023',
+            [REVENUE_2023],
+        ),
         (
             "What will Apple's revenue be in 2060?",
             "past results",
@@ -210,6 +290,37 @@ def test_filed_figures_need_no_model(start: Start, question: str, figure: str) -
     assert "https://www.sec.gov/Archives/edgar/data/320193/" in json.dumps(result)
 
 
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Apple revenue from 2021 to 2023",  # a table
+        "Apple net margin in fiscal 2023",  # a ratio
+        "Apple iPhone sales 2023",  # a part
+        NET_SALES,  # read by the model
+        "What were Apple's sales by phone shops in 2023?",  # no answer
+    ],
+)
+def test_a_link_opens_the_report_itself(start: Start, question: str) -> None:
+    client = start(
+        lambda m: NOT_FOUND if "phone shops" in m[-1]["content"] else read_the_passage(m)
+    )
+    document = r"https://www\.sec\.gov/Archives/edgar/data/320193/00003201932[123]000001/[^\"]*"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        found = re.findall(document, json.dumps(result))
+        assert found and all(link.endswith("/report.htm") for link in found)
+
+
+def test_without_the_list_of_filings_the_links_go_to_the_folder(
+    start: Start, sec: SecSite, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def gone(self: object, ticker: str) -> None:
+        raise OSError("no list")
+
+    monkeypatch.setattr("finsight.sec.edgar.EdgarClient.reports", gone)
+    points = ask(start(), "Apple revenue from 2021 to 2023")["series"]["points"]
+    assert all(p["filing_url"].endswith("000001/") for p in points)
+
+
 def test_a_conversation(start: Start) -> None:
     client = start()
     first = ask(client, NET_SALES)
@@ -217,6 +328,14 @@ def test_a_conversation(start: Start) -> None:
     assert "$394,328 million" in second["answer"] and second["interpreted"]
     third = ask(client, "net margin?", previous=second["carried"])
     assert "25.3%" in third["answer"] and "2022" in third["interpreted"]
+
+
+def test_growth_after_several_years_is_that_of_the_last_one(start: Start) -> None:
+    client = start()
+    first = ask(client, "Apple revenue from 2021 to 2023")
+    growth = ask(client, "net income growth from the previous year", previous=first["carried"])
+    assert "from 2022 to 2023" in growth["interpreted"]
+    assert "-2.8%" in growth["answer"] and growth["verification"] == "sec_verified"
 
 
 @pytest.mark.parametrize(
@@ -242,6 +361,18 @@ def test_a_conversation(start: Start) -> None:
 def test_why_a_question_is_not_answered(start: Start, question: str, reason: str) -> None:
     result = ask(start(), question)
     assert result["refused"] and result["reason"] == reason
+
+
+def test_a_margin_with_its_own_name_is_searched_in_the_report(start: Start) -> None:
+    client = start(lambda messages: from_the_table(messages, "Retail store margin", "25.5%"))
+    question = "What was Apple's retail store margin in 2023?"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert result["reason"] != "ambiguous"  # it reaches the search and the model
+        assert {"model", "stored answer"} & {s["name"] for s in result["trace"]["steps"]}
+    for question in ("Apple margin 2023", "How did Apple's margins change in 2023?"):
+        assert ask(client, question)["reason"] == "ambiguous"
+    by_ticker = ask(client, "restaurant margin in 2023", filters={"ticker": "AAPL"})
+    assert by_ticker["reason"] != "ambiguous"
 
 
 INPUT_A = "A = Net sales, 2023: $383,285 million [Source 1]"
@@ -440,8 +571,11 @@ def test_the_checks_around_the_user_tests_pass_on_a_good_site(start: Start) -> N
     script, client = load_script("user_tests"), start()
     site = script.Site("http://testserver")
 
-    def call(path: str, body: Any = None, method: str | None = None) -> tuple[int, str]:
+    def call(
+        path: str, body: Any = None, method: str | None = None, ask_id: str = ""
+    ) -> tuple[int, str]:
         headers = {"Accept": "application/json, text/event-stream"}
+        headers |= {"X-Ask-Id": ask_id} if ask_id else {}
         verb = method or ("GET" if body is None else "POST")
         reply = client.request(verb, path, json=body, headers=headers)
         return reply.status_code, reply.text

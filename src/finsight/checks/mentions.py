@@ -22,6 +22,20 @@ _COMMON_WORDS = """
     billion thousand non-gaap
 """
 _COMMON = frozenset(_COMMON_WORDS.split())
+# Ordinary words of business: a report can use another one, "paid memberships" for "Subscribers".
+# They can be a part of a name ("Jordan Brand"), but not a name alone.
+_BUSINESS_WORDS = """
+    revenue revenues sales income profit profits loss losses margin margins earnings cash debt
+    assets liabilities equity inventory inventories expense expenses cost costs dividend dividends
+    tax taxes interest goodwill backlog capital expenditures buyback buybacks turnover growth
+    gross net operating total average free flow ratio return balance statement segment segments
+    subscriber subscribers customer customers member members user users employee employees
+    headcount workforce store stores shop shops product products service services brand brands
+    price prices share shares stock shareholder shareholders investor investors competitor
+    competitors supplier suppliers partner partners risk risks strategy lawsuit lawsuits
+    acquisition acquisitions merger layoffs ceo cfo management board business market markets
+"""
+_BUSINESS = frozenset(_BUSINESS_WORDS.split())
 # "What Was Boeing's Backlog In 2022?" has capitals everywhere, so they say nothing.
 _TITLE = re.compile(r"(?<!^)\b(?:Was|Were|Is|Are|In|Of|For|On|To|Did|Does|By|From)\b")
 
@@ -41,7 +55,8 @@ def names_in(question: str) -> list[str]:
     """The names in a question from which the company's own name was taken out: quoted words,
     and words with a capital inside a sentence. Neighbours are one name: "Jordan Brand"."""
     question = _ASIDE.sub(" ", question)
-    names = [quoted.strip(" ,.?!") for quoted in _QUOTED.findall(question)]
+    quotes = [quoted.strip(" ,.?!") for quoted in _QUOTED.findall(question)]
+    names: list[str] = []
     for sentence in _SENTENCE.split(_QUOTED.sub(" , ", question)):
         words = list(_WORD.finditer(sentence))
         if _TITLE.search(sentence.strip()):
@@ -55,7 +70,8 @@ def names_in(question: str) -> list[str]:
             else:
                 names.append(_stem(word[0]))
             end = word.end()
-    return list(dict.fromkeys(names))
+    names = [n for n in names if not set(n.lower().split()) <= _BUSINESS]
+    return list(dict.fromkeys(quotes + names))
 
 
 def _pattern(word: str) -> str:
@@ -66,6 +82,15 @@ def _pattern(word: str) -> str:
     return rf"(?<!\w){re.escape(word[: max(4, len(word) - 3)])}"
 
 
+def _in_other_spelling(name: str) -> str:
+    """Signs and spaces between the letters do not count: "Ecommerce" for "e-commerce",
+    "Sams Club" for "Sam's Club", "Cardmember" for "Card Member"."""
+    letters = re.findall(r"[^\W_]", _stem(name).lower())
+    if len(letters) < 6:
+        return r"(?!)"  # too short to be sure: matches nothing
+    return r"(?<![^\W_])" + r"['\u2019\- ]?".join(map(re.escape, letters))
+
+
 def not_mentioned(names: Iterable[str], texts: Sequence[str]) -> list[str]:
     """The names with a word that stands in none of the texts."""
     text = "\n".join(texts).lower()
@@ -73,4 +98,5 @@ def not_mentioned(names: Iterable[str], texts: Sequence[str]) -> list[str]:
         name
         for name in names
         if any(not re.search(_pattern(word), text) for word in _WORD.findall(name))
+        and not re.search(_in_other_spelling(name), text)
     ]

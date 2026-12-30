@@ -66,6 +66,27 @@ def test_the_figure_at_the_start_of_a_year_is_the_one_of_the_year_before(
     assert fault(line, OPENED, "ULTA 10-K FY2022, Item 1") == expected
 
 
+@pytest.mark.parametrize(
+    ("answer", "question", "expected"),
+    [
+        ("1,308 [Source 1]", "How many stores at the end of fiscal 2022?", "year"),
+        ("Answer: 1,308 stores [Source 1].", "How many stores at the end of 2022?", "year"),
+        ("1,355 [Source 1]", "How many stores at the end of fiscal 2022?", None),
+        ("1,308 [Source 1]", "How many stores at the beginning of fiscal 2022?", None),
+        ("1,308 [Source 1]", "How many stores in 2021?", None),
+        ("1,308 [Source 1]", "How many stores in 2021 and 2022?", None),  # not clear which
+        ("1,308 [Source 1]", "How many stores are there?", None),
+        ("1,308", "How many stores in 2022?", None),  # without a source
+        ("There were 1,308 of them [Source 1]", "How many stores in 2022?", None),
+    ],
+)
+def test_a_figure_alone_is_for_the_year_of_the_question(
+    answer: str, question: str, expected: str | None
+) -> None:
+    found = misplaced(answer, [OPENED], ["ULTA 10-K FY2022, Item 1"], question)
+    assert (found[0] if found else None) == expected
+
+
 # ---- a report older than the year -------------------------------------------------------
 
 DEBT = """At December 31, | Maturities | Interest Rates % | 2021 | 2020
@@ -117,6 +138,26 @@ def test_a_newer_report_among_those_cited_decides() -> None:
 
 
 # ---- another year -----------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["", "| ", "(Dollars in thousands) | "])
+@pytest.mark.parametrize("label", ["Number of stores end of year, 2022: ", ""])
+def test_days_on_one_line_and_years_on_the_next(name: str, label: str) -> None:
+    """Ulta Beauty prints its headings so. The year ending in January 2023 is its fiscal 2022."""
+    passage = (
+        "Fiscal year ended\nJanuary 28, | January 29, | January 30,\n"
+        f"{name}2023 | 2022 | 2021\nNumber of stores end of year | 1,355 | 1,308 | 1,264"
+    )
+    question = "How many stores did Ulta Beauty have at the end of fiscal 2022?"
+    source = ["ULTA 10-K FY2022, Item 7"]
+    found = misplaced(f"{label}1,308 [Source 1]", [passage], source, question)
+    assert found is not None and found[0] == "year"
+    assert misplaced(f"{label}1,355 [Source 1]", [passage], source, question) is None
+
+
+def test_fewer_years_than_days_are_left_as_they_are() -> None:
+    table = "January 28, | January 29, | January 30,\n2023 | 2022\nStores | 1,355 | 1,308"
+    assert misplaced("Stores, 2022: 1,308 [Source 1]", [table], ["ULTA 10-K FY2022"]) is None
 
 
 def test_a_figure_of_the_next_column_is_another_year() -> None:

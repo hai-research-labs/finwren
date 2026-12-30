@@ -7,8 +7,11 @@ Ollama on your GPU locally, and lets production call llama.cpp's own server on C
 
 from __future__ import annotations
 
+import asyncio
 import re
+import threading
 from collections.abc import Callable, Sequence
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, Any, Protocol
 
@@ -76,6 +79,41 @@ def _echo_first_source(user_prompt: str) -> str:
     return f"{first.strip()} [Source 1]"
 
 
+class Stopped(Exception):
+    """The visitor stopped the question while the model worked on it."""
+
+
+# Set by the API for each run, and by the visitor's Stop. Copied into the run's thread.
+stop_signal: ContextVar[threading.Event | None] = ContextVar("stop_signal", default=None)
+
+
+def _post(client: httpx.Client, path: str, body: dict[str, Any]) -> dict[str, Any]:
+    """One request to a model server, given up as soon as `stop_signal` is set. Both servers
+    end their work when the connection is closed, which frees the model."""
+    stop = stop_signal.get()
+    if stop is None:  # a script or a test: nobody can stop it
+        resp = client.post(path, json=body)
+    else:
+        resp = asyncio.run(_post_until(stop, client, path, body))
+    resp.raise_for_status()
+    data: dict[str, Any] = resp.json()
+    return data
+
+
+async def _post_until(
+    stop: threading.Event, client: httpx.Client, path: str, body: dict[str, Any]
+) -> httpx.Response:
+    async with httpx.AsyncClient(base_url=client.base_url, timeout=client.timeout) as c:
+        request = asyncio.ensure_future(c.post(path, json=body))
+        while not request.done():
+            if stop.is_set():
+                request.cancel()
+                await asyncio.wait({request})  # until the connection is closed
+                raise Stopped
+            await asyncio.wait({request}, timeout=0.1)
+        return request.result()
+
+
 _THINK = re.compile(r"<think>.*?(</think>|$)", re.DOTALL)
 
 
@@ -128,18 +166,17 @@ class OllamaLLM:
             }
             if self._think is not None:
                 body["think"] = self._think
-            resp = self._client.post("/api/chat", json=body)
-            resp.raise_for_status()
-            data: dict[str, Any] = resp.json()
+            data = _post(self._client, "/api/chat", body)
             text = _THINK.sub("", str(data["message"]["content"]))
         else:
             # raw=True: send our own rendering of the chat (finsight.prompts),
             # not the model's Modelfile template, so eval sees what training saw.
             raw: RawFormat = "gemma4" if self._format == "gemma4" else "llama3"
             prompt, _ = render_raw(messages, raw)
-            resp = self._client.post(
+            data = _post(
+                self._client,
                 "/api/generate",
-                json={
+                {
                     "model": self._model,
                     "prompt": prompt,
                     "raw": True,
@@ -147,8 +184,6 @@ class OllamaLLM:
                     "options": self._options(params),
                 },
             )
-            resp.raise_for_status()
-            data = resp.json()
             text = str(data["response"])
         return Generation(
             text=text.strip(),
@@ -176,9 +211,10 @@ class LlamaServerLLM:
         # Same raw rendering as training, Ollama and llama-cpp-python; the server
         # adds BOS and parses the special tokens in the text.
         prompt, stop = render_raw(messages, self._format)
-        resp = self._client.post(
+        data = _post(
+            self._client,
             "/completion",
-            json={
+            {
                 "prompt": prompt,
                 "n_predict": params.max_new_tokens,
                 "temperature": params.temperature,
@@ -189,8 +225,6 @@ class LlamaServerLLM:
                 "cache_prompt": True,
             },
         )
-        resp.raise_for_status()
-        data: dict[str, Any] = resp.json()
         return Generation(
             text=str(data["content"]).strip(),
             model=self.name,

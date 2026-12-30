@@ -59,7 +59,7 @@
   <p><span class="live" id="live">Loading&hellip;</span></p>
 
   <h2>All visitors</h2>
-  <p class="muted" id="all-since">Every question this service has received.</p>
+  <p class="muted" id="all-since">Every question this service has received, also those turned away or stopped.</p>
   <div class="tiles">
     <div class="card tile"><div class="n" id="t-questions">&ndash;</div><div class="l">questions</div><div class="x" id="t-stored"></div></div>
     <div class="card tile"><div class="n" id="t-answered">&ndash;</div><div class="l">answered</div><div class="x" id="t-answered-x"></div></div>
@@ -109,7 +109,7 @@
 
   <h2>Reliability</h2>
   <dl>
-    <dt>More than 1,000 automated tests on every change</dt>
+    <dt>Automated tests on every change</dt>
     <dd>Code style, type checks, tests of the whole service and a test that uses every page in a browser must pass before a change is deployed.</dd>
     <dt>Verified releases with automatic rollback</dt>
     <dd>Each release is checked on the live server by asking real questions; if a check fails, the server returns to the previous version by itself.</dd>
@@ -174,7 +174,7 @@
     $("t-declined").textContent = num(A.declined);
     $("t-failed").textContent = num(A.failed);
     if (A.since) {
-      $("all-since").textContent = `Every question this service has received since ${new Date(A.since).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}.`;
+      $("all-since").textContent = `Every question this service has received since ${new Date(A.since).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}, also those turned away or stopped.`;
     }
 
     const lat = $("lat");
@@ -201,6 +201,7 @@
     }
     row(checks, ["Turned away: too many questions from one visitor", num(A.rate_limited)], true);
     row(checks, ["Turned away: server busy", num(A.busy)], true);
+    row(checks, ["Stopped by the visitor", num(A.stopped)], true);
 
     $("live").className = "live";
     $("live").textContent = `Live \u00b7 updated ${new Date().toLocaleTimeString()}`;

@@ -77,8 +77,7 @@ ENV PATH="/app/.venv/bin:$PATH" \
     FINSIGHT_ANSWER_FORMAT=show_work \
     FINSIGHT_LIBRARY_DIR=/weights/index \
     FINSIGHT_METRICS_FILE=/app/state/metrics.json \
-    FINSIGHT_DATABASE_FILE=/app/state/finsight.db \
-    FINSIGHT_DISK_REPORT_FILE=/app/state/disk.json
+    FINSIGHT_DATABASE_FILE=/app/state/finsight.db
 
 # Last, so a new commit does not invalidate the cached layers above.
 ARG GIT_SHA=dev

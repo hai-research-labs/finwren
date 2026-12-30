@@ -6,11 +6,13 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from fastapi.testclient import TestClient
 
-from finsight.api import build_retriever, create_app
+from finsight import __version__
+from finsight.api import build_retriever, create_app, disk_ok
 from finsight.config import Settings
 from finsight.llm import DecodingParams, FakeLLM, Generation
 from finsight.prompts import Message
@@ -29,24 +31,27 @@ def client() -> Iterator[TestClient]:
         yield c
 
 
-def test_health(client: TestClient) -> None:
+def test_health_tells_the_public_only_what_the_checks_need(client: TestClient) -> None:
     r = client.get("/health")
     assert r.status_code == 200
-    assert 0 <= r.json()["disk_used_pct"] <= 100
-    assert r.json()["model"] == "fake"
-    assert r.json()["commit"] == "dev"
+    assert r.json() == {
+        "status": "ok",
+        "model": "fake",
+        "version": __version__,
+        "commit": "dev",
+        "disk_ok": disk_ok(),
+    }
 
 
-def test_health_reports_what_uses_the_disk(tmp_path: Path) -> None:
-    report = tmp_path / "disk.json"
-    settings = Settings(backend="fake", disk_report_file=report)
-    app = create_app(settings, llm=FakeLLM(), retriever=NoRetriever())
-    with TestClient(app) as c:
-        assert c.get("/health").json()["disk_report"] is None  # not measured yet
-        report.write_text('{"measured_at": "2026-12-24T18:00:00Z", "mb": {"images": 9000}}')
-        assert c.get("/health").json()["disk_report"]["mb"] == {"images": 9000}
-        report.write_text('{"mb": {"ima')  # half-written
-        assert c.get("/health").json()["disk_report"] is None
+@pytest.mark.parametrize(
+    ("used", "total", "ok"), [(40, 100, True), (85, 100, True), (86, 100, False), (0, 0, True)]
+)
+def test_the_disk_has_room_up_to_a_limit(
+    monkeypatch: pytest.MonkeyPatch, used: int, total: int, ok: bool
+) -> None:
+    usage = SimpleNamespace(used=used, total=total)
+    monkeypatch.setattr("finsight.api.shutil.disk_usage", lambda _: usage)
+    assert disk_ok() is ok
 
 
 def test_index_serves_chat_page_with_security_headers(client: TestClient) -> None:
@@ -130,6 +135,73 @@ def test_a_timed_out_answer_keeps_its_slot_until_the_model_is_done() -> None:
         # The slot is free again, and the late answer was stored.
         late = c.post("/ask", json=first)
         assert late.status_code == 200 and late.json()["cached"]
+
+
+ONE, TWO = "1" * 32, "2" * 32  # ids of two requests
+
+
+def wait_until(ready: Callable[[], bool]) -> None:
+    end = time.monotonic() + 10
+    while not ready():
+        assert time.monotonic() < end
+        time.sleep(0.01)
+
+
+def test_stop_ends_a_question_that_waits_in_line() -> None:
+    llm = StuckLLM()
+    app = create_app(Settings(backend="fake", max_queued_requests=1), llm=llm)
+    at_model = {"question": "What were net sales in 2023?", "context": CTX}
+    in_line = {**at_model, "question": "What were total net sales in 2023?"}
+    with TestClient(app) as c, ThreadPoolExecutor(3) as visitors, llm:
+        first = visitors.submit(c.post, "/ask", json=at_model)
+        wait_until(lambda: llm.entered == 1)
+        url, headers = "/ask/stream", {"X-Ask-Id": TWO}
+        second = visitors.submit(c.post, url, json=in_line, headers=headers)
+        time.sleep(0.3)
+        assert c.delete(f"/ask/{TWO}").json() == {"stopped": True}
+        assert "result" not in second.result(5).text  # at once, with the model still busy
+        assert c.delete(f"/ask/{TWO}").json() == {"stopped": False}
+        # Its place in the line is free again.
+        third = visitors.submit(c.post, "/ask", json={**in_line, "question": "Sales in 2023?"})
+        time.sleep(0.3)
+        assert not third.done()
+        llm.finish.set()
+        assert first.result(10).status_code == third.result(10).status_code == 200
+        assert llm.entered == 2 and llm.most_at_once == 1
+        stats = c.get("/stats").json()
+        assert (stats["questions"], stats["answered"], stats["stopped"]) == (3, 2, 1)
+
+
+def test_the_model_takes_the_next_question_only_after_the_stopped_one_has_ended() -> None:
+    """This stand-in cannot be interrupted, like a model that is in the middle of its reading."""
+    llm = StuckLLM()
+    app = create_app(Settings(backend="fake"), llm=llm)
+    body = {"question": "What were net sales in 2023?", "context": CTX}
+    with TestClient(app) as c, ThreadPoolExecutor(2) as visitors, llm:
+        stopped = visitors.submit(c.post, "/ask/stream", json=body, headers={"X-Ask-Id": ONE})
+        wait_until(lambda: llm.entered == 1)
+        assert c.delete(f"/ask/{ONE}").json() == {"stopped": True}
+        assert "result" not in stopped.result(5).text
+        again = visitors.submit(c.post, "/ask", json=body)  # starts anew, does not join it
+        time.sleep(0.3)
+        assert not again.done() and llm.entered == 1
+        llm.finish.set()
+        assert again.result(10).status_code == 200 and llm.most_at_once == 1
+
+
+def test_stop_knows_only_its_own_question() -> None:
+    llm = StuckLLM()
+    app = create_app(Settings(backend="fake"), llm=llm)
+    body = {"question": "What were net sales in 2023?", "context": CTX}
+    with TestClient(app) as c, ThreadPoolExecutor(1) as visitors, llm:
+        for bad in ("short", "x" * 65):  # an id that others could guess, or a very long one
+            assert c.post("/ask/stream", json=body, headers={"X-Ask-Id": bad}).status_code == 422
+        asked = visitors.submit(c.post, "/ask/stream", json=body)  # sent without an id
+        wait_until(lambda: llm.entered == 1)
+        for other in (ONE, "x", "None"):
+            assert c.delete(f"/ask/{other}").json() == {"stopped": False}
+        llm.finish.set()
+        assert "result" in asked.result(10).text
 
 
 def test_only_a_question_that_needs_the_model_waits_for_it() -> None:
@@ -239,6 +311,7 @@ def test_ask_returns_contract(client: TestClient) -> None:
     assert set(body) == {
         "answer",
         "citations",
+        "passages",
         "missing_report",
         "refused",
         "reason",

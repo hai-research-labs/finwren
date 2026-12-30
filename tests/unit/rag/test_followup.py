@@ -116,6 +116,17 @@ SALES = "Adobe 2025 net sales"
         (SALES, "growth over the prior year?", "revenue growth for Adobe Inc. from 2024 to 2025?"),
         (SALES, "growth compared to 2020", "revenue growth for Adobe Inc. from 2020 to 2025"),
         (SALES, "growth in the previous year", "revenue growth for Adobe Inc. in fiscal 2024"),
+        # After several years: the growth of the last one.
+        (
+            "Adobe net sales from 2020 to 2025",
+            "net income growth from the previous year",
+            "net income growth for Adobe Inc. from 2024 to 2025",
+        ),
+        (
+            "Adobe net income 2020, 2022 and 2025",
+            "how much did it grow over the prior year?",
+            "net income growth for Adobe Inc. from 2024 to 2025?",
+        ),
         # After a question that a follow-up became.
         (
             "margin for Adobe Inc. in fiscal 2025?",
@@ -202,8 +213,18 @@ def test_nothing_is_taken_from_an_unclear_question(previous: str) -> None:
     assert complete("2024", previous, COMPANIES) is None
 
 
-def test_the_year_before_several_years_is_not_guessed() -> None:
-    assert complete("and the year before?", "Adobe revenue in 2017 and 2025", COMPANIES) is None
+@pytest.mark.parametrize(
+    "question",
+    [
+        "and the year before?",
+        "growth in the previous year",
+        "net income in the previous year",
+        "net income over the previous year",
+        "growth from the next year",
+    ],
+)
+def test_the_year_before_several_years_is_not_guessed(question: str) -> None:
+    assert complete(question, "Adobe revenue in 2017 and 2025", COMPANIES) is None
 
 
 @pytest.mark.parametrize(

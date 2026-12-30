@@ -56,6 +56,7 @@ from finsight.schemas import (
 if TYPE_CHECKING:
     from finsight.rag.directory import ListedCompanies
     from finsight.sec.asked import Asked
+    from finsight.sec.documents import Documents
     from finsight.sec.parts import PartsLookup
     from finsight.sec.series import SeriesLookup
 
@@ -129,6 +130,7 @@ class AnswerService:
     series: SeriesLookup | None = None
     parts: PartsLookup | None = None  # figures of segments, products and regions
     listed: ListedCompanies | None = None  # to suggest a company that the library lacks
+    documents: Documents | None = None  # the addresses of the reports, for links
     # Check each standard figure of an answer against the company's SEC XBRL
     # data before it is shown (finsight.sec.xbrl_check). Needs `series` for SEC access.
     xbrl_check: bool = False
@@ -241,6 +243,19 @@ class AnswerService:
         companies = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
         return {ticker: display_name(name) for ticker, name in companies.items()}
 
+    def _without_company(self, req: AskRequest) -> str:
+        """The question without the name of the one company it is about, else nothing."""
+        from finsight.rag.retriever import detect_tickers, without_names  # rag imports this module
+
+        if req.context:
+            return ""
+        companies = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
+        named = req.filters.ticker if req.filters else None
+        tickers = [named.upper()] if named else detect_tickers(req.question, companies)
+        if len(tickers) != 1 or tickers[0] not in companies:
+            return ""
+        return without_names(req.question, tickers, companies)
+
     def _several_companies(self, req: AskRequest) -> list[str] | None:
         """For a question that compares companies: the question for each of them."""
         if req.context or (req.filters and req.filters.ticker):
@@ -310,8 +325,22 @@ class AnswerService:
         previous = req.previous
         req, interpreted = self._normalized(req)
         keep = None if req.context else carried(req.question, previous, companies)
+        about = self._companies_asked(req)
+        for ticker in about:
+            if self.documents:
+                self.documents.prepare(ticker)
         result = yield from self._answer(req, on_step)
+        # Also for a stored answer: when it was written the link may not have been known.
+        if self.documents and not req.context:
+            result = self.documents.link(result, about)
         return result.model_copy(update={"interpreted": interpreted, "carried": keep})
+
+    def _companies_asked(self, req: AskRequest) -> list[str]:
+        """The company whose reports an answer from SEC data links to."""
+        if self.documents is None or self.series is None or req.context:
+            return []
+        company = self.series.company(req.question, req.filters.ticker if req.filters else None)
+        return [company[0]] if company else []
 
     def _answer(
         self, req: AskRequest, on_step: StepCallback | None
@@ -334,6 +363,7 @@ class AnswerService:
             verdict: Verdict,
             calculation: CalculationInfo | None = None,
             verification: Verification | None = None,
+            suggestions: Sequence[str] = (),
         ) -> AskResponse:
             cited = set(cited_sources(text)) if verdict.ok else set()
             tracer.passages = [
@@ -344,6 +374,15 @@ class AnswerService:
             return AskResponse(
                 answer=text,
                 citations=_citations(text, passages) if verdict.ok else [],
+                # Not another year's report, and not the visitor's own text.
+                passages=(
+                    [
+                        Citation(tag=f"Source {i}", text=p.text, source=p.source)
+                        for i, p in enumerate(passages, start=1)
+                    ]
+                    if not (verdict.ok or req.context or verdict.reason is Reason.NO_REPORT)
+                    else []
+                ),
                 refused=not verdict.ok,
                 reason=reason,
                 verification=verification,
@@ -351,6 +390,7 @@ class AnswerService:
                 request_id=request_id,
                 latency_ms=int((time.perf_counter() - start) * 1000),
                 calculation=calculation,
+                suggestions=list(suggestions),
                 trace=tracer.finish(text, not verdict.ok, reason),
             )
 
@@ -377,7 +417,7 @@ class AnswerService:
                 text = "I can only answer about one company at a time for now. Please choose one."
             return respond(text, [], several).model_copy(update={"suggestions": each})
 
-        options = clarify_margin(req.question)
+        options = clarify_margin(req.question, self._without_company(req))
         if options:
             with tracer.step("clarify") as t:
                 t.ok = False
@@ -553,9 +593,10 @@ class AnswerService:
                 t.detail = unknown
             check = self._filed_value(req, tracer) if self._can_ask_sec(req) else SecCheck()
             nothing = Verdict(False, Reason.NOT_MENTIONED)
-            return respond(check.message or unknown, passages, nothing).model_copy(
-                update={"from_sec": check.message is not None}
-            )
+            from_sec = check.message is not None
+            choices = [] if from_sec else self._next_questions(req, tracer)
+            result = respond(check.message or unknown, passages, nothing, suggestions=choices)
+            return result.model_copy(update={"from_sec": from_sec})
 
         line = time.perf_counter()
         yield
@@ -637,7 +678,7 @@ class AnswerService:
             message, from_sec = check.message or message, check.message is not None
         if out.ok and verification != "sec_verified":
             with tracer.step("table check") as t:
-                fault = misplaced(text, sources, [p.source for p in passages])
+                fault = misplaced(text, sources, [p.source for p in passages], req.question)
                 t.ok = fault is None
                 t.detail = "No figure is out of place in its table"
                 if fault is not None:
@@ -656,13 +697,16 @@ class AnswerService:
             nothing_held_back = out.reason is Reason.MODEL_REFUSED or from_sec
             verification = None if nothing_held_back else "withheld"
         if not out.ok and self.enforce_output_checks:
-            result = respond(message, passages, out, calculation, verification)
+            has_value = from_sec or out.reason is Reason.XBRL_MISMATCH  # in the message
+            choices = [] if has_value else self._next_questions(req, tracer)
+            result = respond(message, passages, out, calculation, verification, choices)
             result = result.model_copy(update={"from_sec": from_sec})
         else:
             # With checks off (evaluation), keep the raw answer but still report the reason.
             result = respond(text, passages, out, calculation, verification)
-        # An answer the SEC data could not be compared with is checked again next time.
-        if self.cache_size > 0 and sec_reached:
+        # Written again next time: an answer the SEC data could not be compared with, and one
+        # held back only because the model named no source.
+        if self.cache_size > 0 and sec_reached and out.reason is not Reason.MISSING_CITATION:
             with self._lock:
                 self._cache[key] = result
                 self._cache.move_to_end(key)
@@ -860,10 +904,10 @@ class AnswerService:
         nowhere = not_mentioned(unknown, whole) if whole else []
         when = f" for fiscal {listed(years)}" if years else ""
         if nowhere:
-            subject, verb = ("reports", "do") if len(years) > 1 else ("report", "does")
+            reports = "reports" if len(years) > 1 else "report"
             return (
-                f'The annual {subject} of {name}{when} {verb} not mention "{nowhere[0]}", '
-                "so I can't answer this."
+                f'I did not find "{nowhere[0]}" in the annual {reports} of {name}{when}, '
+                "so I can't answer this. The company may use another word for it."
             )
         return (
             f'I found no passage about "{unknown[0]}" that could answer this. The annual report '
@@ -932,6 +976,69 @@ class AnswerService:
         if asked is not None and asked.year is None and req.filters:
             asked = replace(asked, year=req.filters.year)
         return SecData(ticker, name.title() if name.isupper() else name, facts, asked)
+
+    def _next_questions(self, req: AskRequest, tracer: Tracer) -> list[str]:
+        """After a question without an answer: similar questions that have one. Each is
+        proposed only when the figure is there."""
+        if not self._can_ask_sec(req):
+            return []
+        with tracer.step("clarify") as t:
+            found = [*self._part_in_one_year(req), *self._item_as_filed(req)]
+            t.detail = (
+                "Similar questions that can be answered: " + " | ".join(found)
+                if found
+                else "No similar question found that the SEC's data can answer"
+            )
+        return found
+
+    def _part_in_one_year(self, req: AskRequest) -> list[str]:
+        """A figure of a segment or product over several years: the question for the last one."""
+        from finsight.sec.parts import ITEMS, read
+        from finsight.sec.years import several_years
+
+        assert self.series is not None
+        several = several_years(req.question)
+        company = self.series.company(req.question, req.filters.ticker if req.filters else None)
+        if several is None or company is None or self.parts is None:
+            return []
+        years, rest = several
+        ticker, name = company
+        reading = read(f"{rest} {years[-1]}", ticker, {ticker: name})
+        try:
+            hit = self.parts.find(reading, {ticker: name}) if reading else None
+        except Exception as e:  # SEC unreachable: nothing to propose
+            log.warning("tagged figures of %s failed: %s", ticker, e)
+            return []
+        if hit is None or not hit[0].figures:
+            return []
+        found = hit[0]
+        title = found.figures[0].title(ITEMS[found.item][0])
+        return [f"What was {display_name(name)}'s {title} in {found.year}?"]
+
+    def _item_as_filed(self, req: AskRequest) -> list[str]:
+        """The standard item named in the question, for the year asked or the nearest one with
+        a filed value: "gross margin" for "footwear gross margin"."""
+        from finsight.sec.asked import Asked, asked_item, nearest_item
+        from finsight.sec.xbrl_check import filed_values
+        from finsight.sec.years import years_in
+
+        sec = self._sec_data(req)
+        if isinstance(sec, str):
+            return []
+        name = self._shown_names().get(sec.ticker, sec.company)
+        companies = {sec.ticker: name}
+        key = nearest_item(req.question, sec.ticker, companies)
+        if key is None:
+            return []
+        this_year = datetime.now(UTC).year
+        picked = req.filters.year if req.filters else None
+        wanted = max(years_in(req.question), default=picked or this_year)
+        for year in sorted(range(2009, this_year + 1), key=lambda y: (abs(y - wanted), -y)):
+            if Asked(key, year) != sec.asked and filed_values(sec.facts, key, year):
+                asked = Asked(key, year)
+                question = f"What was {name}'s {asked.label} in {year}?"
+                return [question] if asked_item(question, sec.ticker, companies) == asked else []
+        return []
 
     def _cross_check(self, req: AskRequest, text: str, tracer: Tracer) -> SecCheck:
         """Compare an answer that passed the other checks with the company's SEC data:

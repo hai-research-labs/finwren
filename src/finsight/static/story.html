@@ -136,7 +136,7 @@
     <div class="scroll">
     <svg viewBox="0 0 800 370" role="img" aria-labelledby="dpt dpd">
       <title id="dpt">Development and delivery process</title>
-      <desc id="dpd">On the laptop, each change is made on a branch and checked with ruff, mypy and pytest. On GitHub, a pull request runs CI with more than 500 tests; a green build is merged, the container image is built once, smoke-tested and published to the GitHub Container Registry with the tag live. On the AWS server, a timer checks every two minutes, pulls and switches to the new image, verifies it with a health check and real questions, and rolls back to the previous image on failure; GitHub then re-tests the public site.</desc>
+      <desc id="dpd">On the laptop, each change is made on a branch and checked with ruff, mypy and pytest. On GitHub, a pull request runs the automated tests in CI; a green build is merged, the container image is built once, smoke-tested and published to the GitHub Container Registry with the tag live. On the AWS server, a timer checks every two minutes, pulls and switches to the new image, verifies it with a health check and real questions, and rolls back to the previous image on failure; GitHub then re-tests the public site.</desc>
       <defs>
         <marker id="ar2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker>
       </defs>
@@ -161,7 +161,7 @@
       <rect class="box" x="276" y="141" width="114" height="58" rx="10"/>
       <text class="t" x="333" y="161" text-anchor="middle">CI</text>
       <text class="s" x="333" y="178" text-anchor="middle">GitHub Actions,</text>
-      <text class="s" x="333" y="192" text-anchor="middle">250+ tests</text>
+      <text class="s" x="333" y="192" text-anchor="middle">automated tests</text>
       <rect class="box" x="406" y="141" width="114" height="58" rx="10"/>
       <text class="t" x="463" y="165" text-anchor="middle">Merge</text>
       <text class="s" x="463" y="182" text-anchor="middle">green build only</text>

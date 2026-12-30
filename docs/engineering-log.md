@@ -9,6 +9,161 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A test of the Stop button failed on Windows only
+
+**Found.** The tests that run before a push, on the laptop.
+**Symptom.** `test_a_stopped_question_closes_the_connection_to_the_model` found no closed connection.
+**Cause.** The test pressed Stop after 0.2 seconds. When the first connection takes longer to set up,
+the question is stopped before it is sent, so there is no connection to close. Shown on Linux
+by adding half a second before the connection. The app was right: the model never got the question.
+**Change.** The test presses Stop when the model has begun. The other case has its own test,
+`test_a_question_stopped_before_it_is_sent_never_reaches_the_model`.
+
+## 2026-12-30 · Texts on the pages were out of date (issue #107)
+
+**Found.** A review of the live and staging pages, compared with the code.
+**Symptom.** The pages promised or counted things that no longer held: "Enterprise-grade", one company
+and one year at a time, "more than 500 tests".
+**Change.** Most points of the list were done with earlier changes: the tagline, the examples (a figure,
+a ratio, several years, growth), the staging label, what is kept from a question, and tables and
+report links in the passages. Now the number of tests is gone from the Development and Performance
+pages, and the Performance page says that its total also counts questions turned away or stopped,
+while the share of answers is of those answered or declined.
+**Tests.** `test_no_page_counts_the_tests`, `test_the_performance_page_shows_the_counts`.
+
+## 2026-12-30 · An answer could not be taken along (issue #123)
+
+**Found.** By yoga, listing what the page lacks.
+**Symptom.** Whoever wanted a figure in a note or a spreadsheet copied it by hand and lost the source,
+the formula and the label that tells how far it was checked.
+**Change.** Each answer has a Copy button. The text holds the question, the answer, the inputs and the
+formula, how far it was checked, and the sources with links to the reports. A table of several
+years also has "Download table", a CSV file with the company, item, year, value in whole dollars,
+unit, filing date and link of each year. Both are made in the browser from the answer it already has;
+nothing is sent to the server.
+**Limits.** A name that begins like a formula gets an apostrophe in front, because a spreadsheet would
+run it. An answer that is withheld has no Copy button.
+**Tests.** `test_a_copied_answer_holds_its_formula_its_source_and_its_check`,
+`test_a_table_with_gaps_losses_and_odd_names`, and five more browser tests in all screen sizes.
+
+## 2026-12-30 · A heading of dates over two lines hid the years of a table
+
+**Found.** The audit of pull request 154, with Ulta Beauty's 10-K for fiscal 2022.
+**Symptom.** "How many stores did Ulta Beauty have at the end of fiscal 2022?" could show 1,308, the
+figure of the year before. The report gives 1,355.
+**Cause.** Ulta prints "January 28, | January 29, | January 30," on one line and "2023 | 2022 | 2021"
+on the next. The table check joined only the last date with the first year and then saw no years.
+With the words "(Dollars in thousands)" before the years it did see them, but not that they belong
+to dates in January, so the column "2022", which is fiscal 2021, passed for fiscal 2022.
+**Change.** The days of a line are joined with the years of the next line when there are as many of
+one as of the other.
+**Limits.** The answer is withheld, not corrected. None of the 42 development reports has this
+heading: their 2,940 figures give the same result as before (3 stopped by mistake, 1,570 of the
+other year stopped).
+**Tests.** `test_days_on_one_line_and_years_on_the_next`,
+`test_fewer_years_than_days_are_left_as_they_are`.
+
+## 2026-12-30 · "Does not mention" was said of things that the report has
+
+**Found.** The audit of pull request 154.
+**Symptom.** "The annual report of Costco does not mention Ecommerce", but it writes "e-commerce". The
+same for "Sams Club" (Walmart), "Cardmember" (American Express) and "Subscribers" (Netflix, which
+reports paid memberships).
+**Cause.** Words with a capital were looked up letter by letter, and every one of them was taken for
+a name.
+**Change.** Hyphens, apostrophes and spaces no longer count. Ordinary words of business, such as
+subscribers, stores or net income, are not a name when they stand alone; the model gets the question. The
+message now says what was done: 'I did not find "Mars" in the annual report ...'.
+**Limits.** The list of ordinary words is made by hand. Another word for the same thing is still not
+recognised, and the message says that this can happen.
+**Tests.** `test_names_of_a_question`, `test_a_name_is_mentioned_in_any_form`, and the user tests.
+
+## 2026-12-30 · A question could not be stopped (issue #121)
+
+**Found.** By yoga, listing what the page lacks.
+**Symptom.** After a wrong click or a typing error the visitor waited about 20 seconds for an answer
+nobody wanted, and so did everyone in the line behind.
+**Cause.** Leaving the page does not end the work on purpose, so that a visitor can come back to
+the answer. Nothing told the server that an answer was no longer wanted, and the thread that waits
+for the model could not be interrupted.
+**Change.** While an answer is written, a Stop button stands in the place of Ask. It gives the
+question back at once, to change it or ask it again. "New chat" also stops the question. The page names each request with
+a random id (header `X-Ask-Id`) and ends it with `DELETE /ask/{id}`. Identical questions share one
+run: it ends only when each of them has been stopped. The connection to the model server is then
+closed, and llama.cpp and Ollama give up the work. The meter writes the outcome "stopped" and
+charges the time until the model has really ended.
+**Limits.** llama.cpp looks for a stop only between two steps. It reads up to 2,048 tokens in one
+step, so a question stopped while the model reads can keep it busy until that step ends; the
+next question waits for it. The tokens of a stopped answer are not known, only its time. A model
+that runs inside the app (`llamacpp`) finishes its answer.
+**Tests.** `test_stop_frees_the_model_for_the_next_question`,
+`test_stopping_one_of_two_identical_questions_leaves_the_other`,
+`test_a_stopped_question_is_charged_until_the_model_stops`, the random mix of
+`test_the_meter_agrees_with_an_independent_count`, and three browser tests in all screen sizes.
+
+## 2026-12-30 · A figure without its year passed the year check
+
+**Found by.** The user tests of 0.5.9 on staging: "How many stores did Ulta Beauty have at the end of fiscal 2022?" was answered with "1,308".
+**Symptom.** 1,308 is the number at the start of that year; at its end there were 1,355. The check added for this question the day before did not stop it.
+**Cause.** The check compares the item and year that the model writes beside a figure. This time the model wrote the figure alone, so there was nothing to compare.
+**Change.** An answer that is a figure and nothing more is read as the answer for the year of the question, and compared with its table in the same way.
+**Result.** On 2,940 right figures of the 42 development reports, written without item and year, 5 are stopped by mistake, as many as with them. With the wrong year in the question 1,578 of 2,940 are stopped.
+**Also.** The user test for Johnson & Johnson's 2022 revenue asked for an answer read from the report. The model does not find it there, and the site gives the right value from the SEC data instead, so the test now accepts this.
+**Limits.** The answer is withheld, not corrected. When the question names no year or several, or the figure stands in a sentence, nothing is compared, as before.
+**Tests.** `test_a_figure_alone_is_for_the_year_of_the_question`, `test_a_figure_without_its_year_is_checked_against_the_question` (whole app).
+
+## 2026-12-30 · Growth after a question about several years was not understood
+
+**Found by.** The audit of PR 134 (#136).
+**Symptom.** After "Nike revenue from 2020 to 2025" the follow-up "net income growth from the previous year" was not completed, and got "Company not found". No wrong figure was shown.
+**Cause.** "The previous year" was read only when the question before was about one year.
+**Change.** After several years, growth compared with the year before is the growth of the last one: 2024 to 2025 here. The page shows the completed question, so the visitor sees which years were taken.
+**Limits.** "Growth in the previous year" and "and the year before?" stay open after several years, since they can mean any of them.
+**Tests.** `test_what_is_left_out_is_taken_from_the_question_before`, `test_the_year_before_several_years_is_not_guessed`, `test_growth_after_several_years_is_that_of_the_last_one`.
+
+## 2026-12-30 · "Restaurant margin" was asked back as gross, operating or net
+
+**Found by.** Preparing the test questions of A1 (#119).
+**Symptom.** "Yum company restaurant margin % in 2025" and "Marathon Petroleum refining and marketing margin per barrel in 2025" got '"Margin" can mean gross, operating or net margin', although each names one margin that the report prints.
+**Cause.** Only a list of words, such as gross and operating, counted as the name of a margin.
+**Change.** When the company is known, its name is taken out of the question. A word that is then left directly before "margin" names it, and the report is searched. Words such as "its", "highest" or "FY22" name nothing.
+**Decision.** Without a known company nothing changes: in "nkie margin 2022" the word is the misspelt company.
+**Limits.** Only the word before "margin" counts, so "margin of the restaurants" is still asked back. Whether the model then finds the figure is not part of this change.
+**Also.** The user test for "Taco Bell revenue 2025" expected no "SEC verified" label. The site now gives $3,095 million, the revenue of the Taco Bell division in the report, so the test expects this figure.
+**Tests.** `test_a_margin_with_its_own_name_is_not_asked_back`, `test_a_margin_with_its_own_name_is_searched_in_the_report`.
+
+## 2026-12-30 · The health address told more than visitors need
+
+**Found by.** An outside review of `/health` (#124).
+**Symptom.** The public address gave the use of the server's disk in percent and the size of each volume. Nothing in it was secret, but it is of no use to a visitor.
+**Cause.** The Watch workflow reads the address every six hours, and warns before the disk is full.
+**Change.** `/health` gives status, model, version, commit and `disk_ok`, which is false above 85%. The sizes stay on the server, in `~/hai-lab/.disk.json`, and the warning names this file. A secret for the workflow was not needed.
+**Limits.** The warning no longer lists the largest users of the disk; they have to be read on the server. The live site shows the old values until its next release, and the workflow reads both forms.
+**Tests.** `test_health_tells_the_public_only_what_the_checks_need`, `test_the_watch_warns_before_the_disk_is_full`, `test_what_uses_the_disk_is_written_down_on_the_server_only`.
+
+## 2026-12-30 · A link to a report opened a folder of files
+
+**Found by.** An outside review of the site (#122).
+**Symptom.** "10-K filed 2023-11-03" beside a figure from SEC data opened the folder of the filing on sec.gov, with about a hundred files. A passage quoted from a report had no link.
+**Cause.** The figures filed as data name a report only by its number. The number gives the address of the folder; the name of the report in it stands in another list of the SEC.
+**Change.** `sec/documents.py` fetches the SEC's list of the company's filings beside the answer and keeps it for a day. Links beside a figure now open the 10-K itself, and each quoted passage has "Open the report". AI assistants get the
+same addresses.
+**Decisions.** (1) An answer waits at most one second for the list; without it the link goes to the folder, as before. (2) The links are put in after a stored answer is read, so an answer stored with a folder gets the better link next time.
+**Limits.** The link opens the start of the report, not the passage. After a change of the report (10-K/A) the link goes to the original.
+**Tests.** `test_a_link_opens_the_report_itself`, `test_a_source_links_to_its_report`, `test_an_answer_does_not_wait_for_a_slow_list`, `test_a_failure_leaves_the_folder_and_is_tried_again_later`.
+
+## 2026-12-30 · A question without an answer was a dead end
+
+**Found by.** An outside review of the site (#120), and tries on staging.
+**Symptom.** "What was Nike's footwear gross margin in 2022?" and "What was Amazon's US net income in 2017?" got "The answer was not found" and a tip. The passages that were read could not be opened, and the gross margin of the whole
+company, which the site can answer, was not offered. An answer held back because the model had named no source was also stored, so the same question failed again each time.
+**Change.** (1) The passages can be opened under an answer that was not found or is not shown. No figure in them is marked, and a line above them says that they did not confirm the answer. (2) The site offers a similar question that has
+an answer: the standard item named in the question, for the year asked or the nearest one with a filed value, and for a part of the company over several years the question for the last year. A question is offered only when its figure
+is there. (3) An answer without a source is not stored. AI assistants get the same over MCP.
+**Limits.** Questions about text, such as risks, get no other question. The offered question can be about the whole company where a part was asked; it says so in its words. For text pasted by the visitor nothing is offered.
+**Tests.** `test_a_question_that_can_be_answered_is_offered`, `test_without_an_answer_the_passages_and_a_question_that_works_are_given`, `test_a_part_over_several_years_leads_to_the_question_for_one_year`,
+`test_the_passages_can_be_read_when_no_answer_is_shown`, `test_an_answer_without_a_source_is_written_again_next_time`.
+
 ## 2026-12-30 · The theme could not be chosen
 
 **Found by.** A request for a choice between system, light and dark. Until then the pages followed the device only.

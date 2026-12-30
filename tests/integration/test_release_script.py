@@ -2,15 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).parents[2] / "deploy" / "hai-lab" / "release.sh"
+ROOT = Path(__file__).parents[2]
+SCRIPT = ROOT / "deploy" / "hai-lab" / "release.sh"
 IMAGE = "ghcr.io/hai-research-labs/finsight-llm"
 
 pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="runs on the Linux server only")
@@ -28,7 +31,6 @@ case "$1 $2" in
     if grep -qx "$sha" "$LAB/bad"; then echo starting; else echo healthy; fi ;;
   "compose ps") echo "$4" ;;
   "compose run") [ ! -f "$LAB/invalid" ] ;;
-  "compose exec") if [[ "$*" == *disk.json* ]]; then cat > "$LAB/disk-of-$4"; fi ;;
 esac
 """
 CURL = """#!/usr/bin/env bash
@@ -199,11 +201,38 @@ def test_a_full_disk_is_cleaned_before_a_download(server: Server) -> None:
     assert order.index("image prune -af") < order.index(f"pull -q {IMAGE}")
 
 
-def test_the_disk_report_reaches_both_sites(server: Server) -> None:
+def test_what_uses_the_disk_is_written_down_on_the_server_only(server: Server) -> None:
     server.run()
-    for name in ("finsight", "finsight-staging"):
-        report = (server.root / f"disk-of-{name}").read_text("utf-8")
-        assert '"volume qdrant"' in report and '"container logs"' in report
+    report = json.loads((server.dir / ".disk.json").read_text("utf-8"))
+    assert {"images", "container logs", "volume qdrant"} <= set(report["mb"])
+    assert not any("disk.json" in call for call in server.calls)  # no site can show it
+
+
+@pytest.mark.parametrize(
+    ("health", "code", "says"),
+    [
+        ('{"status": "ok", "disk_ok": true}', 0, ""),
+        ('{"status": "ok", "disk_ok": false}', 1, "::error::The server's disk is over 85% full"),
+        ('{"status": "ok", "disk_used_pct": 85}', 0, ""),  # a release from before
+        ('{"status": "ok", "disk_used_pct": 86}', 1, "::error::"),
+        ('{"status": "ok"}', 0, "::warning::"),
+        ("", 22, ""),  # the site is down
+    ],
+)
+def test_the_watch_warns_before_the_disk_is_full(
+    tmp_path: Path, health: str, code: int, says: str
+) -> None:
+    """The step of .github/workflows/watch.yml, run for real with a stand-in for the site."""
+    text = (ROOT / ".github/workflows/watch.yml").read_text("utf-8")
+    script = textwrap.dedent(text.split("        run: |\n", 1)[1])
+    curl = tmp_path / "curl"
+    reply = f"printf '%s' '{health}'" if health else "exit 22"
+    curl.write_text(f"#!/bin/sh\n{reply}\n", "utf-8")
+    curl.chmod(0o755)
+    env = {"PATH": f"{tmp_path}:{os.environ['PATH']}", "URL": "https://example.com"}
+    run = subprocess.run(["bash", "-e", "-c", script], env=env, capture_output=True, text=True)
+    assert run.returncode == code
+    assert says in run.stdout if says else "::" not in run.stdout
 
 
 def test_two_releases_never_run_together(server: Server) -> None:

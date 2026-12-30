@@ -151,6 +151,27 @@ def test_unqualified_margin_offers_three_questions() -> None:
 
 
 @pytest.mark.parametrize(
+    ("question", "without_company", "named"),
+    [
+        ("Yum restaurant margin % in 2025", "restaurant margin % in 2025", True),
+        ("Yum company restaurant margin 2025", "company restaurant margin 2025", True),
+        ("MPC refining and marketing margin", "refining and marketing margin", True),
+        ("Walmart U.S. margin 2025", "U.S. margin 2025", True),
+        ("Nike margin 2022", "margin 2022", False),
+        ("nike FY22 margin", "FY22 margin", False),
+        ("What was Nike's highest margin?", "What was highest margin?", False),
+        ("Did Nike improve margins in 2022?", "Did improve margins in 2022?", False),
+        ("nkie margin 2022", "", False),  # no company recognised: the word can be its name
+        ("Boeing revenue", "revenue", True),
+    ],
+)
+def test_a_margin_with_its_own_name_is_not_asked_back(
+    question: str, without_company: str, named: bool
+) -> None:
+    assert (clarify_margin(question, without_company) == []) is named
+
+
+@pytest.mark.parametrize(
     "question",
     [
         "What was Apple's gross margin?",

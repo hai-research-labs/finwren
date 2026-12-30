@@ -187,6 +187,23 @@ def _item(words: list[str]) -> str | None:
     return next((key for names, key in _NAMES if re.fullmatch(names, left)), None)
 
 
+_VAGUE = frozenset({"cash", "asset", "assets"})
+
+
+def nearest_item(question: str, ticker: str, companies: Mapping[str, str]) -> str | None:
+    """The reported item named somewhere in a question that asks for more than that:
+    "gross_margin" for "Nike's footwear gross margin". The longest name counts, of two
+    equally long ones the last. "Cash" or "assets" alone say too little ("cash flow hedges").
+    Only to propose another question, never to check an answer."""
+    words = words_left(question, ticker, companies)
+    for length in range(len(words), 0, -1):
+        for start in range(len(words) - length, -1, -1):
+            name = words[start : start + length]
+            if (key := _item(name)) and (len(words) == 1 or name[0] not in _VAGUE or length > 1):
+                return key
+    return None
+
+
 def words_left(question: str, ticker: str, companies: Mapping[str, str]) -> list[str]:
     """The words that say what is asked: without the company, years and filler words."""
     question = _COMPANY_SALES.sub(_ONE_WORD, question)

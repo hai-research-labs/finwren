@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Literal
 
 from finsight.rag.parse import is_statement_title
-from finsight.sec.years import printed, report_year
+from finsight.sec.years import printed, report_year, years_in
 
 # "report": every report cited is older than the year, and gives no such figure for it.
 Fault = Literal["year", "row", "report"]
@@ -51,6 +51,12 @@ _BROKEN_DATE = re.compile(
     rf"({_DAY})\s*\n\s*((?:19|20)\d{{2}})(?= *\| *{_DAY})"
     rf"|(?<=\| )({_DAY})\s*\n\s*((?:19|20)\d{{2}})\b"
 )
+# "January 28, | January 29,\n(In millions) | 2023 | 2022": the days on one line, the years below.
+_DAYS_ABOVE_YEARS = re.compile(
+    rf"^(?:\| *)?({_DAY}(?: *\| *{_DAY})*)[ \t]*\n((?:[^|\n]*\| *)??)"
+    r"((?:19|20)\d{2}(?: *\| *(?:19|20)\d{2})*)[ \t]*$",
+    re.MULTILINE,
+)
 _CLAIM = re.compile(
     r"^[ \t]*(?:(?:Answer:|[A-Z]\w? ?=)[ \t]*)?(?P<label>[^\n:=]*?),?[ \t]*"
     r"(?:in |for |at the end of )?(?:the )?(?:fiscal(?: year)?|FY)?[ ]?(?P<year>(?:19|20)\d{2})"
@@ -73,6 +79,36 @@ def claims(answer: str) -> list[Claim]:
     ]
 
 
+# "1,308 [Source 1]": the model left out the item and the year.
+_BARE = re.compile(
+    r"\s*(?:Answer:\s*)?(?P<value>[-(]*\$?[ \t]*[-(]*\d[\d,]*(?:\.\d+)?)\)?(?:[ \t]*[a-z%]+){0,2}"
+    r"(?P<rest>(?:\s*\[Source[^\]]*\])+)\W*",
+    re.IGNORECASE,
+)
+
+
+def _bare_claim(answer: str, question: str) -> list[Claim]:
+    """An answer that is a figure and nothing more is for the item and year of the question."""
+    m, years = _BARE.fullmatch(answer), years_in(question)
+    if m is None or len(years) != 1:
+        return []
+    value = re.sub(r"[^\d.,]", "", m["value"])
+    return [Claim(question, max(years), value, tuple(int(n) for n in _SOURCE.findall(m["rest"])))]
+
+
+def _whole_dates(passage: str) -> str:
+    """The dates of a heading, each with its year in one cell."""
+
+    def joined(m: re.Match[str]) -> str:
+        days, years = m[1].split("|"), m[3].split("|")
+        if len(days) != len(years):
+            return m[0]
+        dates = (f"{d.strip()} {y.strip()}" for d, y in zip(days, years, strict=True))
+        return (m[2] if m[2].strip(" |") else "") + " | ".join(dates)
+
+    return _BROKEN_DATE.sub(r"\1\3 \2\4", _DAYS_ABOVE_YEARS.sub(joined, passage))
+
+
 def rows(passage: str) -> list[Row]:
     """The rows of the tables in a passage, each with the last heading of years above it."""
     out: list[Row] = []
@@ -89,7 +125,7 @@ def rows(passage: str) -> list[Row]:
             out.append(Row(label, tuple(values), years, dates))
         label, values = "", []
 
-    for line in _BROKEN_DATE.sub(r"\1\3 \2\4", passage).split("\n"):
+    for line in _whole_dates(passage).split("\n"):
         cells = [c.strip() for c in line.split(" | ")]
         named = [c for c in cells if not _NO_VALUE.fullmatch(c)]
         if not named:
@@ -240,13 +276,13 @@ def _words(label: str) -> frozenset[str]:
 
 
 def misplaced(
-    answer: str, passages: Sequence[str], sources: Sequence[str]
+    answer: str, passages: Sequence[str], sources: Sequence[str], question: str = ""
 ) -> tuple[Fault, Claim] | None:
     """The first figure that its own table gives for another year or another row, or that an
     older report cannot give for the year of the answer. `sources`
     are the names of the passages, "KO 10-K FY2025, Item 8"."""
     tables = [rows(p) for p in passages]
-    for claim in claims(answer):
+    for claim in claims(answer) or _bare_claim(answer, question):
         cited = [i - 1 for i in claim.sources if 0 < i <= len(passages)]
         if not cited:
             continue

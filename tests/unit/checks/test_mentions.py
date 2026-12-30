@@ -25,6 +25,10 @@ from finsight.checks.mentions import names_in, not_mentioned
         ("WHAT WAS THE BACKLOG IN 2022", []),
         ("What was non-GAAP income?", []),
         ("revenue on mars", []),
+        # Ordinary words of business, which a report can call by another name.
+        ("How many Subscribers did it have?", []),
+        ("What were Sales and Net Income in Stores?", []),
+        ("How many Subscribers did it have in Brazil?", ["Brazil"]),
         ("", []),
         ("????", []),
     ],
@@ -44,6 +48,12 @@ def test_names_of_a_question(question: str, names: list[str]) -> None:
         ("Asia-Pacific", "Asia-Pacific | 12", False),
         ("Jordan Brand", "the brand of shoes", True),  # one word is not enough
         ("Free cash flow", "Free cash flow | 12", False),
+        ("Ecommerce", "sales of e-commerce rose", False),
+        ("Sams Club", "Sam\u2019s Club | 90", False),
+        ("Cardmember", "Card Member spending", False),
+        ("Asia Pacific", "Asia-Pacific | 12", False),
+        ("Mars", "the farm arsenal", True),  # not across the letters of other words
+        ("Marsel", "the arms arselor", True),
         ("C++ (beta)", "nothing", True),  # signs of a pattern do no harm
         ("Mars", "", True),
     ],

@@ -83,7 +83,7 @@ cap_system_log() { # the server's own log (journald): at most 500 MB
   systemctl restart systemd-journald
 }
 
-disk_report() { # once an hour: what uses the disk, in MB, for /health and the Watch workflow
+disk_report() { # once an hour: what uses the disk, in MB, to read when the Watch workflow warns
   if [ -n "$(find .disk.json -mmin -60 2> /dev/null)" ]; then return 0; fi
   local root=/var/lib/docker logs volumes all v
   mb() { du -xscm "$@" 2> /dev/null | tail -1 | cut -f1; }
@@ -98,9 +98,6 @@ disk_report() { # once an hour: what uses the disk, in MB, for /health and the W
     done
     printf '"/var/log": %d}}\n' "$(mb /var/log)"
   } > .disk.json
-  for v in finsight finsight-staging; do
-    docker compose exec -T "$v" sh -c 'cat > /app/state/disk.json' < .disk.json || true
-  done
 }
 
 if [ "${1:-}" = rollback ]; then

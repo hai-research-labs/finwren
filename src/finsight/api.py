@@ -10,27 +10,28 @@ import asyncio
 import json
 import logging
 import shutil
+import threading
 import time
+import uuid
 from collections.abc import AsyncIterator, Callable, Iterator
 from contextlib import asynccontextmanager, contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, dataclass, field
 from importlib.resources import files
-from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
 from finsight import __version__
 from finsight.brand import manifest, media_type, pictures, product_id, render
 from finsight.config import Settings, get_settings
-from finsight.llm import LLM, DecodingParams, build_llm
+from finsight.llm import LLM, DecodingParams, build_llm, stop_signal
 from finsight.ops import identity
 from finsight.ops.identity import Identity, Tenant, load_secret
 from finsight.ops.limits import Gate, RateLimiter
 from finsight.ops.meter import Entry, Meter, MeteredLLM
 from finsight.ops.metrics import Metrics
-from finsight.ops.storage import Store
+from finsight.ops.storage import Outcome, Store
 from finsight.schemas import AddCompanyRequest, AskRequest, AskResponse
 from finsight.service import (
     AnswerService,
@@ -46,6 +47,7 @@ if TYPE_CHECKING:
     from finsight.rag.directory import ListedCompanies
     from finsight.rag.live import CompanyLoader
     from finsight.rag.store import QdrantIndex
+    from finsight.sec.documents import Documents
     from finsight.sec.parts import PartsLookup
     from finsight.sec.series import SeriesLookup
 
@@ -157,6 +159,16 @@ def build_parts(settings: Settings) -> PartsLookup | None:
     return PartsLookup(lambda: EdgarClient(settings.sec_edgar_user_agent), directory)
 
 
+def build_documents(settings: Settings) -> Documents | None:
+    """The addresses of the reports on sec.gov, for the links beside an answer."""
+    if "@" not in settings.sec_edgar_user_agent:
+        return None
+    from finsight.sec.documents import Documents
+    from finsight.sec.edgar import EdgarClient
+
+    return Documents(lambda: EdgarClient(settings.sec_edgar_user_agent))
+
+
 def build_listed(settings: Settings) -> ListedCompanies | None:
     """The SEC's list of companies, to suggest one that the library does not hold."""
     if "@" not in settings.sec_edgar_user_agent:
@@ -183,47 +195,50 @@ def build_service(
     service.series = build_series(settings, retriever)
     service.parts = build_parts(settings)
     service.listed = build_listed(settings)
+    service.documents = build_documents(settings)
     service.xbrl_check = settings.xbrl_check
     return service
 
 
-def disk_used_pct(path: str = "/") -> int:
-    """Used share of the disk holding the container's files, in percent.
+DISK_LIMIT_PCT = 85  # release.sh removes old images above 80%
+
+
+def disk_ok(path: str = "/") -> bool:
+    """Whether the disk that holds the container's files has room.
 
     With Docker's overlay storage this is the server's root disk, which filled up once
-    and stopped a release; .github/workflows/watch.yml alerts when it passes 85%."""
+    and stopped a release; .github/workflows/watch.yml raises the alarm. The address is
+    public, so it tells only this, and not how full the disk is or with what."""
     usage = shutil.disk_usage(path)
-    return round(100 * usage.used / usage.total) if usage.total else 0
+    return usage.total == 0 or 100 * usage.used / usage.total <= DISK_LIMIT_PCT
 
 
 BUSY = "Busy. Please try again shortly."
 
 
 class RunFailed(HTTPException):
-    """A run that ended without an answer. `late` is the work itself when it is still
-    going on after a timeout. `busy`: the line for the model was full."""
+    """A run that ended without an answer. `busy`: the line for the model was full."""
 
-    def __init__(
-        self,
-        status_code: int,
-        detail: str,
-        late: asyncio.Task[Any] | None = None,
-        busy: bool = False,
-    ) -> None:
+    def __init__(self, status_code: int, detail: str, busy: bool = False) -> None:
         super().__init__(status_code=status_code, detail=detail)
-        self.late = late
         self.busy = busy
 
 
-def disk_report(path: Path | None) -> dict[str, Any] | None:
-    """What uses the disk, as last measured on the server; None if it was not."""
-    if path is None:
-        return None
-    try:
-        report = json.loads(path.read_text("utf-8"))
-    except (OSError, ValueError):
-        return None
-    return report if isinstance(report, dict) else None
+# The page's own name for a request (a random id), so that the visitor can stop it.
+AskId = Annotated[str | None, Header(alias="x-ask-id", min_length=16, max_length=64)]
+
+
+@dataclass(eq=False)
+class Run:
+    """The work on one question. Identical questions asked at the same time share it, so it
+    ends early only when each of them has been stopped."""
+
+    key: str
+    stop: threading.Event = field(default_factory=threading.Event)
+    waiting: dict[str, Entry] = field(default_factory=dict)  # by ask id
+    stopped: set[Entry] = field(default_factory=set)
+    worker: asyncio.Task[Any] | None = None  # the thread at work, if any
+    task: asyncio.Task[AskResponse] = field(init=False)
 
 
 def create_app(
@@ -360,8 +375,7 @@ def create_app(
             "model": service.llm.name,
             "version": __version__,
             "commit": settings.git_sha,
-            "disk_used_pct": disk_used_pct(),
-            "disk_report": disk_report(settings.disk_report_file),
+            "disk_ok": disk_ok(),
         }
 
     @app.get("/library")
@@ -373,7 +387,7 @@ def create_app(
     # Identical questions being answered right now share one answer: a visitor who
     # leaves the page and comes back, or two visitors asking the same thing,
     # wait for the running answer instead of queueing a second one.
-    inflight: dict[str, asyncio.Task[AskResponse]] = {}
+    inflight: dict[str, Run] = {}
 
     def visitor(request: Request, response: Response) -> Tenant:
         """The visitor's tenant from the signed cookie, or a new one, set on `response`."""
@@ -390,25 +404,33 @@ def create_app(
             )
         return tenant
 
-    def meter_run(entry: Entry, task: asyncio.Task[AskResponse], shared: bool) -> None:
-        """Write the entry when the run ends, also if the visitor has left by then."""
+    def watch(entry: Entry, run: Run, shared: bool, ask_id: str | None = None) -> None:
+        """Write the entry when the run ends, also if the visitor has left by then. A request
+        without an id cannot be stopped, and neither can the run it waits for."""
+        run.waiting[ask_id or uuid.uuid4().hex] = entry
 
         def done(t: asyncio.Task[AskResponse]) -> None:
             error = None if t.cancelled() else t.exception()
-            if isinstance(error, RunFailed) and error.busy:
+            stopped = entry in run.stopped or run.stop.is_set()
+            if not stopped and isinstance(error, RunFailed) and error.busy:
                 entry.ended("busy")
-            elif t.cancelled() or error is not None:
-                entry.ended("failed", "shared" if shared else "new")
-                if not shared and isinstance(error, RunFailed) and error.late is not None:
+            elif stopped or t.cancelled() or error is not None:
+                outcome: Outcome = "stopped" if stopped else "failed"
+                entry.ended(outcome, "shared" if shared else "new")
+                if not shared and run.worker is not None and not run.worker.done():
                     # The model still works on it: write the full cost when it stops.
-                    error.late.add_done_callback(lambda _: entry.ended("failed", "new"))
+                    run.worker.add_done_callback(lambda _: entry.ended(outcome, "new"))
             else:
                 entry.answered(t.result(), shared)
 
-        task.add_done_callback(done)
+        run.task.add_done_callback(done)
 
     def join_or_start(
-        req: AskRequest, request: Request, tenant: Tenant, on_step: StepCallback | None = None
+        req: AskRequest,
+        request: Request,
+        tenant: Tenant,
+        on_step: StepCallback | None = None,
+        ask_id: str | None = None,
     ) -> tuple[asyncio.Task[AskResponse], bool]:
         """The run answering this question, and whether another request had started
         it. Raises 429 or 503 when the request is turned away. Metered either way."""
@@ -416,19 +438,19 @@ def create_app(
         check = "x-release-check" in request.headers  # our own test, not a visitor
         entry = meter.start(tenant, "check" if check else "web")
         key = req.model_dump_json()
-        task = inflight.get(key)
-        shared = task is not None
+        run = inflight.get(key)
+        shared = run is not None
         try:
-            if task is not None:
+            if run is not None:
                 rate_limit(request)
             else:
                 admit(request)
-                task = start(key, req, request.app.state.service, on_step)
+                run = start(key, req, request.app.state.service, on_step)
         except HTTPException as e:
             entry.ended("rate_limited" if e.status_code == 429 else "busy")
             raise
-        meter_run(entry, task, shared)
-        return task, shared
+        watch(entry, run, shared, ask_id)
+        return run.task, shared
 
     def rate_limit(request: Request) -> None:
         client = request.client.host if request.client else "unknown"
@@ -448,8 +470,8 @@ def create_app(
             metrics.record_failure("busy")
             raise HTTPException(status_code=503, detail=BUSY)
 
-    async def run(
-        req: AskRequest, service: AnswerService, on_step: StepCallback | None = None
+    async def work(
+        run: Run, req: AskRequest, service: AnswerService, on_step: StepCallback | None
     ) -> AskResponse:
         """Answer in two parts, each off the event loop. Search and SEC data come first; only
         a question that needs the model then waits for it. The caller has passed admit()."""
@@ -460,26 +482,29 @@ def create_app(
                 on_step("queue", f"{ahead} question{plural} ahead of yours, about {eta_s} s")
 
         answering = service.start(req, on_step)
-        early = await in_line(lookups, answering.before_model)
+        early = await in_line(run, lookups, answering.before_model)
         if early is not None:
             return finish(early)
         if not gate.try_enter():
             metrics.record_failure("busy")
             raise RunFailed(503, BUSY, busy=True)
-        return finish(await in_line(gate, answering.with_model, waiting))
+        return finish(await in_line(run, gate, answering.with_model, waiting))
 
     async def in_line[T: AskResponse | None](
-        line: Gate, work: Callable[[], T], on_wait: Callable[[int, int], None] | None = None
+        run: Run,
+        line: Gate,
+        job: Callable[[], T],
+        on_wait: Callable[[int, int], None] | None = None,
     ) -> T:
-        """Wait for a place of `line`, then do the work in a thread. The caller has entered
-        the line; it is left here when the work is done, so neither a closed browser tab nor
-        a timeout frees the slot while the model still works."""
+        """Wait for a place of `line`, then do the job in a thread. The caller has entered
+        the line; it is left here when the job is done, so neither a closed browser tab, a
+        timeout nor a Stop frees the slot while the model still works."""
         worker: asyncio.Task[T] | None = None
         started = 0.0
 
         def failed(status: int, detail: str) -> RunFailed:
             metrics.record_failure("failed")
-            return RunFailed(status, detail, late=worker if status == 504 else None)
+            return RunFailed(status, detail)
 
         def free_slot(w: asyncio.Task[T]) -> None:
             """Called when the thread ends, also when that is after the timeout."""
@@ -491,7 +516,7 @@ def create_app(
         try:
             await line.acquire(on_wait)
             started = time.perf_counter()
-            worker = asyncio.create_task(asyncio.to_thread(work))
+            run.worker = worker = asyncio.create_task(asyncio.to_thread(job))
             worker.add_done_callback(free_slot)
             # Not wait_for: that would give up on the thread, which cannot be stopped, and
             # the next question would reach a model that is still busy with this one.
@@ -522,18 +547,22 @@ def create_app(
 
     def start(
         key: str, req: AskRequest, service: AnswerService, on_step: StepCallback | None
-    ) -> asyncio.Task[AskResponse]:
-        task = asyncio.ensure_future(run(req, service, on_step))
-        inflight[key] = task
+    ) -> Run:
+        run = inflight[key] = Run(key)
+        stop_signal.set(run.stop)  # copied into the task, and into the model's thread
+        run.task = asyncio.ensure_future(work(run, req, service, on_step))
 
         def done(t: asyncio.Task[AskResponse]) -> None:
-            if inflight.get(key) is t:
-                del inflight[key]
+            forget(run)
             if not t.cancelled():
                 t.exception()  # retrieved here, so an unwatched failure is not logged twice
 
-        task.add_done_callback(done)
-        return task
+        run.task.add_done_callback(done)
+        return run
+
+    def forget(run: Run) -> None:
+        if inflight.get(run.key) is run:
+            del inflight[run.key]
 
     if settings.mcp_http:
         from finsight import mcp_http
@@ -566,17 +595,17 @@ def create_app(
             identity.current.set(tenant)
             entry = meter.start(tenant, "mcp")
             key = req.model_dump_json()
-            task = inflight.get(key)
-            shared = task is not None
-            if task is None:
+            run = inflight.get(key)
+            shared = run is not None
+            if run is None:
                 if not lookups.try_enter():
                     metrics.record_failure("busy")
                     entry.ended("busy")
                     raise mcp_http.ToolRefused(BUSY)
-                task = start(key, req, app.state.service, None)
-            meter_run(entry, task, shared)
+                run = start(key, req, app.state.service, None)
+            watch(entry, run, shared)
             try:
-                return await asyncio.shield(task)
+                return await asyncio.shield(run.task)
             except HTTPException as e:
                 raise mcp_http.ToolRefused(str(e.detail)) from e
 
@@ -656,12 +685,15 @@ def create_app(
         return await asyncio.shield(task)
 
     @app.post("/ask/stream")
-    async def ask_stream(req: AskRequest, request: Request) -> StreamingResponse:
+    async def ask_stream(
+        req: AskRequest, request: Request, ask_id: AskId = None
+    ) -> StreamingResponse:
         """Same answer as /ask, as newline-delimited JSON: one {"step", "text"}
         line per stage while it works, then {"result": AskResponse} or
         {"error", "status"}. The answer itself is sent only after the guardrails
         and the calculator have checked it, so nothing unverified is shown.
-        The work continues if the client disconnects; the answer is cached."""
+        The work continues if the client disconnects; the answer is cached. A client that
+        sends an X-Ask-Id header (random, 16 to 64 characters) can end it: DELETE /ask/{id}."""
         loop = asyncio.get_running_loop()
         steps: asyncio.Queue[dict[str, str]] = asyncio.Queue()
 
@@ -669,7 +701,7 @@ def create_app(
             loop.call_soon_threadsafe(steps.put_nowait, {"step": key, "text": text})
 
         with_cookie = Response()
-        task, shared = join_or_start(req, request, visitor(request, with_cookie), on_step)
+        task, shared = join_or_start(req, request, visitor(request, with_cookie), on_step, ask_id)
         if shared:
             steps.put_nowait({"step": "generate", "text": "Writing the answer"})
 
@@ -685,6 +717,8 @@ def create_app(
                     break
                 while not steps.empty():
                     yield json.dumps(steps.get_nowait()) + "\n"
+                if task.cancelled():
+                    return  # stopped by the visitor
                 try:
                     result = task.result()
                 except HTTPException as e:
@@ -699,6 +733,21 @@ def create_app(
         if "set-cookie" in with_cookie.headers:
             stream.headers["set-cookie"] = with_cookie.headers["set-cookie"]
         return stream
+
+    @app.delete("/ask/{ask_id}")
+    async def stop_asking(ask_id: str) -> dict[str, bool]:
+        """Stop a question sent with this X-Ask-Id. The work ends unless another visitor
+        waits for the same answer."""
+        run = next((r for r in inflight.values() if ask_id in r.waiting), None)
+        if run is None:  # answered already
+            return {"stopped": False}
+        run.stopped.add(run.waiting.pop(ask_id))
+        if not run.waiting:
+            metrics.record_failure("stopped")
+            forget(run)  # the same question asked again starts anew
+            run.stop.set()
+            run.task.cancel()
+        return {"stopped": True}
 
     @app.get("/me")
     def my_usage(request: Request) -> dict[str, int]:
