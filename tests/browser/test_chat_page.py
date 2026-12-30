@@ -309,7 +309,7 @@ def test_a_missing_report_can_be_added_from_the_answer(page: Page) -> None:
 def test_a_hopeless_question_says_why_and_offers_what_can_be_asked(page: Page) -> None:
     ask(page, "What was Apple's revenue on Mars in 2023?")
     expect(page.locator(".refused .label").last).to_have_text("Not mentioned")
-    assert 'does not mention "Mars"' in last(page)
+    assert 'I did not find "Mars"' in last(page)
     ask(page, "What will Apple's revenue be in 2060?")
     expect(page.locator(".refused .label").last).to_have_text("Not known yet")
     page.locator(".choices .chip").last.click()

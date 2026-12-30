@@ -61,7 +61,7 @@ MESSAGES: dict[Reason, str] = {
     Reason.COMPANY_NOT_HELD: "The library has no annual report (10-K) of this company yet.",
     Reason.NOT_FILED: "I found no annual report (10-K) of the company for this year yet.",
     Reason.NO_REPORT: "The library has no annual report (10-K) of the company for this year.",
-    Reason.NOT_MENTIONED: "The report does not mention what the question names.",
+    Reason.NOT_MENTIONED: "A name in the question was not found in the report.",
     Reason.FUTURE_YEAR: "Annual reports give past results, not those of future years.",
     Reason.PROMPT_INJECTION: "This request looks like an attempt to change my instructions.",
     Reason.INVESTMENT_ADVICE: (

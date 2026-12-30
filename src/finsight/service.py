@@ -904,10 +904,10 @@ class AnswerService:
         nowhere = not_mentioned(unknown, whole) if whole else []
         when = f" for fiscal {listed(years)}" if years else ""
         if nowhere:
-            subject, verb = ("reports", "do") if len(years) > 1 else ("report", "does")
+            reports = "reports" if len(years) > 1 else "report"
             return (
-                f'The annual {subject} of {name}{when} {verb} not mention "{nowhere[0]}", '
-                "so I can't answer this."
+                f'I did not find "{nowhere[0]}" in the annual {reports} of {name}{when}, '
+                "so I can't answer this. The company may use another word for it."
             )
         return (
             f'I found no passage about "{unknown[0]}" that could answer this. The annual report '

@@ -207,7 +207,7 @@ def test_a_hopeless_question_is_answered_at_once_with_the_reason(start: Start) -
     for question, words, offered in (
         (
             "What was Apple's revenue on Mars in 2023?",
-            'fiscal 2023 does not mention "Mars"',
+            'I did not find "Mars" in the annual report of Apple Inc. for fiscal 2023',
             [REVENUE_2023],
         ),
         (

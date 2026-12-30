@@ -471,7 +471,7 @@ def test_a_name_that_is_not_in_the_report_needs_no_model(
         result = service.answer(AskRequest(question=question, filters=filters))
         assert (result.refused, result.reason, result.cached) == (True, "not_mentioned", False)
     assert llm.calls == []
-    assert 'for fiscal 2021 does not mention "Mars"' in result.answer
+    assert 'I did not find "Mars" in the annual report' in result.answer
 
 
 def test_a_name_elsewhere_in_the_report_is_not_called_absent() -> None:
@@ -479,7 +479,7 @@ def test_a_name_elsewhere_in_the_report_is_not_called_absent() -> None:
     service = AnswerService(llm=llm, retriever=mentions([DEBT, "Our stores on Mars"]))
     result = service.answer(AskRequest(question="Verizon stores on Mars in 2021"))
     assert result.reason == "not_mentioned" and llm.calls == []
-    assert 'no passage about "Mars"' in result.answer and "does not mention" not in result.answer
+    assert 'no passage about "Mars"' in result.answer and "did not find" not in result.answer
 
 
 @pytest.mark.parametrize(

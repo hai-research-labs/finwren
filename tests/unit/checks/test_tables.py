@@ -140,6 +140,26 @@ def test_a_newer_report_among_those_cited_decides() -> None:
 # ---- another year -----------------------------------------------------------------------
 
 
+@pytest.mark.parametrize("name", ["", "| ", "(Dollars in thousands) | "])
+@pytest.mark.parametrize("label", ["Number of stores end of year, 2022: ", ""])
+def test_days_on_one_line_and_years_on_the_next(name: str, label: str) -> None:
+    """Ulta Beauty prints its headings so. The year ending in January 2023 is its fiscal 2022."""
+    passage = (
+        "Fiscal year ended\nJanuary 28, | January 29, | January 30,\n"
+        f"{name}2023 | 2022 | 2021\nNumber of stores end of year | 1,355 | 1,308 | 1,264"
+    )
+    question = "How many stores did Ulta Beauty have at the end of fiscal 2022?"
+    source = ["ULTA 10-K FY2022, Item 7"]
+    found = misplaced(f"{label}1,308 [Source 1]", [passage], source, question)
+    assert found is not None and found[0] == "year"
+    assert misplaced(f"{label}1,355 [Source 1]", [passage], source, question) is None
+
+
+def test_fewer_years_than_days_are_left_as_they_are() -> None:
+    table = "January 28, | January 29, | January 30,\n2023 | 2022\nStores | 1,355 | 1,308"
+    assert misplaced("Stores, 2022: 1,308 [Source 1]", [table], ["ULTA 10-K FY2022"]) is None
+
+
 def test_a_figure_of_the_next_column_is_another_year() -> None:
     assert fault("Domestic store count, fiscal year 2024: 6,265") is None
     assert fault("Domestic store count, fiscal year 2024: 6,447") == "year"

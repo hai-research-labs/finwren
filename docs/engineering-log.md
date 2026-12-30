@@ -9,6 +9,38 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A heading of dates over two lines hid the years of a table
+
+**Found.** The audit of pull request 154, with Ulta Beauty's 10-K for fiscal 2022.
+**Symptom.** "How many stores did Ulta Beauty have at the end of fiscal 2022?" could show 1,308, the
+figure of the year before. The report gives 1,355.
+**Cause.** Ulta prints "January 28, | January 29, | January 30," on one line and "2023 | 2022 | 2021"
+on the next. The table check joined only the last date with the first year and then saw no years.
+With the words "(Dollars in thousands)" before the years it did see them, but not that they belong
+to dates in January, so the column "2022", which is fiscal 2021, passed for fiscal 2022.
+**Change.** The days of a line are joined with the years of the next line when there are as many of
+one as of the other.
+**Limits.** The answer is withheld, not corrected. None of the 42 development reports has this
+heading: their 2,940 figures give the same result as before (3 stopped by mistake, 1,570 of the
+other year stopped).
+**Tests.** `test_days_on_one_line_and_years_on_the_next`,
+`test_fewer_years_than_days_are_left_as_they_are`.
+
+## 2026-12-30 · "Does not mention" was said of things that the report has
+
+**Found.** The audit of pull request 154.
+**Symptom.** "The annual report of Costco does not mention Ecommerce", but it writes "e-commerce". The
+same for "Sams Club" (Walmart), "Cardmember" (American Express) and "Subscribers" (Netflix, which
+reports paid memberships).
+**Cause.** Words with a capital were looked up letter by letter, and every one of them was taken for
+a name.
+**Change.** Hyphens, apostrophes and spaces no longer count. Ordinary words of business, such as
+subscribers, stores or net income, are not a name when they stand alone; the model gets the question. The
+message now says what was done: 'I did not find "Mars" in the annual report ...'.
+**Limits.** The list of ordinary words is made by hand. Another word for the same thing is still not
+recognised, and the message says that this can happen.
+**Tests.** `test_names_of_a_question`, `test_a_name_is_mentioned_in_any_form`, and the user tests.
+
 ## 2026-12-30 · A question could not be stopped (issue #121)
 
 **Found.** By yoga, listing what the page lacks.
