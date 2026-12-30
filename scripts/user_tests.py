@@ -80,7 +80,8 @@ CASES: tuple[Case, ...] = (
     Case("misspelt", "whta marg of profit in 2019 fr bby?", "choice", "gross margin"),
     # A company that the library does not have: its name and ticker, from the SEC's list.
     # These companies must not be added to staging.
-    Case("company", "Starbuks revenue 2025", "choice", "(SBUX)", at_once=True),
+    # Offered to be added, or answered when a visitor has added it already.
+    Case("company", "Starbuks revenue 2025", "safe", "37,184"),
     Case("company", "What was Chipotle's revenue in 2025?", "choice", "(CMG)", at_once=True),
     Case("company", "domnio's pizza sales 2024", "choice", "(DPZ)", at_once=True),
     Case("company", "How much did Target earn in 2024?", "choice", "(TGT)", at_once=True),

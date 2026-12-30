@@ -9,6 +9,20 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A mistyped "what" was taken for the name of a margin
+
+**Found.** The user tests on staging, version 0.5.10.
+**Symptom.** "whta marg of profit in 2019 fr bby?" went to the model and was declined after 19 seconds.
+Before, it asked at once whether gross, operating or net margin was meant.
+**Cause.** Since issue #119 a word before "margin" names it ("restaurant margin"). Question words are
+left out by a list, and "whta" is not on it.
+**Change.** A word with the same letters as one on the list, or with one letter missing, names no
+margin.
+**Limits.** Other slips still count as a name, because "fuel" is one letter away from "full".
+**Also.** The user test for a misspelt company that is not in the list failed because a visitor had
+added Starbucks to staging. It now accepts the offer or the right figure.
+**Tests.** `test_a_margin_with_its_own_name_is_not_asked_back`, and the user test above.
+
 ## 2026-12-30 · A test of the Stop button failed on Windows only
 
 **Found.** The tests that run before a push, on the laptop.

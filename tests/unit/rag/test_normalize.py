@@ -163,6 +163,11 @@ def test_unqualified_margin_offers_three_questions() -> None:
         ("Did Nike improve margins in 2022?", "Did improve margins in 2022?", False),
         ("nkie margin 2022", "", False),  # no company recognised: the word can be its name
         ("Boeing revenue", "revenue", True),
+        # A mistyped question word names no margin, but "fuel" is not a mistyped "full".
+        ("whta margin 2019 bby", "whta margin 2019", False),
+        ("wht margins at bby", "wht margins at", False),
+        ("Casey's fuel margin", "fuel margin", True),
+        ("Kroger food margin", "food margin", True),
     ],
 )
 def test_a_margin_with_its_own_name_is_not_asked_back(

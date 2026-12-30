@@ -114,6 +114,20 @@ _NO_NAME_TEXT = """
 _NO_NAME = frozenset(_NO_NAME_TEXT.split())
 
 
+def _names_a_margin(word: str) -> bool:
+    """ "Restaurant", but not "what", also typed as "whta" or "wht". No other slips: "fuel" is
+    one letter away from "full", and a fuel margin is a real one."""
+    word = word.lower()
+    if word in _NO_NAME:
+        return False
+    letters = sorted(word)
+    return not any(
+        sorted(known) == letters or word in {known[:i] + known[i + 1 :] for i in range(len(known))}
+        for known in _NO_NAME
+        if len(known) >= 4 and known[0] == word[0]
+    )
+
+
 def correct_spelling(
     question: str, keep: Iterable[str] = (), names: Iterable[str] = ()
 ) -> tuple[str, list[tuple[str, str]]]:
@@ -216,7 +230,7 @@ def clarify_margin(question: str, without_company: str = "") -> list[str]:
     if word is None or _QUALIFIED.search(question):
         return []
     before = re.search(r"([^\W\d_][\w&'.-]*)[\s%]+margins?\b", without_company, re.IGNORECASE)
-    if before and not re.fullmatch(r"fy\d+", name := before[1].lower()) and name not in _NO_NAME:
+    if before and not re.fullmatch(r"fy\d+", before[1].lower()) and _names_a_margin(before[1]):
         return []
     start, end = word.span()
     term = word.group(0).lower()
