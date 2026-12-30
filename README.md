@@ -1,4 +1,9 @@
-# finWren
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="src/finsight/static/brand/logo-dark.svg">
+    <img src="src/finsight/static/brand/logo.svg" alt="FinWren" width="270" height="60">
+  </picture>
+</h1>
 
 Answers to questions about US companies' SEC 10-K annual reports, with every number cited to
 the filing and every calculation recomputed. A small language model, fine-tuned for this task,

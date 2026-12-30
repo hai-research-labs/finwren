@@ -9,6 +9,24 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · A test of the queue sometimes waited for itself
+
+**Found by.** Running all tests beside the browser tests: twice the run stood still, without a failure, after about 1,300 tests.
+**Cause.** `test_only_a_question_that_needs_the_model_waits_for_it` (#140) fills the line for the model with two questions and then asks a third to see that the line is full. On a busy computer the third question sometimes came before the
+second. It then stood in line itself, for a model that answers only later in the same test. The site was right; the test was not. It could have stopped a release check at random.
+**Change.** The test waits until the first question is being answered, sends the two others together, and expects that one of them is turned away. It now stops with a message instead of standing still.
+**Result.** Before, 2 of 6 runs side by side stood still; after, none of 24.
+
+## 2026-12-30 · The logo, and one spelling of the name
+
+**Found by.** The first logo was ready (#142). Until then the site had no icon in the browser tab, and a shared link showed no picture.
+**Change.** The logo stands at the top of every page and of the README, in a light and a dark version. The browser tab shows the bird alone, a phone's home screen the letters with the bird, and a shared link a wide picture with the logo.
+AI assistants get the icon over MCP. All files are in `static/brand/`, and `brand.py` puts them into the pages. The product is now written FinWren, as in the logo, instead of finWren; addresses and settings stay the same.
+**Decisions.** (1) The name in the picture is compared with the setting `product_name`; when they differ, the name is written as text, so an old logo never stands beside a new name. (2) When the picture does not load, the name is shown
+in its place. (3) The bird alone in the tab, because the letters cannot be read at 16 pixels.
+**Limits.** Sites that show shared links keep an old preview for some days. The picture for shared links has its line of text drawn in, so a new line needs a new picture (`docs/brand/README.md`).
+**Tests.** `test_every_page_shows_the_logo_in_light_and_dark`, `test_without_the_picture_the_name_is_shown_and_still_leads_home`, `test_every_page_has_the_logo_the_icons_and_a_picture_for_shared_links`.
+
 ## 2026-12-30 · A company outside the library had to be added by its ticker
 
 **Found by.** A request to suggest the company or its ticker (#141), and tries on staging.

@@ -55,6 +55,7 @@ run less than 95% of the code.
 | Limits, one answer at a time, stored answers | R6 | `ops/limits.py` | `unit/ops/test_limits.py` `test_a_timed_out_answer_keeps_its_slot_until_the_model_is_done` `test_the_work_before_the_model_has_a_limit_too` | `unit/test_api.py` `test_only_a_question_that_needs_the_model_waits_for_it` | user:site |
 | Performance page | R1 | `ops/metrics.py` `GET /stats` `GET /performance` | `unit/ops/test_metrics.py` `test_the_performance_page_says_when_the_server_is_away` | `test_the_performance_page_shows_the_counts` `test_your_session_counts_the_questions_of_this_chat` | user:site |
 | The three colours of the pages, in light and dark | R4 | `brand.py` | `unit/test_brand.py` | `test_text_is_easy_to_read_in_light_and_dark` `test_the_label_is_ticked_only_when_the_sec_agrees` | user:site |
+| The logo, the icons, and what a shared link shows | R1 | `brand.py` `GET /brand/{name}` `GET /favicon.ico` `GET /site.webmanifest` | `unit/test_brand.py` `test_the_server_gives_its_icon` | `test_every_page_shows_the_logo_in_light_and_dark` `test_without_the_picture_the_name_is_shown_and_still_leads_home` `test_every_page_has_the_logo_the_icons_and_a_picture_for_shared_links` | user:site |
 | The pages, their names and addresses | R1 | `brand.py` `api.py` `config.py` `paths.py` `GET /` `GET /architecture` `GET /development` `GET /integrations` `GET /site.css` `GET /health` `GET /how-it-works` `GET /story` `GET /connect` `GET /use-from-claude` `GET /status` control:ask-form | `unit/test_brand.py` `unit/test_package.py` | `test_every_page_fits_the_screen_and_its_links_work` `test_the_menu_opens_every_page` `test_info_pages_and_stylesheet_are_served` | user:site |
 
 ## Code that the site does not run
@@ -103,6 +104,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #140 | Questions without a possible answer waited for the model, or for other visitors' questions | `test_only_a_question_that_needs_the_model_waits_for_it` `test_a_name_that_is_not_in_the_report_needs_no_model` `test_a_hopeless_question_is_answered_at_once_with_the_reason` |
 | #135 | Two figures for one part did not say which is net sales | `test_two_measures_of_one_segment_are_told_apart` `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them` |
 | #141 | A company outside the library was not recognised, and the visitor had to know its ticker | `test_a_misspelt_name` `test_a_misspelt_company_is_suggested_added_and_asked_about` |
+| #142 | The site had no logo, no tab icon and no picture for shared links | `test_every_page_shows_the_logo_in_light_and_dark` `test_every_page_has_the_logo_the_icons_and_a_picture_for_shared_links` |
 | #146 | The lower part of a split table had no years, or those of another table | `test_each_part_of_a_split_table_keeps_the_title_and_years_of_that_table` `test_the_end_of_a_long_table_reaches_the_model_with_its_years` |
 | #152 | The figure of an older report was shown for a later year | `test_an_older_report_gives_no_figure_for_a_later_year` `test_a_missing_report_is_named_without_calling_the_model` |
 

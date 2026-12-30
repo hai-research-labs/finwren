@@ -125,6 +125,34 @@ def light(colour: list[int]) -> float:
 
 
 @pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("path", PAGES)
+def test_every_page_shows_the_logo_in_light_and_dark(
+    page: Page, site: Site, path: str, theme: str
+) -> None:
+    page.emulate_media(color_scheme="dark" if theme == "dark" else "light")
+    page.goto(site.url + path)
+    logo = page.get_by_role("link", name="FinWren").get_by_role("img")
+    expect(logo).to_be_visible()
+    file = "logo-dark.svg" if theme == "dark" else "logo.svg"
+    drawn = "i => i.decode().then(() => [i.currentSrc.split('/').pop(), i.naturalWidth > 0])"
+    assert logo.evaluate(drawn) == [file, True]
+    box = logo.bounding_box()
+    assert box
+    assert box["width"] / box["height"] == pytest.approx(1318 / 293, rel=0.02)  # not squeezed
+
+
+def test_without_the_picture_the_name_is_shown_and_still_leads_home(page: Page, site: Site) -> None:
+    page.route("**/brand/*", lambda route: route.abort())
+    page.goto(f"{site.url}/architecture", wait_until="networkidle")
+    home = page.get_by_role("link", name="FinWren")
+    box = home.bounding_box()
+    assert box
+    assert box["width"] > 60  # room for the name, not only for the sign of a missing picture
+    home.click()
+    expect(page).to_have_url(f"{site.url}/")
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
 @pytest.mark.parametrize("path", ["/", *PAGES])
 def test_text_is_easy_to_read_in_light_and_dark(
     page: Page, site: Site, path: str, theme: str

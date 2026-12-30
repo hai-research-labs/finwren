@@ -17,6 +17,7 @@ import argparse
 import http.cookiejar
 import json
 import os
+import re
 import ssl
 import sys
 import time
@@ -303,7 +304,7 @@ class Site:
         request = urllib.request.Request(self.url + path, data, headers, method=method)
         try:
             with self._opener.open(request, timeout=300) as r:
-                return r.status, r.read().decode("utf-8")
+                return r.status, r.read().decode("utf-8", "replace")  # a picture is no text
         except urllib.error.HTTPError as e:
             return e.code, e.headers.get("Retry-After") or ""
 
@@ -381,6 +382,13 @@ def check_site(site: Site) -> list[tuple[str, str]]:
     text = site.call("/")[1]
     lost = [name for name in CONTROLS if f'id="{name}"' not in text]
     found.append(("the chat page has all its controls", f"without {lost}" if lost else ""))
+
+    shared = re.search(r'"og:image" content="https?://[^/"]+([^"]+)"', text)
+    pictures = ["/favicon.ico", "/brand/logo.svg", "/brand/logo-dark.svg"]
+    pictures += [shared[1]] if shared else []
+    lost = [name for name in pictures if site.call(name)[0] != 200]
+    wrong = f"without {lost}" if lost else "" if shared else "no picture for a shared link"
+    found.append(("the logo, the icon and the picture for shared links", wrong))
 
     question = "What was Boeing's total revenue in 2022?"
     first, again = (site.ask(question)[1] for _ in range(2))

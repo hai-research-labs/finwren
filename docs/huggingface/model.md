@@ -9,14 +9,14 @@ library_name: gguf
 tags: [finance, sec, 10-k, question-answering, rag, lora, llama.cpp]
 ---
 
-# finWren: Gemma 4 E2B for questions about SEC 10-K reports
+# FinWren: Gemma 4 E2B for questions about SEC 10-K reports
 
 A fine-tuned [Gemma 4 E2B](https://huggingface.co/google/gemma-4-E2B-it) that answers questions
 about numbers in US annual reports (10-K). It reads passages from a report, copies each figure
 with the number of its source, and writes the formula instead of doing the arithmetic. It
 declines when the figure is not in the passages.
 
-It is the model behind [finWren](https://finwren.yogasuhas.com), where it runs on a server with
+It is the model behind [FinWren](https://finwren.yogasuhas.com), where it runs on a server with
 2 CPU cores and no GPU.
 
 | | |
@@ -45,7 +45,7 @@ model. All models get the same prompt, and code calculates the formula that they
 - The gain over both untrained versions is significant (McNemar's exact test, p = 2×10⁻¹⁹ and
   p = 8×10⁻⁸). No significant difference from Gemma 4 E4B was found (p = 0.85), which does not
   prove that the two are equal.
-- With the search of finWren in front, 19 of 51 number questions of
+- With the search of FinWren in front, 19 of 51 number questions of
   [FinanceBench](https://huggingface.co/datasets/PatronusAI/financebench) are right, and 33 of 51
   with the right page given.
 - These questions also helped to choose the base model and the answer format, so they are not an
@@ -137,7 +137,7 @@ The settings are in
 - Check every figure against the source. In the test above, the model gave a wrong answer to 75 of
   530 questions, mostly the wrong year or line item.
 - It writes dollars also where the report counts something else, such as customers, days or tons.
-  finWren compares the unit with the row and heading of the table afterwards; the model alone
+  FinWren compares the unit with the row and heading of the table afterwards; the model alone
   does not ([#128](https://github.com/hai-research-labs/finwren/issues/128)).
 - It takes the wrong year more often when a passage shows a table without the years above it.
 - It was trained on questions about numbers. It often declines questions about text, such as risks

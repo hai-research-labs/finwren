@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import threading
 import time
-from collections.abc import Iterator, Sequence
+from collections.abc import Callable, Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -52,7 +52,7 @@ def test_health_reports_what_uses_the_disk(tmp_path: Path) -> None:
 def test_index_serves_chat_page_with_security_headers(client: TestClient) -> None:
     r = client.get("/")
     assert r.status_code == 200
-    assert "finWren" in r.text
+    assert "FinWren" in r.text
     assert r.headers["X-Frame-Options"] == "DENY"
     assert "default-src 'self'" in r.headers["Content-Security-Policy"]
 
@@ -85,6 +85,13 @@ class StuckLLM(FakeLLM):
         self.entered = 0
         self.running = 0
         self.most_at_once = 0
+
+    def __enter__(self) -> StuckLLM:
+        return self
+
+    def __exit__(self, *failure: object) -> None:
+        """Lets the open questions end; a failed test would wait for them for ever."""
+        self.finish.set()
 
     def generate(self, messages: Sequence[Message], params: DecodingParams) -> Generation:
         self.entered += 1
@@ -130,21 +137,27 @@ def test_only_a_question_that_needs_the_model_waits_for_it() -> None:
     settings = Settings(backend="fake", max_queued_requests=1, rate_limit_per_minute=100)
     app = create_app(settings, llm=llm, retriever=NoRetriever())
     replies: list[int] = []
-    with TestClient(app) as c:
+    with TestClient(app) as c, ThreadPoolExecutor(3) as visitors, llm:
 
         def ask(question: str) -> None:
             replies.append(c.post("/ask", json={"question": question, "context": CTX}).status_code)
 
-        asked = ("What were net sales in 2023?", "What were total net sales in 2023?")
-        threads = [threading.Thread(target=ask, args=(q,)) for q in asked]
-        for thread in threads:
-            thread.start()
-        for _ in range(200):  # one is being answered, one waits: the line is full
-            busy = c.post("/ask", json={"question": "Sales in 2023?", "context": CTX})
-            if busy.status_code == 503 and llm.entered == 1:
-                break
-            time.sleep(0.02)
-        assert busy.json()["detail"].startswith("Busy")
+        def until(ready: Callable[[], bool]) -> None:
+            end = time.monotonic() + 15
+            while not ready() and time.monotonic() < end:
+                time.sleep(0.01)
+            assert ready(), f"replies {replies}, {llm.entered} questions at the model"
+
+        # One is being answered. Of the next two one waits, and the other finds the line full.
+        asked = (
+            "What were net sales in 2023?",
+            "What were total net sales in 2023?",
+            "How high were net sales in 2023?",
+        )
+        visitors.submit(ask, asked[0])
+        until(lambda: llm.entered == 1)
+        visitors.map(ask, asked[1:])
+        until(lambda: replies == [503])
         # Ten visitors whose questions need no model are answered all the same.
         quick = ["????", "Should I buy Apple stock?", "What was Oracle's revenue in 2022?"] * 3
         began = time.perf_counter()
@@ -155,13 +168,13 @@ def test_only_a_question_that_needs_the_model_waits_for_it() -> None:
         assert {r.json()["reason"] for r in done} == {"no_sources", "investment_advice"}
         # The page's own way to ask tells in its last line that the line is full.
         text = c.post("/ask/stream", json={"question": "Sales, 2023?", "context": CTX}).text
-        assert json.loads(text.splitlines()[-1])["status"] == 503
+        busy = json.loads(text.splitlines()[-1])
+        assert busy["status"] == 503 and busy["error"].startswith("Busy")
         assert c.get("/stats").json()["busy"] >= 2
-        assert replies == [] and llm.entered == 1
+        assert replies == [503] and llm.entered == 1
         llm.finish.set()
-        for thread in threads:
-            thread.join(timeout=10)
-        assert replies == [200, 200] and llm.most_at_once == 1
+        until(lambda: len(replies) == 3)
+        assert replies == [503, 200, 200] and llm.most_at_once == 1
 
 
 def test_the_work_before_the_model_has_a_limit_too() -> None:

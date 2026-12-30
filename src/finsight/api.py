@@ -22,7 +22,7 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
 from finsight import __version__
-from finsight.brand import product_id, render
+from finsight.brand import manifest, media_type, pictures, product_id, render
 from finsight.config import Settings, get_settings
 from finsight.llm import LLM, DecodingParams, build_llm
 from finsight.ops import identity
@@ -279,35 +279,14 @@ def create_app(
     store = Store(db_file)
     meter = Meter(store, release=settings.git_sha, keep_days=settings.usage_retention_days)
     ids = Identity(load_secret(db_file.with_name("identity.key") if db_file else None))
-    static = files("finsight").joinpath("static")
-    pages = {
-        name: render(static.joinpath(name).read_text(encoding="utf-8"), settings)
-        for name in (
-            "index.html",
-            "how.html",
-            "story.html",
-            "connect.html",
-            "status.html",
-            "site.css",
-        )
-    }
-
-    @app.middleware("http")
-    async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
-        response = await call_next(request)
-        response.headers.update(SECURITY_HEADERS)
-        return response
-
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    def index() -> str:
-        return pages["index.html"]
-
-    # Information pages, and the addresses they had before, so old links still work.
-    info_pages = {
+    # The pages by address, and the addresses they had before, so old links still work.
+    page_files = {
+        "/": "index.html",
         "/architecture": "how.html",
         "/development": "story.html",
         "/integrations": "connect.html",
         "/performance": "status.html",
+        "/site.css": "site.css",
     }
     old_paths = {
         "/how-it-works": "/architecture",
@@ -316,15 +295,27 @@ def create_app(
         "/use-from-claude": "/integrations",
         "/status": "/performance",
     }
+    static = files("finsight").joinpath("static")
+    pages = {
+        path: render(static.joinpath(name).read_text(encoding="utf-8"), settings, path)
+        for path, name in page_files.items()
+    }
 
-    def page(name: str) -> Callable[[], HTMLResponse]:
-        return lambda: HTMLResponse(pages[name])
+    @app.middleware("http")
+    async def security_headers(request: Request, call_next):  # type: ignore[no-untyped-def]
+        response = await call_next(request)
+        response.headers.update(SECURITY_HEADERS)
+        return response
+
+    def page(path: str) -> Callable[[], HTMLResponse]:
+        return lambda: HTMLResponse(pages[path])
 
     def moved(target: str) -> Callable[[], RedirectResponse]:
         return lambda: RedirectResponse(target, status_code=301)
 
-    for path, name in info_pages.items():
-        app.add_api_route(path, page(name), methods=["GET"], include_in_schema=False)
+    for path, name in page_files.items():
+        if name.endswith(".html"):
+            app.add_api_route(path, page(path), methods=["GET"], include_in_schema=False)
     for old, target in old_paths.items():
         app.add_api_route(old, moved(target), methods=["GET"], include_in_schema=False)
 
@@ -336,7 +327,25 @@ def create_app(
 
     @app.get("/site.css", include_in_schema=False)
     def stylesheet() -> Response:
-        return Response(pages["site.css"], media_type="text/css")
+        return Response(pages["/site.css"], media_type="text/css")
+
+    @app.get("/brand/{name}", include_in_schema=False)
+    def picture(name: str) -> Response:
+        """The logo and the icons (static/brand)."""
+        if name not in pictures():
+            raise HTTPException(status_code=404, detail="No such picture.")
+        day = {"Cache-Control": "public, max-age=86400"}
+        return Response(pictures()[name], media_type=media_type(name), headers=day)
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    def favicon() -> Response:
+        """Browsers and search engines also ask for this address without reading a page."""
+        return picture("favicon.ico")
+
+    @app.get("/site.webmanifest", include_in_schema=False)
+    def webmanifest() -> Response:
+        content = json.dumps(manifest(settings))
+        return Response(content, media_type="application/manifest+json")
 
     @app.get("/health")
     def health(request: Request) -> dict[str, object]:
@@ -567,7 +576,12 @@ def create_app(
                 raise mcp_http.ToolRefused(str(e.detail)) from e
 
         mcp_server, mcp_route = mcp_http.build(
-            lambda: app.state.service, mcp_ask, mcp_allow, mcp_search, name=product_id(settings)
+            lambda: app.state.service,
+            mcp_ask,
+            mcp_allow,
+            mcp_search,
+            name=product_id(settings),
+            icon=f"{settings.site_url.rstrip('/')}/brand/icon-192.png",
         )
         app.router.routes.append(mcp_route)
 

@@ -23,6 +23,7 @@ from typing import Any
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.server.transport_security import TransportSecuritySettings
+from mcp.types import Icon
 from starlette.routing import Route
 from starlette.types import ASGIApp, Receive, Scope, Send
 
@@ -67,6 +68,7 @@ def build(
     allow: Callable[[str], bool],
     searching: Callable[[str], AbstractContextManager[None]],
     name: str = "finwren",
+    icon: str = "",
 ) -> tuple[MCPServer, Route]:
     """The MCP server and the /mcp route for the web app.
 
@@ -76,6 +78,7 @@ def build(
     server = MCPServer(
         name=name,
         version=__version__,
+        icons=[Icon(src=icon, mime_type="image/png", sizes=["192x192"])] if icon else None,
         instructions=(
             "Tools over SEC 10-K annual reports of US companies. Call list_library first "
             "to see which companies and fiscal years exist. ask_10k returns an answer with "

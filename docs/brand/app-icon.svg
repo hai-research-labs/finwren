@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="135 135 985 985" role="img" aria-labelledby="title desc">
+<title id="title">FinWren app-icon</title><desc id="desc">Connected Fw with perched bird on midnight navy rounded square.</desc>
+<rect id="container" x="135" y="135" width="985" height="985" rx="180" fill="#14283F"/><g id="monogram"><path id="capital-f" fill="#FFFFFF" d="M333 392 H586 Q598 392 598 405 V443 Q598 455 586 455 H391 V568 H474 V628 H391 V837 Q391 850 379 850 H333 Q321 850 321 837 V405 Q321 392 333 392 Z"/><path id="lowercase-w" fill="#5AA2F0" d="M474 568 C540 568 574 597 595 650 L633 768 L675 665 Q680 651 697 651 H744 Q759 651 768 671 L817 768 L881 607 Q887 593 903 593 H927 Q945 593 940 610 L854 829 Q846 852 827 852 H801 Q784 852 774 830 L721 693 L665 829 Q655 852 638 852 H615 Q596 852 587 830 L536 674 C523 640 508 628 474 628 Z"/>
+<rect id="perch" x="686" y="624" width="67" height="15" rx="7.5" fill="#5AA2F0"/>
+<rect id="right-accent" x="898" y="567" width="66" height="15" rx="7.5" fill="#5AA2F0"/>
+<g transform="translate(672 515) scale(.96)"><g id="bird">
+<path id="bird-body" fill="#FFFFFF" d="M 13,70 C 24,46 32,9 65,4 C 84,0 98,11 105,27 L 118,29 L 107,39 C 107,75 82,105 49,108 C 24,111 7,95 7,81 Z"/>
+<path id="bird-wing" fill="#5AA2F0" d="M 4,74 C 13,56 34,42 56,40 C 70,38 78,44 76,54 C 71,74 47,91 23,92 C 9,92 0,85 4,74 Z"/>
+<circle id="bird-eye" cx="83" cy="26" r="6.5" fill="#14283F"/>
+</g></g></g>
+</svg>

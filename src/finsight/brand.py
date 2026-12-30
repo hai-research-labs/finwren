@@ -1,8 +1,10 @@
-"""The product's name and addresses, in one place.
+"""The product's name, logo and addresses, in one place.
 
 They are settings (product_name, site_url, repo_url in finsight.config), so a new name or
-address is one change there. The pages write {{product}}, {{logo}}, {{product_id}},
+address is one change there. The pages write {{head}}, {{product}}, {{logo}}, {{product_id}},
 {{site_url}}, {{repo_url}} and {{repo}}, and render() fills them in when the app starts.
+The pictures are the files of static/brand; a new logo replaces them under the same names
+(docs/brand/README.md). A logo that spells another name than product_name is not shown.
 The Python package, the FINSIGHT_ settings, the container image and the published model
 keep the project's first name, which visitors do not see.
 """
@@ -10,21 +12,99 @@ keep the project's first name, which visitors do not see.
 from __future__ import annotations
 
 import re
+from functools import cache
 from html import escape
+from importlib.resources import files
 
 from finsight import __version__
 from finsight.config import Settings
 
 
 def product_id(settings: Settings) -> str:
-    """The name as an identifier, for MCP clients: "finWren" -> "finwren"."""
+    """The name as an identifier, for MCP clients: "FinWren" -> "finwren"."""
     return re.sub(r"[^a-z0-9]+", "-", settings.product_name.lower()).strip("-")
 
 
+MEDIA_TYPES = {"svg": "image/svg+xml", "png": "image/png", "ico": "image/x-icon"}
+
+
+@cache
+def pictures() -> dict[str, bytes]:
+    """The logo and the icons by file name, as they are served under /brand/."""
+    folder = files("finsight") / "static" / "brand"
+    return {f.name: f.read_bytes() for f in folder.iterdir() if media_type(f.name)}
+
+
+def media_type(name: str) -> str:
+    return MEDIA_TYPES.get(name.rpartition(".")[2], "")
+
+
+def drawn_name() -> str:
+    """The name that the logo spells: the title inside its file."""
+    title = re.search(r"<title[^>]*>([^<]*)</title>", pictures()["logo.svg"].decode("utf-8"))
+    return title[1].strip() if title else ""
+
+
+def has_logo(name: str) -> bool:
+    return drawn_name().lower() == name.lower()
+
+
 def logo(name: str) -> str:
-    """The name with its second part in the accent colour: fin<span>Wren</span>."""
+    """The logo for a light and a dark page. The name is its text for screen readers, and
+    what is shown when the picture does not load. Without a logo that spells this name: the
+    name with its second part in the accent colour, Fin<span>Wren</span>."""
+    if has_logo(name):
+        return (
+            '<picture><source media="(prefers-color-scheme: dark)" srcset="/brand/logo-dark.svg">'
+            f'<img src="/brand/logo.svg" alt="{escape(name)}" width="135" height="30"></picture>'
+        )
     parts = re.fullmatch(r"(.[^A-Z]*)([A-Z].*)", name)
     return f"{escape(parts[1])}<span>{escape(parts[2])}</span>" if parts else escape(name)
+
+
+def head(page: str, path: str, settings: Settings) -> str:
+    """The icons, and what another site or a chat shows when someone shares a link to this
+    page: its own title and description, and a picture."""
+    title = re.search(r"<title>(.*?)</title>", page)
+    description = re.search(r'<meta name="description" content="(.*?)">', page)
+    site = escape(settings.site_url.rstrip("/"))
+    shared = {
+        "og:type": "website",
+        "og:site_name": escape(settings.product_name),
+        "og:url": site + path,
+        "og:title": title[1] if title else "",
+        "og:description": description[1] if description else "",
+    }
+    if has_logo(settings.product_name):
+        shared |= {
+            "og:image": f"{site}/brand/share.png",
+            "og:image:width": "1200",
+            "og:image:height": "630",
+            "og:image:alt": f"The logo of {escape(settings.product_name)}",
+        }
+    lines = [
+        '<link rel="icon" href="/favicon.ico" sizes="32x32">',
+        '<link rel="icon" href="/brand/icon.svg" type="image/svg+xml">',
+        '<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">',
+        '<link rel="manifest" href="/site.webmanifest">',
+        *(f'<meta property="{key}" content="{value}">' for key, value in shared.items()),
+        '<meta name="twitter:card" content="summary_large_image">',
+    ]
+    return "\n".join(lines)
+
+
+def manifest(settings: Settings) -> dict[str, object]:
+    """What a phone or browser uses when a visitor adds the site to the home screen."""
+    return {
+        "name": settings.product_name,
+        "short_name": settings.product_name,
+        "start_url": "/",
+        "display": "browser",
+        "icons": [
+            {"src": f"/brand/icon-{size}.png", "sizes": f"{size}x{size}", "type": "image/png"}
+            for size in (192, 512)
+        ],
+    }
 
 
 def label(settings: Settings) -> str:
@@ -34,7 +114,9 @@ def label(settings: Settings) -> str:
     return f'<span class="label">{escape(settings.site_label)} {__version__}</span>'
 
 
-def render(page: str, settings: Settings) -> str:
+def render(page: str, settings: Settings, path: str = "/") -> str:
+    """The page as served at this path."""
+    page = page.replace("{{head}}", head(page, path, settings))
     values = {
         "product": escape(settings.product_name),
         "logo": logo(settings.product_name) + label(settings),

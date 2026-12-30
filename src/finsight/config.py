@@ -20,7 +20,7 @@ class Settings(BaseSettings):
 
     # ---- product (finsight.brand) ---------------------------------------------
     # The name and addresses shown on the pages, in the API and by the MCP server.
-    product_name: str = "finWren"
+    product_name: str = "FinWren"
     site_url: str = "https://finwren.yogasuhas.com"
     repo_url: str = "https://github.com/hai-research-labs/finwren"
     experiments_url: str = "https://huggingface.co/datasets/yogasuhas/finwren-experiments"
