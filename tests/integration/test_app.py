@@ -290,6 +290,14 @@ def test_a_conversation(start: Start) -> None:
     assert "25.3%" in third["answer"] and "2022" in third["interpreted"]
 
 
+def test_growth_after_several_years_is_that_of_the_last_one(start: Start) -> None:
+    client = start()
+    first = ask(client, "Apple revenue from 2021 to 2023")
+    growth = ask(client, "net income growth from the previous year", previous=first["carried"])
+    assert "from 2022 to 2023" in growth["interpreted"]
+    assert "-2.8%" in growth["answer"] and growth["verification"] == "sec_verified"
+
+
 @pytest.mark.parametrize(
     ("question", "reason"),
     [

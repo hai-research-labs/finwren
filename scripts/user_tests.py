@@ -256,6 +256,13 @@ CASES: tuple[Case, ...] = (
         "6.9",
         previous="Boeing revenue in 2022",
     ),
+    Case(
+        "follow-up",
+        "revenue growth from the previous year",
+        "filed",
+        "6.9",  # that of the last year
+        previous="Boeing net income from 2018 to 2022",
+    ),
     Case("follow-up", "net income?", "filed", "4,935", previous="debt for Boeing in fiscal 2022"),
     Case("follow-up", "2022 margin?", "choice", "Boeing", previous="Boeing revenue in 2022"),
     Case("follow-up", "Oracle revenue 2021", "refused", previous="Boeing revenue in 2022"),

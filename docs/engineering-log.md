@@ -9,6 +9,15 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · Growth after a question about several years was not understood
+
+**Found by.** The audit of PR 134 (#136).
+**Symptom.** After "Nike revenue from 2020 to 2025" the follow-up "net income growth from the previous year" was not completed, and got "Company not found". No wrong figure was shown.
+**Cause.** "The previous year" was read only when the question before was about one year.
+**Change.** After several years, growth compared with the year before is the growth of the last one: 2024 to 2025 here. The page shows the completed question, so the visitor sees which years were taken.
+**Limits.** "Growth in the previous year" and "and the year before?" stay open after several years, since they can mean any of them.
+**Tests.** `test_what_is_left_out_is_taken_from_the_question_before`, `test_the_year_before_several_years_is_not_guessed`, `test_growth_after_several_years_is_that_of_the_last_one`.
+
 ## 2026-12-30 · "Restaurant margin" was asked back as gross, operating or net
 
 **Found by.** Preparing the test questions of A1 (#119).

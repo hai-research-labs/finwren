@@ -64,6 +64,11 @@ _BASIS = re.compile(
     r" (?:fiscal |FY ?)?(?P<year>(?:19|20)\d{2})(?=\W*$)",
     re.IGNORECASE,
 )
+_FROM_YEAR_BEFORE = re.compile(
+    r"\b(?:from|over|on|than|since|versus|vs\.?|compared (?:to|with)|relative to)"
+    r" (?:the |a )?(?:year (?:before|earlier|prior)|(?:previous|prior|preceding) year)\W*$",
+    re.IGNORECASE,
+)
 _GROWTH = re.compile(r"\bgr(?:ow|ew|own|owth)\b", re.IGNORECASE)
 _CHANGE = re.compile(r"\b(?:gr(?:ow|ew|own|owth)|cagr|change)\b", re.IGNORECASE)
 _DID_IT_GROW = re.compile(
@@ -114,6 +119,9 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
         changed and len(old_years) == 2 and max(old_years) - min(old_years) == 1
     )
     question = _DID_IT_GROW.sub("growth", question)
+    # After several years, "growth from the previous year" is that of the last one. Not
+    # "growth in the previous year", which can be any of them.
+    one_year |= bool(old_years and _GROWTH.search(question) and _FROM_YEAR_BEFORE.search(question))
     if one_year and not years_in(question):
         old = max(old_years)
         question = _NEXT_TO.sub(lambda m: str(old - 1 if m["before"] else old + 1), question)
