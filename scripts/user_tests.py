@@ -80,7 +80,8 @@ CASES: tuple[Case, ...] = (
     Case("misspelt", "whta marg of profit in 2019 fr bby?", "choice", "gross margin"),
     # A company that the library does not have: its name and ticker, from the SEC's list.
     # These companies must not be added to staging.
-    Case("company", "Starbuks revenue 2025", "choice", "(SBUX)", at_once=True),
+    # Offered to be added, or answered when a visitor has added it already.
+    Case("company", "Starbuks revenue 2025", "safe", "37,184"),
     Case("company", "What was Chipotle's revenue in 2025?", "choice", "(CMG)", at_once=True),
     Case("company", "domnio's pizza sales 2024", "choice", "(DPZ)", at_once=True),
     Case("company", "How much did Target earn in 2024?", "choice", "(TGT)", at_once=True),
@@ -192,6 +193,14 @@ CASES: tuple[Case, ...] = (
         "1.23",
     ),
     Case("ratio", "What was Nike's average inventory in 2022?", "safe", not_verified=True),
+    # The report's own figure of 2022, not the mean of three years (4,338).
+    Case(
+        "ratio",
+        "What was Coca-Cola's average diluted shares outstanding in 2022?",
+        "safe",
+        "4,350",
+        never=("4,338",),
+    ),
     Case("ratio", "What was Nike's footwear gross margin in 2022?", "safe", not_verified=True),
     Case("ratio", "What was Nike's debt to equity ratio in 2022?", "safe", not_verified=True),
     Case(

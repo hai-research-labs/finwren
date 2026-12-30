@@ -259,6 +259,8 @@ def test_a_correct_word_of_the_question_is_not_changed(start: Start) -> None:
     client = start()
     assert ask(client, "Asset value of Apple's factory stores in 2023")["interpreted"] is None
     assert "revenue" in ask(client, "Apple's revnue in 2023")["interpreted"]
+    shares = ask(client, "Apple's average diluted shares in 2023")
+    assert "weighted average diluted shares" in shares["interpreted"]
     assert "383,285" in ask(client, "Apple net sale 2023")["answer"]  # still read as net sales
 
 

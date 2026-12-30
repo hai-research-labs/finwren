@@ -9,6 +9,46 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The average number of shares was averaged once more
+
+**Found.** An audit of staging: Coca-Cola's "average diluted shares outstanding in 2022".
+**Symptom.** 4,338 million, the mean of 2020, 2021 and 2022. The report gives 4,350 million for 2022.
+**Cause.** Reports print the weighted average number of shares of each year. "Average" belongs to the name
+of the figure, and the model took it for a calculation. It did not when "weighted" was in the question.
+**Change.** `name_average_shares` adds the word when one year is asked for, and the page shows how
+the question was read. "3-year average" and questions about several years stay as they are.
+**Limits.** Only shares. Another item with "average" in its name, such as an average exchange rate, is not
+covered; "average inventory in 2022" can mean several things and stays with the model.
+**Tests.** `test_average_shares_of_one_year_are_one_figure`,
+`test_the_model_is_asked_for_the_weighted_average_of_shares`, and a user test.
+
+## 2026-12-30 · The Development page ended on its fifth day
+
+**Found.** The owner asked whether the page tells the whole story.
+**Symptom.** The timeline stopped before staging, the labels, the ratios, the follow-up questions and the
+figures of segments. The Architecture page gave three numbers for one test: 21, 24 and 19 of 51
+FinanceBench questions for the search in use. 19 is right since the library of 2026-12-29.
+**Cause.** A new result was written into the tables, but not into the sentences around them.
+**Change.** Seven chapters on the Development page, also with what went wrong. The delivery figure shows
+the staging site. The numbers agree, and the known limit about neighbouring columns names the check of
+the table that was added since.
+**Tests.** `test_every_page_gives_the_same_score_for_the_current_search`,
+`test_the_contents_of_the_development_page_lead_to_their_part`.
+
+## 2026-12-30 · A mistyped "what" was taken for the name of a margin
+
+**Found.** The user tests on staging, version 0.5.10.
+**Symptom.** "whta marg of profit in 2019 fr bby?" went to the model and was declined after 19 seconds.
+Before, it asked at once whether gross, operating or net margin was meant.
+**Cause.** Since issue #119 a word before "margin" names it ("restaurant margin"). Question words are
+left out by a list, and "whta" is not on it.
+**Change.** A word with the same letters as one on the list, or with one letter missing, names no
+margin.
+**Limits.** Other slips still count as a name, because "fuel" is one letter away from "full".
+**Also.** The user test for a misspelt company that is not in the list failed because a visitor had
+added Starbucks to staging. It now accepts the offer or the right figure.
+**Tests.** `test_a_margin_with_its_own_name_is_not_asked_back`, and the user test above.
+
 ## 2026-12-30 · A test of the Stop button failed on Windows only
 
 **Found.** The tests that run before a push, on the laptop.

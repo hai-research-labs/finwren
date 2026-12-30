@@ -26,6 +26,8 @@ import difflib
 import re
 from collections.abc import Collection, Iterable
 
+from finsight.sec.years import years_in
+
 # Terms that questions about 10-K reports use, the targets of spelling correction.
 _FINANCE_WORDS = """
     revenue revenues sales income gross operating margin margins profit profits earnings
@@ -112,6 +114,20 @@ _NO_NAME_TEXT = """
     ok okay hi hello hey so then now also any own final exact approximate
 """
 _NO_NAME = frozenset(_NO_NAME_TEXT.split())
+
+
+def _names_a_margin(word: str) -> bool:
+    """ "Restaurant", but not "what", also typed as "whta" or "wht". No other slips: "fuel" is
+    one letter away from "full", and a fuel margin is a real one."""
+    word = word.lower()
+    if word in _NO_NAME:
+        return False
+    letters = sorted(word)
+    return not any(
+        sorted(known) == letters or word in {known[:i] + known[i + 1 :] for i in range(len(known))}
+        for known in _NO_NAME
+        if len(known) >= 4 and known[0] == word[0]
+    )
 
 
 def correct_spelling(
@@ -206,6 +222,23 @@ def _completion(word: str) -> str | None:
     return base
 
 
+# "3-year average diluted shares" and "average of the shares" do ask for a calculation.
+_AVERAGE_SHARES = re.compile(
+    r"(?<!weighted )(?<!weighted-)(?<!year )(?<!years )(?<!yr )(?<!-year )\b(?:average|avg\.?)"
+    r"(?= (?:number of )?(?:(?:fully|basic|diluted|common|and) )+(?:shares?|stock)\b"
+    r"(?! (?:price|repurchase|buyback|issue|sold|bought|compensation)))",
+    re.IGNORECASE,
+)
+
+
+def name_average_shares(question: str) -> str:
+    """ "Average diluted shares in 2022" is the name of one figure: every report gives the
+    weighted average of the year. Without "weighted" the model averaged three years."""
+    if len(years_in(question)) != 1:
+        return question
+    return _AVERAGE_SHARES.sub("weighted average", question)
+
+
 def clarify_margin(question: str, without_company: str = "") -> list[str]:
     """For a question about an unqualified "margin", the three precise questions.
 
@@ -216,7 +249,7 @@ def clarify_margin(question: str, without_company: str = "") -> list[str]:
     if word is None or _QUALIFIED.search(question):
         return []
     before = re.search(r"([^\W\d_][\w&'.-]*)[\s%]+margins?\b", without_company, re.IGNORECASE)
-    if before and not re.fullmatch(r"fy\d+", name := before[1].lower()) and name not in _NO_NAME:
+    if before and not re.fullmatch(r"fy\d+", before[1].lower()) and _names_a_margin(before[1]):
         return []
     start, end = word.span()
     term = word.group(0).lower()
