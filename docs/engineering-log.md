@@ -9,6 +9,20 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The total was shown as the figure of one part
+
+**Found by.** Trying questions on staging (#153): "MGM's casino revenue from 2018 to 2022" gave $13,127,485 thousand for 2022.
+**Symptom.** That is the total revenue. The report gives 5,734,173 for the casinos. The same figures of the total were shown for 2021 and 2020.
+**Cause.** In the report's table the row of the total has no name: "13,127,485 | 9,680,140 | 5,162,082". The model gave it the name that was asked for, and the check of rows left a row without a name alone, because it could not be
+compared. The user test for this question looked only for the year 2018 in the answer.
+**Change.** A row without a name is the total of the rows above it. When one of these has the name asked for and another figure, the answer is withheld. An item that is itself called "total", or has only a general name such as
+"net sales", is left alone, since the total can be meant. The user test now fails when a figure of the total is shown.
+**Result.** In the 42 development reports, 461 of 503 totals given for one of the three rows above them are stopped. Of 199 totals under their own name 1 is stopped by mistake: KLA calls both a group and a part of it "Other current assets".
+The test of 2,940 right figures stops 5, as before.
+**Limits.** The answer is withheld, not corrected: the model still reads the wrong row. An answer that says "casino expense" is not stopped, because no row has that name. For one year the question is answered from the tags of the report.
+**Tests.** `test_the_total_without_a_name_is_not_the_figure_of_one_part`, `test_the_total_of_a_group_is_right_when_the_name_stands_in_another_table`, `test_the_rest_after_a_deduction_is_not_the_total_above_it`,
+`test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue` (whole app).
+
 ## 2026-12-30 · A test of the queue sometimes waited for itself
 
 **Found by.** Running all tests beside the browser tests: twice the run stood still, without a failure, after about 1,300 tests.

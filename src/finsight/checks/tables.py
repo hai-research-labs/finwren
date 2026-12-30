@@ -216,6 +216,23 @@ def _same_start(row: str, item: str) -> bool:
     return row.lower().startswith(item.strip().lower())
 
 
+_TOTAL = re.compile(r"\btotal\b", re.IGNORECASE)
+
+
+def _total_of(total: Row, table: Sequence[Row], item: str) -> bool:
+    """A row without a name is the total of the rows above it. When the item asked for is one
+    of these, the total is not its figure: "Casino | 5,734", "Rooms | 3,057", "8,791"."""
+    if _TOTAL.search(item) or _words(item) <= _FILLER:
+        return False  # "Net sales" can be a row and also what the whole group is called
+    above = table[: next(i for i, r in enumerate(table) if r is total)]
+    for row in reversed(above):
+        if not row.label or row.years != total.years or _TOTAL.search(row.label):
+            return False
+        if _words(row.label) == _words(item):
+            return True
+    return False
+
+
 def _words(label: str) -> frozenset[str]:
     text = _ASIDE.sub(" ", label.lower())
     words = {re.sub(r"(?<!s)s$", "", w) for w in re.findall(r"[a-z\d&]+", text)}
@@ -245,7 +262,12 @@ def misplaced(
         same = [(i, r) for i in cited for r in tables[i] if _words(r.label) == _words(claim.label)]
         right_row = [hit for hit in hits if hit in same]
         if not right_row and (same or all(_larger(r.label, claim.label) for _, r in hits)):
-            if all(r.label and not _same_start(r.label, claim.label) for _, r in hits):
+            if all(
+                not _same_start(r.label, claim.label)
+                if r.label
+                else _total_of(r, tables[i], claim.label)
+                for i, r in hits
+            ):
                 return "row", claim
             continue
         possible: set[int] = set()

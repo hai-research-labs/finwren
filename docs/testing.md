@@ -107,6 +107,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #142 | The site had no logo, no tab icon and no picture for shared links | `test_every_page_shows_the_logo_in_light_and_dark` `test_every_page_has_the_logo_the_icons_and_a_picture_for_shared_links` |
 | #146 | The lower part of a split table had no years, or those of another table | `test_each_part_of_a_split_table_keeps_the_title_and_years_of_that_table` `test_the_end_of_a_long_table_reaches_the_model_with_its_years` |
 | #152 | The figure of an older report was shown for a later year | `test_an_older_report_gives_no_figure_for_a_later_year` `test_a_missing_report_is_named_without_calling_the_model` |
+| #153 | The total was shown as the figure of one part | `test_the_total_without_a_name_is_not_the_figure_of_one_part` `test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue` |
 
 ## Not tested automatically
 

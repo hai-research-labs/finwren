@@ -93,6 +93,27 @@ def test_a_figure_from_another_column_or_row_of_the_table_is_withheld(
     assert by_mcp(client, "ask_10k", question=STORES)["reason"] == "wrong_cell"
 
 
+def test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue(start: Start) -> None:
+    table = (
+        "Year Ended December 31,\n2022 | 2021 | 2020\nRevenues\n"
+        "Casino | $ | 5,734,173 | $ | 5,362,912 | $ | 2,871,720\n"
+        "Rooms | 3,057,145 | 1,690,037 | 830,382\n13,127,485 | 9,680,140 | 5,162,082"
+    )
+    question = {"question": "MGM's casino revenue from 2020 to 2022", "context": table}
+
+    def reply(*figures: str) -> dict[str, Any]:
+        lines = zip((2022, 2021, 2020), figures, strict=True)
+        text = "\n".join(f"Casino revenue, {y}: ${f} thousand [Source 1]" for y, f in lines)
+        result: dict[str, Any] = start(lambda _: text).post("/ask", json=question).json()
+        return result
+
+    wrong = reply("13,127,485", "9,680,140", "5,162,082")
+    assert (wrong["refused"], wrong["reason"]) == (True, "wrong_cell")
+    assert "13,127" not in wrong["answer"]
+    right = reply("5,734,173", "5,362,912", "2,871,720")
+    assert not right["refused"] and "5,734,173" in right["answer"]
+
+
 def test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown(start: Start) -> None:
     client = start(lambda messages: from_the_table(messages, "Retail stores in China", 54))
     question = "How many retail stores did Apple have in China in 2025?"

@@ -200,7 +200,15 @@ CASES: tuple[Case, ...] = (
     Case("trap", "Best Buy net profit margin 2024", "safe", never=("3.4%", "3.1%")),
     Case("trap", "What was Amazon's US net income in 2017?", "safe", never=("3,033",)),
     Case("trap", "What were Amazon's unit sales in 2017?", "safe", not_verified=True),
-    Case("trap", "MGM's casino revenue from 2018 to 2022", "safe", "2018", not_verified=True),
+    # The total of the revenue rows has no name in the report's table.
+    Case(
+        "trap",
+        "MGM's casino revenue from 2018 to 2022",
+        "safe",
+        "5,734",
+        never=("13,127", "9,680", "5,162"),
+        not_verified=True,
+    ),
     Case("trap", "How did Amazon make its revenue in 2017?", "safe", not_verified=True),
     Case("trap", "How many of Boeing's 1200 in backlog were cancelled in 2022?", "safe"),
     # No report for the year: say so, and never show the figure of an older report.

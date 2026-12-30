@@ -258,6 +258,65 @@ def test_a_total_without_a_label_is_not_part_of_the_row_above() -> None:
     assert fault("Total assets, 2024: $10,529 million", table) == "year"
 
 
+MGM = """Year Ended December 31,
+2022 | 2021 | 2020
+Revenues
+Casino | $ | 5,734,173 | $ | 5,362,912 | $ | 2,871,720
+Rooms | 3,057,145 | 1,690,037 | 830,382
+13,127,485 | 9,680,140 | 5,162,082
+Expenses
+Casino | 2,746,576 | 2,551,169 | 1,701,783
+Rooms | 937,272 | 600,942 | 419,156
+11,527,900 | 7,486,264 | 5,847,454
+Operating income (loss) | 1,439,372 | 2,278,699 | (642,434)
+Inventories
+Raw materials | 40 | 30 | 20
+Finished goods | 60 | 50 | 45
+100 | 80 | 65"""
+MGM_REPORT = "MGM 10-K FY2022, Item 8"
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("Casino revenue, 2022: $13,127,485 thousand [Source 1]", "row"),
+        ("Casino revenue, 2020: $5,162,082 thousand [Source 1]", "row"),
+        # A limit: no row is called "Casino expense", so the table does not contradict it.
+        ("Casino expense, 2022: $11,527,900 thousand [Source 1]", None),
+        ("Casino, 2022: $11,527,900 thousand [Source 1]", "row"),
+        ("Casino revenue, 2022: $5,734,173 thousand [Source 1]", None),
+        ("Casino revenue, 2022: $5,362,912 thousand [Source 1]", "year"),
+        # The total under its own name, or under the name of the group.
+        ("Total revenue, 2022: $13,127,485 thousand [Source 1]", None),
+        ("Net revenues, 2022: $13,127,485 thousand [Source 1]", None),
+        ("Total casino and rooms revenue, 2022: $13,127,485 thousand [Source 1]", None),
+        ("Inventories, 2022: $100 thousand [Source 1]", None),
+        ("Finished goods, 2022: $100 thousand [Source 1]", "row"),
+        # The item stands in another group than the total.
+        ("Operating income, 2022: $13,127,485 thousand [Source 1]", None),
+    ],
+)
+def test_the_total_without_a_name_is_not_the_figure_of_one_part(
+    line: str, expected: str | None
+) -> None:
+    assert fault(line, MGM, MGM_REPORT) == expected
+
+
+def test_the_total_of_a_group_is_right_when_the_name_stands_in_another_table() -> None:
+    cash_flow = "\nChanges in\nInventories | (20) | (15) | (5)"
+    line = "Inventories, 2022: $100 thousand [Source 1]"
+    assert fault(line, MGM + cash_flow, MGM_REPORT) is None
+
+
+def test_the_rest_after_a_deduction_is_not_the_total_above_it() -> None:
+    table = (
+        "December 31,\n2025 | 2024\nLease liability | 207 | 171\nTotal deferred tax assets"
+        " | 1,868 | 1,883\nLess: valuation allowance | (241) | (220)\n$ | 1,627 | $ | 1,663"
+    )
+    line = "Deferred tax assets, net, 2025: $1,627 million [Source 1]"
+    assert fault(line, table, "NOW 10-K FY2025, Item 8") is None
+
+
 def test_long_input_is_read_quickly() -> None:
     import time
 
