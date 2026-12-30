@@ -54,6 +54,13 @@ class Question:
         return asdict(self)
 
 
+def in_everyday_words(questions: Sequence[Question], table: str) -> list[Question]:
+    """The questions that `table` puts in other words, one "id<tab>question" per line."""
+    rows = [line.split("\t") for line in table.splitlines() if line and not line.startswith("#")]
+    by_id = {q.id: q for q in questions}
+    return [replace(by_id[id_], question=words) for id_, words in rows if id_ in by_id]
+
+
 # ---- figures of a part of the company -------------------------------------------------
 
 _WHERE: dict[PartKind, str] = {

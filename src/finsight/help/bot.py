@@ -93,6 +93,7 @@ WHY: dict[str, str] = {
 }
 
 _CITED = re.compile(r"\[(\d+)\]")
+_SPOKEN = re.compile(r"\b(s)ection (\d+)\b", re.IGNORECASE)  # "Section 8 gives the usual reasons"
 _ADDRESS = re.compile(r"(?:https?://|www\.)[^\s)\]]+")
 # "How do I ask for Apple's revenue?" is about the product, "Apple's revenue" is not.
 _ABOUT_US = re.compile(
@@ -197,6 +198,7 @@ class HelpBot:
 
 def _checked(text: str, found: Sequence[Section], question: str) -> Reply | None:
     """The answer with links to what it cites, or None when the sections do not support it."""
+    text = _SPOKEN.sub(lambda m: f"{'O' if m[1] == 'S' else 'o'}ur page [{m[2]}]", text)
     cited = list(dict.fromkeys(int(n) for n in _CITED.findall(text)))
     if not cited or not all(1 <= n <= len(found) for n in cited):
         return None

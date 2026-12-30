@@ -138,9 +138,9 @@ class HybridIndex:
         """ticker -> company name, for detecting companies in questions."""
         return {c.ticker: c.company for c in self.chunks}
 
-    def texts(self, ticker: str, year: int) -> list[str]:
+    def report(self, ticker: str, year: int) -> list[Chunk]:
         """Every passage of one report."""
-        return [c.text for c in self.chunks if c.ticker == ticker and c.fiscal_year == year]
+        return [c for c in self.chunks if c.ticker == ticker and c.fiscal_year == year]
 
     def _mask(self, tickers: Iterable[str] | None, year: int | None) -> NDArray[np.bool_]:
         mask = np.ones(len(self.chunks), dtype=bool)

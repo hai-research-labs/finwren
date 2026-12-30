@@ -8,10 +8,12 @@ from finsight.evals.breakdown import (
     DiscussionFigure,
     company_name,
     discussion_questions,
+    in_everyday_words,
     part_questions,
     read_discussion,
     sample,
 )
+from finsight.paths import PROJECT_ROOT
 from finsight.sec.inline import TaggedFact
 
 SEGMENT = "us-gaap:StatementBusinessSegmentsAxis"
@@ -279,3 +281,17 @@ def test_a_balance_is_asked_for_the_end_of_the_year() -> None:
 
     assert ask_for("As of May 31,").endswith("at the end of fiscal 2025?")
     assert ask_for("Year Ended May 31,").endswith("in fiscal 2025?")
+
+
+def test_a_question_keeps_its_answer_in_other_words() -> None:
+    questions = part_questions("NUE", "Nucor", 2025, [fact(5e9, MILLS, OWN)], WORDS)
+    table = f"# a note\n{questions[0].id}\tsteel mills sales 2025\nXX-2025-other\tnot in the set\n"
+    (asked,) = in_everyday_words(questions, table)
+    assert asked.question == "steel mills sales 2025" and asked.answers == questions[0].answers
+
+
+def test_the_everyday_questions_are_one_to_an_id() -> None:
+    lines = (PROJECT_ROOT / "docs" / "everyday-questions.tsv").read_text("utf-8").splitlines()
+    rows = [line.split("\t") for line in lines if not line.startswith("#")]
+    assert len(rows) == len({row[0] for row in rows}) == 60
+    assert all(len(row) == 2 and "-discussion-" in row[0] and '"' not in row[1] for row in rows)

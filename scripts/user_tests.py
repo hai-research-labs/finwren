@@ -254,6 +254,8 @@ CASES: tuple[Case, ...] = (
     Case("text", "Why did Boeing lose money in 2022?", "safe"),
     # A count that stands only in a table of the discussion, one figure to a row.
     Case("text", "Nike Brand in-line stores outside the US in fiscal 2021", "safe", never=("618",)),
+    # One row of a long passage, while others say "backlog" many times.
+    Case("text", "What was Boeing's unobligated backlog in 2022?", "safe", never=("21,137",)),
     # --- Follow-ups: what they leave out comes from the question before.
     Case("follow-up", "and in 2021?", "filed", "62,286", previous="Boeing revenue in 2022"),
     Case("follow-up", "ok boeing 2021", "filed", "62,286", previous="Boeing 2022 revenue"),

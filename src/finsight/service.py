@@ -902,7 +902,7 @@ class AnswerService:
             return None
         name = display_name(companies[tickers[0]])
         years = sorted({y for p in passages if (y := report_year(p.source)) is not None})
-        whole = [text for year in years for text in index.texts(tickers[0], year)] if index else []
+        whole = [c.text for y in years for c in index.report(tickers[0], y)] if index else []
         nowhere = not_mentioned(unknown, whole) if whole else []
         when = f" for fiscal {listed(years)}" if years else ""
         if nowhere:

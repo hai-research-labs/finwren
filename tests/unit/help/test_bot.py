@@ -226,3 +226,9 @@ def test_a_follow_up_in_many_words_keeps_the_sections_of_the_question_before() -
 def test_the_visitor_reads_of_pages_and_not_of_sections() -> None:
     reply = ask("The sections name 21 seconds, and the sections say no more [3].")
     assert reply.text == "Our pages name 21 seconds, and our pages say no more [1]."
+
+
+def test_a_section_named_by_its_number_becomes_a_link() -> None:
+    reply = ask("Section 3 names 21 seconds, as section 3 says [3].")
+    assert reply.kind == "answer"
+    assert reply.text == "Our page [1] names 21 seconds, as our page [1] says [1]."

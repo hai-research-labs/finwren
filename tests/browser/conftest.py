@@ -76,7 +76,9 @@ class Library:
             companies=self.names,
             catalog=self.catalog,
             size=1,
-            texts=lambda ticker, year: [PASSAGE, TABLE, LONG_PASSAGE],
+            report=lambda ticker, year: [
+                SimpleNamespace(text=text) for text in (PASSAGE, TABLE, LONG_PASSAGE)
+            ],
         )
 
     def catalog(self) -> dict[str, tuple[str, set[int]]]:

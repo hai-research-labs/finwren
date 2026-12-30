@@ -9,6 +9,38 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The search missed the row of a table that has the very name asked for
+
+**How it was found.** The development questions of release 0.5.10: in 32 of the 196 questions on the management discussion, none of the
+four passages held the figure.
+**Symptom.** "Inside steel shipments in fiscal 2025" is a row of Nucor's report, "Inside steel shipments | 5,423 | 4,646". The model got four
+other passages, which say "steel" and "shipments" many times, and declined.
+**Cause.** The keyword search counts words over a whole passage, and the search by meaning compares whole passages. One row of a long passage
+has little weight in both. In 26 of the 32 cases a row with exactly the name asked for held the right figure.
+**Change.** `rag/row_names.py` compares the question with the names of the rows of the report. When a row has the name and none of the four passages
+holds it, the passage with that row takes the fourth place. The other three stay. A name of one word is ignored, because "sales" names rows in
+every other table. When no whole name fits, a longer name that holds every word of the question counts ("restaurant margin" for
+"Company restaurant margin").
+**Effect on the search** (without the model; "found" means that the four passages hold the figure, or for FinanceBench the page of the evidence):
+
+| Questions | Found before | Found after | Won / lost |
+|---|---|---|---|
+| Management discussion, 196, in the words of the table | 165 | 190 | 25 / 0 |
+| The same subjects as people type them, 60 (`docs/everyday-questions.tsv`) | 36 | 48 | 12 / 0 |
+| Standard figures and ratios, 1,424, formal wording | 1,052 | 1,109 | 59 / 2 |
+| The same, casual wording, 1,424 | 1,165 | 1,176 | 12 / 1 |
+| The same in everyday words, two sets of 631 | 544 and 399 | 544 and 399 | 0 / 0 |
+| FinanceBench, all 112 questions on 10-Ks, with Qdrant as on the site | 63 | 64 | 1 / 0 |
+
+**Limits.** The 196 questions copy the names of the rows, so they flatter this change. The 60 were written before the rule, but the part on
+longer names was added after reading which of them still failed. Words that the report does not use ("how fast were the trains" for "Average train
+speed") are still missed. A passage that is found is not yet a right answer: the model has to read it.
+**Tests.** `unit/rag/test_row_names.py`, `test_the_passage_with_the_row_asked_for_is_always_read`,
+`test_the_table_row_that_is_asked_for_reaches_the_model`.
+**Also changed.** The help chat held back a right answer that began with "Section 8 gives the usual reasons", because it took 8 for a number without a
+source. Telling the model not to write this did not help. The code now turns "Section 8" into a link to that page
+(`test_a_section_named_by_its_number_becomes_a_link`).
+
 ## 2026-12-30 · The chat did not say that a report had been added
 
 **Found by** a visitor who added Yum Brands, switched to another window, and saw no sign of it on return.

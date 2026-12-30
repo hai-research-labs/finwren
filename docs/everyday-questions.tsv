@@ -1,0 +1,62 @@
+# The questions of the management discussion (scripts/eval_breakdown.py --everyday) as people type them, not in
+# the words of the table. Written before the search looked at the names of rows. id<tab>question
+ADI-2025-discussion-days-sales-outstanding	how many days of sales outstanding did analog devices have in 2025
+ADI-2025-discussion-days-cost-of-sales-in-inventory	analog devices days of inventory 2025
+ADI-2026-discussion-r-d-expenses-as-a-of-revenue	what share of revenue did analog devices spend on r&d in 2026
+KLAC-2025-discussion-sg-a-expenses-as-a-percentage-of-total-revenues	kla sg&a as percent of revenue 2025
+BKNG-2024-discussion-room-nights	how many room nights were booked on booking in 2024
+BKNG-2024-discussion-merchant-gross-bookings	booking merchant bookings 2024
+BKNG-2024-discussion-agency-gross-bookings	what were booking's agency bookings in 2024?
+BKNG-2025-discussion-airline-tickets	how many airline tickets did booking sell in 2025
+BKNG-2025-discussion-rental-car-days	booking rental car days 2025
+ORLY-2024-discussion-canada-store-count	how many stores did o'reilly have in canada in 2024
+ORLY-2024-discussion-domestic-store-count	how many us stores did o'reilly automotive have at the end of 2024
+ORLY-2025-discussion-mexico-store-count	o'reilly automotive stores in mexico 2025
+ORLY-2024-discussion-team-members	how many team members work at o'reilly automotive 2024
+ORLY-2024-discussion-percentage-increase-in-comparable-store-sales	o'reilly automotive comparable store sales growth 2024
+ORLY-2025-discussion-inventory-turnover	o'reilly automotive inventory turnover 2025
+ORLY-2024-discussion-sales-per-weighted-average-store	how much did each o'reilly automotive store sell on average in 2024
+ROST-2025-discussion-distribution-and-transportation	how much did ross stores invest in distribution and transportation in 2025
+YUM-2024-discussion-company-restaurant-margin	what was the restaurant margin of yum brands in 2024
+YUM-2024-discussion-company-restaurant-profit	yum brands restaurant profit 2024
+YUM-2024-discussion-eps-excluding-special-items	yum brands eps without special items 2024
+CI-2024-discussion-medical-care-ratio	cigna medical care ratio in 2024
+CI-2024-discussion-medical-customers-in-thousands	how many medical customers does cigna have 2024
+ELV-2024-discussion-benefit-expense-ratio	what was elevance health's benefit expense ratio in 2024
+ELV-2024-discussion-operating-expense-ratio	elevance health operating expense ratio 2024
+REGN-2024-discussion-average-headcount	how many people did regeneron employ on average in 2024
+REGN-2025-discussion-dupixent-and-kevzara-net-product-sales	regeneron dupixent and kevzara sales 2025
+SYK-2024-discussion-dividends-paid-per-common-share	how much dividend per share did stryker pay in 2024
+SYK-2024-discussion-certain-long-lived-and-intangible-asset-write-offs-and-impairments	stryker write-offs of intangible assets 2024
+BSX-2024-discussion-restructuring-related-net-charges-credits	boston scientific restructuring charges 2024
+BSX-2024-discussion-variable-rate-debt-instruments	how much variable rate debt does boston scientific have 2024
+MDT-2025-discussion-free-cash-flow	medtronic free cash flow 2025
+EMR-2025-discussion-operating-working-capital	emerson electric operating working capital 2025
+EMR-2025-discussion-net-debt-to-net-capital-ratio	emerson electric net debt to capital ratio 2025
+WM-2025-discussion-leachate-and-methane-collection-and-treatment	how much did waste management spend on collecting leachate and methane in 2025
+WM-2025-discussion-tons-received-net-of-redirected-waste-in-millions	how many tons of waste did waste management receive in 2025
+UNP-2025-discussion-average-train-speed-miles-per-hour	how fast were union pacific trains in 2025
+UNP-2025-discussion-freight-car-velocity-daily-miles-per-car	union pacific freight car velocity 2025
+UNP-2025-discussion-operating-ratio	what was union pacific's operating ratio in 2025?
+UNP-2024-discussion-revenue-ton-miles-billions	union pacific revenue ton miles 2024
+CSX-2024-discussion-gross-cash-earnings-or-gce	csx gross cash earnings 2024
+CSX-2024-discussion-bridges-signals-ptc-and-other	how much did csx invest in bridges and signals in 2024
+LIN-2024-discussion-net-debt	what was linde's net debt in 2024
+LIN-2024-discussion-transactions-with-non-guarantor-subsidiaries	linde transactions with non-guarantor subsidiaries 2024
+APD-2025-discussion-plan-funded-status	air products & chemicals pension funded status 2025
+SHW-2025-discussion-free-cash-flow-after-dividends	sherwin williams free cash flow after dividends 2025
+NUE-2025-discussion-inside-steel-shipments	how much steel did nucor ship inside the company in 2025
+NUE-2024-discussion-outside-steel-shipments	nucor outside shipments of steel 2024
+NUE-2024-discussion-current-ratio	nucor current ratio 2024
+SLB-2024-discussion-decrease-in-net-debt	how much did slb's net debt decrease in 2024
+SLB-2024-discussion-free-cash-flow	slb free cash flow 2024
+SLB-2024-discussion-net-debt	slb net debt 2024
+SLB-2024-discussion-increase-in-working-capital	slb increase in working capital 2024
+PSX-2025-discussion-percent-of-floating-rate-debt-to-total-debt	what percent of phillips 66 debt is floating rate 2025
+MPC-2024-discussion-net-refinery-throughput-mbpd	marathon petroleum refinery throughput 2024
+MPC-2024-discussion-refining-marketing-margin-per-barrel	marathon petroleum refining margin per barrel 2024
+PAYX-2026-discussion-retirement-solutions-plans	how many retirement plans does paychex have 2026
+PAYX-2025-discussion-federal-funds-rate	what was the federal funds rate in paychex's report for 2025
+FAST-2024-discussion-business-days	how many business days did fastenal have in 2024
+FAST-2024-discussion-daily-sales	fastenal daily sales 2024
+FAST-2024-discussion-debt-obligations-payments-proceeds-net	how much debt did fastenal pay back in 2024

@@ -289,9 +289,9 @@ class QdrantIndex:
     def companies(self) -> dict[str, str]:
         return dict(self._names)
 
-    def texts(self, ticker: str, year: int) -> list[str]:
+    def report(self, ticker: str, year: int) -> list[Chunk]:
         """Every passage of one report."""
-        found: list[str] = []
+        found: list[Chunk] = []
         offset: Any = None
         while True:
             points, offset = self.client.scroll(
@@ -299,10 +299,10 @@ class QdrantIndex:
                 scroll_filter=_filter(ticker=ticker, fiscal_year=year),
                 limit=500,
                 offset=offset,
-                with_payload=["text"],
+                with_payload=True,
                 with_vectors=False,
             )
-            found += [p.payload["text"] for p in points if p.payload]
+            found += [_chunk(p.payload) for p in points]
             if offset is None:
                 return found
 

@@ -243,3 +243,40 @@ def test_only_the_keyword_search_loses_the_name() -> None:
     assert "Costco" in index.query  # the meaning-based search still reads the question
     assert "costco" not in str(index.kwargs["keyword_query"]).lower()
     assert index.kwargs["tickers"] == ["COST"]
+
+
+def steel_reports() -> HybridIndex:
+    """Two reports in which many passages say "steel" and "shipments", and one has the row."""
+    row = "2025 | 2024\nInside steel shipments | 5,423 | 4,646\n" + "Other words of a page. " * 60
+    prose = [f"Inside steel, steel shipments, inside shipments: number {n}." for n in range(6)]
+    chunks = [
+        Chunk(f"{year}-{n}", "NUE", "NUCOR CORP", year, "Item 7", text)
+        for year in (2024, 2025)
+        for n, text in enumerate([*prose, row])
+    ]
+    return HybridIndex.build(chunks, HashEmbedder())
+
+
+def test_the_passage_with_the_row_asked_for_is_always_read() -> None:
+    retriever = LibraryRetriever(steel_reports(), min_similarity=0.0)
+    ids = [h.chunk.id for h in retriever.search("Nucor inside steel shipments in 2025", None)]
+    assert len(ids) == 4 and ids[-1] == "2025-6"
+    # The report asked for, not the one of another year.
+    ids = [h.chunk.id for h in retriever.search("Nucor inside steel shipments in 2024", None)]
+    assert ids[-1] == "2024-6"
+
+
+def test_other_questions_keep_the_passages_of_the_search(monkeypatch: pytest.MonkeyPatch) -> None:
+    retriever = LibraryRetriever(steel_reports(), min_similarity=0.0)
+    questions = ("How does Nucor describe its steel business in 2025?", "Nucor news", "Nucor 2024")
+    found = [[h.chunk.id for h in retriever.search(q, None)] for q in questions]
+    monkeypatch.setattr("finsight.rag.retriever.passages_with_row", lambda *_: [])
+    assert [[h.chunk.id for h in retriever.search(q, None)] for q in questions] == found
+
+
+def test_a_row_that_is_already_found_moves_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
+    retriever = LibraryRetriever(steel_reports(), k=7, min_similarity=0.0)
+    question = "Nucor inside steel shipments in 2025"
+    ids = [h.chunk.id for h in retriever.search(question, None)]
+    monkeypatch.setattr("finsight.rag.retriever.passages_with_row", lambda *_: [])
+    assert ids == [h.chunk.id for h in retriever.search(question, None)]
