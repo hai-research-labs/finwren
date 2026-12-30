@@ -14,7 +14,8 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 **Found by.** A request for a choice between system, light and dark. Until then the pages followed the device only.
 **Change.** A control at the top of every page. The choice is kept in the visitor's browser, holds on every page and in other open tabs, and "System" follows the device as before. `theme.js` sets it before the page is drawn, so a dark
 page does not start white. The colours stay in one place, `site.css`.
-**Limits.** In a browser without JavaScript the pages are light, also on a dark device. When the browser blocks storage, the choice ends with the page.
+The open list has the rounded look of the site where the browser allows it, as Chrome and Edge do.
+**Limits.** Browsers that do not allow it draw the open list in their own way. In a browser without JavaScript the pages are light, also on a dark device. When the browser blocks storage, the choice ends with the page.
 **Tests.** `test_the_theme_is_the_one_of_the_system_until_the_visitor_chooses`, `test_the_theme_is_known_before_the_page_is_drawn`, `test_a_theme_chosen_in_one_tab_shows_in_the_others`,
 `test_the_theme_works_with_a_wrong_or_no_stored_choice`, `test_a_chat_goes_on_when_the_theme_changes`.
 

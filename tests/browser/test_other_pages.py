@@ -174,6 +174,27 @@ def test_the_theme_is_the_one_of_the_system_until_the_visitor_chooses(
     expect(html).to_have_attribute("data-theme", "light")
 
 
+def test_the_open_list_of_themes_is_rounded_and_works_with_the_keyboard(
+    page: Page, site: Site
+) -> None:
+    theme = page.get_by_label("Theme")
+    closed = theme.bounding_box()
+    theme.click()
+    corner = "e => getComputedStyle(e, '::picker(select)').borderTopLeftRadius"
+    assert theme.evaluate(corner) == "12px"
+    screen = page.viewport_size
+    assert screen
+    for option in theme.locator("option").all():
+        box = option.bounding_box()
+        assert box
+        assert box["x"] >= 0 and box["x"] + box["width"] <= screen["width"]
+    page.keyboard.press("End")
+    page.keyboard.press("Enter")
+    expect(theme).to_have_value("dark")
+    expect(page.locator("html")).to_have_attribute("data-theme", "dark")
+    assert theme.bounding_box() == closed  # the menu beside it does not move
+
+
 def test_the_theme_is_known_before_the_page_is_drawn(page: Page, site: Site) -> None:
     page.get_by_label("Theme").select_option("Dark")
     page.add_init_script(

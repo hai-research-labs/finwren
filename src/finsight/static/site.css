@@ -39,6 +39,18 @@ a { color:var(--accent); }
 nav { display:flex; gap:4px; margin-left:auto; }
 #theme { font:inherit; font-size:13px; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:5px 6px; cursor:pointer; }
 #theme:hover { color:var(--fg); }
+/* The open list in the look of the site, where the browser allows it; others draw their own. */
+@supports (appearance:base-select) {
+  #theme, #theme::picker(select) { appearance:base-select; }
+  #theme { display:inline-flex; align-items:center; justify-content:space-between; gap:6px; min-width:6em; }
+  #theme::picker-icon { font-size:9px; transition:rotate .15s; }
+  #theme:open::picker-icon { rotate:180deg; }
+  #theme::picker(select) { position-area:bottom span-left; margin:6px 0; padding:4px; background:var(--card); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 20px color-mix(in srgb, #000 18%, transparent); }
+  #theme option { padding:6px 10px; border-radius:8px; color:var(--fg); }
+  #theme option:hover, #theme option:focus-visible { background:var(--bg); outline:none; }
+  #theme option:checked { color:var(--accent); background:var(--accent-soft); }
+  #theme option::checkmark { display:none; }
+}
 nav a { text-decoration:none; color:var(--muted); font-size:14px; font-weight:500; padding:6px 10px; border-radius:8px; white-space:nowrap; }
 nav a:hover { color:var(--fg); background:var(--bg); }
 nav a[aria-current="page"] { color:var(--accent); background:var(--accent-soft); }
