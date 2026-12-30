@@ -119,6 +119,13 @@ class Trace(BaseModel):
 Verification = Literal["sec_verified", "in_source", "withheld"]
 
 
+class ReportName(BaseModel):
+    """A 10-K that the library does not hold, as POST /companies takes it."""
+
+    ticker: str
+    fiscal_year: int
+
+
 class AskResponse(BaseModel):
     answer: str
     citations: list[Citation]
@@ -145,3 +152,5 @@ class AskResponse(BaseModel):
     carried: str | None = None
     # Versions of an ambiguous question, or of one with a misspelt company, to choose from.
     suggestions: list[str] = []
+    # The report that has to be added before the question can be answered.
+    missing_report: ReportName | None = None

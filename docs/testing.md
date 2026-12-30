@@ -28,7 +28,7 @@ run less than 95% of the code.
 |---|---|---|---|---|---|
 | Ask about a figure, with its source | R1 | `service.py` `schemas.py` `prompts.py` `llm.py` `POST /ask` `POST /ask/stream` | `unit/test_service.py` `unit/test_llm.py` `unit/test_prompts.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` `test_an_answer_shows_its_check_its_source_and_how_it_was_made` `test_the_source_shows_the_row_of_the_figure_as_a_table` | user:phrasing user:figure |
 | Numbers that are not in the source are never shown, and have the unit of the source | R1 | `checks/guardrails.py` `checks/units.py` | `unit/checks/test_guardrails.py` `unit/checks/test_units.py` | `test_a_count_is_shown_without_the_dollars_the_model_made_up` `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it` `test_an_answer_that_fails_a_check_is_withheld` `test_a_wrong_figure_is_withheld` | user:trap |
-| Figures of another year or row of a table | R1 | `checks/tables.py` | `unit/checks/test_tables.py` | `test_a_figure_from_another_column_or_row_of_the_table_is_withheld` `test_the_right_cell_of_the_table_is_shown` `test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why` | user:trap |
+| Figures of another year or row of a table | R1 | `checks/tables.py` | `unit/checks/test_tables.py` | `test_a_figure_from_another_column_or_row_of_the_table_is_withheld` `test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown` `test_a_missing_report_can_be_added_from_the_answer` `test_the_right_cell_of_the_table_is_shown` `test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why` | user:trap |
 | Calculator | R1 | `checks/calculator.py` | `unit/checks/test_calculator.py` | `test_a_calculation_shows_its_inputs_and_marks_them_in_the_source` | user:calculation |
 | Comparison with the SEC's data, and the three labels | R1 | `sec/xbrl_check.py` `sec/totals.py` `sec/facts.py` `sec/asked.py` `sec/edgar.py` | `unit/sec/test_xbrl_check.py` `unit/sec/test_totals.py` `unit/sec/test_asked.py` `unit/sec/test_edgar.py` | `test_answers_go_on_when_the_sec_is_down_and_say_so` `test_a_wrong_figure_of_the_model_is_never_shown_as_the_answer` | user:phrasing user:trap |
 | Fiscal years, and answers for another year than asked | R1 | `sec/fiscal.py` `sec/years.py` | `unit/sec/test_fiscal.py` `unit/sec/test_years.py` | `test_an_answer_that_fails_a_check_is_withheld` | user:figure user:trap |
@@ -100,6 +100,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #132 | A region of a segment was answered with the figure of another year | `test_a_part_within_a_part_is_answered_with_both_names` |
 | #135 | Two figures for one part did not say which is net sales | `test_two_measures_of_one_segment_are_told_apart` `test_a_region_and_a_segment_with_one_name_say_what_the_report_calls_them` |
 | #146 | The lower part of a split table had no years, or those of another table | `test_each_part_of_a_split_table_keeps_the_title_and_years_of_that_table` `test_the_end_of_a_long_table_reaches_the_model_with_its_years` |
+| #152 | The figure of an older report was shown for a later year | `test_an_older_report_gives_no_figure_for_a_later_year` `test_a_missing_report_is_named_without_calling_the_model` |
 
 ## Not tested automatically
 

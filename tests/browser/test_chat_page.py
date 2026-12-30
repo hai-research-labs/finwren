@@ -208,6 +208,21 @@ def test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why(page: Pa
     )
 
 
+def test_a_missing_report_can_be_added_from_the_answer(page: Page) -> None:
+    question = "How many stores did Apple have in China in fiscal 2025?"
+    ask(page, question)
+    expect(page.locator(".refused .label").last).to_have_text("Report not in the list")
+    assert "for fiscal 2025" in last(page) and "54" not in last(page)
+    box = page.locator(".inline-load").last
+    expect(box.get_by_label("Stock ticker")).to_have_value("AAPL")
+    expect(box.get_by_label("Fiscal year (optional)")).to_have_value("2025")
+    box.get_by_role("button", name="Add").click()
+    box.get_by_role("button", name="Ask about it").click()
+    expect(page.locator("#question")).to_have_value(question)
+    page.locator(".choices .chip").last.click()
+    expect(page.locator("#log .q").last).to_contain_text("fiscal 2023")
+
+
 def test_a_choice_is_asked_with_one_click(page: Page) -> None:
     ask(page, "What was Apple's margin in fiscal 2023?")
     choices = page.locator(".choices .chip")

@@ -39,6 +39,7 @@ class Reason(StrEnum):
     NO_ITEM = "no_item"
     SEVERAL_COMPANIES = "several_companies"
     NOT_FILED = "not_filed"
+    NO_REPORT = "no_report"
     XBRL_MISMATCH = "xbrl_mismatch"
     OTHER_YEAR = "other_year"
     WRONG_CELL = "wrong_cell"
@@ -55,6 +56,7 @@ MESSAGES: dict[Reason, str] = {
         "Please ask about each company separately."
     ),
     Reason.NOT_FILED: "I found no annual report (10-K) of the company for this year yet.",
+    Reason.NO_REPORT: "The library has no annual report (10-K) of the company for this year.",
     Reason.PROMPT_INJECTION: "This request looks like an attempt to change my instructions.",
     Reason.INVESTMENT_ADVICE: (
         "I summarise what companies report in their SEC filings. "

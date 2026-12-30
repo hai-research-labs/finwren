@@ -4,7 +4,16 @@ from __future__ import annotations
 
 import pytest
 
-from finsight.sec.years import other_years, several_years, years_left_out
+from finsight.sec.years import (
+    ends_early_in,
+    looks_ahead,
+    moved,
+    other_years,
+    printed,
+    report_year,
+    several_years,
+    years_left_out,
+)
 
 
 @pytest.mark.parametrize(
@@ -137,3 +146,53 @@ def test_the_years_that_an_answer_leaves_out(
     question: str, answer: str, expected: list[int]
 ) -> None:
     assert years_left_out(question, answer) == expected
+
+
+@pytest.mark.parametrize(
+    ("question", "ahead"),
+    [
+        ("How much of Verizon's debt is due in 2025?", True),
+        ("Verizon debt maturities in 2025", True),
+        ("What does Nike expect for 2025?", True),
+        ("What was Verizon's total debt in 2023?", False),
+        ("What are Nike's main risks in 2025?", False),
+    ],
+)
+def test_a_question_about_the_future_of_an_older_report(question: str, ahead: bool) -> None:
+    assert looks_ahead(question) is ahead
+
+
+def test_a_year_is_printed_only_as_a_number_of_its_own() -> None:
+    assert printed(2023, ["", "At December 31, 2023"]) and printed(2023, ["2023(a) | 2022"])
+    assert not printed(2023, ["$12023 | 20230"]) and not printed(2023, [])
+
+
+@pytest.mark.parametrize(
+    ("text", "early"),
+    [
+        ("As of January 28, 2023, we operated 1,355 stores", True),
+        ("January 28, | January 29,\n2023 | 2022", True),
+        ("For the year ended December 31, 2023", False),
+        ("Fiscal 2022 ended on January 1, 2023", False),
+        ("As of January 29, 2022", False),
+    ],
+)
+def test_a_year_that_ends_in_january_can_have_two_names(text: str, early: bool) -> None:
+    assert ends_early_in(2023, [text]) is early
+
+
+def test_the_year_of_a_report_comes_from_its_name() -> None:
+    assert report_year("KO 10-K FY2025, Item 8") == 2025
+    assert report_year("Provided context") is None
+
+
+@pytest.mark.parametrize(
+    ("question", "latest", "expected"),
+    [
+        ("Total debt in 2023?", 2022, "Total debt in 2022?"),
+        ("Debt growth from 2023 to FY24", 2022, "Debt growth from 2021 to 2022"),
+        ("Total debt?", 2022, "Total debt?"),
+    ],
+)
+def test_the_years_of_a_question_move_together(question: str, latest: int, expected: str) -> None:
+    assert moved(question, latest) == expected

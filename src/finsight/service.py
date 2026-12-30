@@ -45,6 +45,7 @@ from finsight.schemas import (
     CalculationInfo,
     Citation,
     Filters,
+    ReportName,
     TracePassage,
     Verification,
 )
@@ -425,6 +426,24 @@ class AnswerService:
         if not verdict.ok:
             return respond(verdict.message, [], verdict)
 
+        missing = self._missing_report(req, sources)
+        if missing is not None:
+            check = self._filed_value(req, tracer) if self._can_ask_sec(req) else SecCheck()
+            with tracer.step("reports held") as t:
+                t.ok = False
+                t.detail = f"No 10-K of {missing.report.ticker} for {missing.report.fiscal_year}"
+            result = respond(
+                check.message or missing.message, passages, Verdict(False, Reason.NO_REPORT)
+            )
+            # Not stored: the report can be added at any time.
+            return result.model_copy(
+                update={
+                    "from_sec": check.message is not None,
+                    "suggestions": [c for c in [missing.choice] if c != req.question],
+                    "missing_report": missing.report,
+                }
+            )
+
         step("generate", "Writing the answer")
         messages = build_messages(req.question, sources, self.answer_format)
         with tracer.step("model", kind="LLM") as t:
@@ -500,7 +519,11 @@ class AnswerService:
                 t.ok = fault is None
                 t.detail = "No figure is out of place in its table"
                 if fault is not None:
-                    t.detail = f"Failed: a figure stands under another {fault[0]} of its table"
+                    t.detail = (
+                        "Failed: the figure is from a report older than the year of the answer"
+                        if fault[0] == "report"
+                        else f"Failed: a figure stands under another {fault[0]} of its table"
+                    )
                     message, out = _cell_message(*fault), Verdict(False, Reason.WRONG_CELL)
         if out.ok:
             text = in_asked_unit(req.question, as_printed(text, sources, req.question))
@@ -634,7 +657,7 @@ class AnswerService:
         """For a figure of a fiscal year after the company's last 10-K: a message that says so,
         and the question for the last year. Only when a figure is asked for: elsewhere a later
         year can be meant, as in "How much debt is due in 2028?"."""
-        from finsight.sec.years import YEAR, years_in
+        from finsight.sec.years import moved, years_in
 
         assert self.series is not None
         ticker = req.filters.ticker if req.filters else None
@@ -658,13 +681,52 @@ class AnswerService:
                 return None
             t.ok = False
             t.detail = f"The last 10-K of {query.ticker} is for fiscal {latest}"
-        # The years move together, so that growth from 2025 to 2026 becomes 2024 to 2025.
-        back = max(years) - latest
-        choice = YEAR.sub(lambda m: str(max(years_in(m.group(0))) - back), req.question)
+        choice = moved(req.question, latest)
         return (
             f"I found no annual report (10-K) of {display_name(query.company)} for fiscal "
             f"{max(years)} yet. The latest one I found is for fiscal {latest}.",
             choice,
+        )
+
+    def _missing_report(self, req: AskRequest, passages: Sequence[str]) -> MissingReport | None:
+        """For a question about a past year that no held 10-K covers: the report that is
+        missing. The model could only answer with another year. An older report can print the
+        year ("notes due 2023"), but not what happened in it; a newer one can look back."""
+        if req.context:
+            return None
+        from finsight.rag.retriever import (  # rag imports this module
+            LATER_REPORTS,
+            detect_tickers,
+            detect_year,
+        )
+        from finsight.sec.years import ends_early_in, listed, looks_ahead, moved, printed
+
+        year = (req.filters.year if req.filters else None) or detect_year(req.question)
+        if year is None or year > datetime.now(UTC).year or looks_ahead(req.question):
+            return None
+        companies = getattr(getattr(self.retriever, "index", None), "companies", None) or {}
+        named = req.filters.ticker if req.filters else None
+        tickers = [named.upper()] if named else detect_tickers(req.question, companies)
+        library = {str(c["ticker"]): c for c in library_contents(self.retriever)}
+        if len(tickers) != 1 or tickers[0] not in library:
+            return None
+        entry = library[tickers[0]]
+        held = entry["fiscal_years"]
+        if not isinstance(held, list) or not held:
+            return None
+        if any(year <= y <= year + LATER_REPORTS for y in held):
+            return None
+        if year < max(held) and printed(year, passages):
+            return None
+        if year - 1 in held and ends_early_in(year, passages):
+            return None  # "2023" can also mean the year that the company calls 2022
+        nearest = min(held, key=lambda y: (abs(y - year), -y))
+        reports = "report I have is" if len(held) == 1 else "reports I have are"
+        return MissingReport(
+            f"I have no annual report (10-K) of {entry['company']} for fiscal {year}, so I can't "
+            f"answer this. The {reports} for fiscal {listed(held)}.",
+            moved(req.question, nearest),
+            ReportName(ticker=tickers[0], fiscal_year=year),
         )
 
     def _can_ask_sec(self, req: AskRequest) -> bool:
@@ -752,6 +814,13 @@ SEC_UNREACHABLE = "Not checked: the SEC data could not be fetched"
 
 
 @dataclass(frozen=True)
+class MissingReport:
+    message: str
+    choice: str  # the question for the nearest year that is held
+    report: ReportName
+
+
+@dataclass(frozen=True)
 class SecData:
     ticker: str
     company: str
@@ -780,6 +849,11 @@ def _years_message(missing: Sequence[int], given: Sequence[int]) -> str:
 
 def _cell_message(fault: Fault, claim: Claim) -> str:
     asked = f"{claim.label.strip()} in {claim.year}"
+    if fault == "report":
+        return (
+            f"The only figure I found for {asked} is in an older report, which does not give "
+            f"{claim.year}, so I won't show it."
+        )
     where = "another year" if fault == "year" else "another item"
     return (
         f"The only figure I found for {asked} belongs to {where} in the report's table, "

@@ -161,6 +161,7 @@ def test_ask_returns_contract(client: TestClient) -> None:
     assert set(body) == {
         "answer",
         "citations",
+        "missing_report",
         "refused",
         "reason",
         "from_sec",

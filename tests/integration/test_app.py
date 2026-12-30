@@ -92,6 +92,18 @@ def test_a_figure_from_another_column_or_row_of_the_table_is_withheld(
     assert by_mcp(client, "ask_10k", question=STORES)["reason"] == "wrong_cell"
 
 
+def test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown(start: Start) -> None:
+    client = start(lambda messages: from_the_table(messages, "Retail stores in China", 54))
+    question = "How many retail stores did Apple have in China in 2025?"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert (result["refused"], result["reason"]) == (True, "no_report")
+        assert "fiscal 2025" in result["answer"] and "fiscal 2023" in result["answer"]
+        assert "54" not in result["answer"]
+        assert result["missing_report"] == {"ticker": "AAPL", "fiscal_year": 2025}
+        assert "model" not in {s["name"] for s in result["trace"]["steps"]}
+    assert "54" in ask(client, STORES)["answer"]  # the report for this year is held
+
+
 def test_a_count_is_shown_without_the_dollars_the_model_made_up(start: Start) -> None:
     def model(messages: Sequence[Message]) -> str:
         return from_the_table(messages, "Retail stores in China", 54).replace("54", "$54 million")
@@ -178,6 +190,7 @@ def test_a_conversation(start: Start) -> None:
         ("ok apple 2023", "no_item"),
         ("What was Apple's revenue in 2035?", "not_filed"),
         ("Compare Apple and Boeing revenue in 2022", "several_companies"),
+        ("How many retail stores did Apple have in China in 2025?", "no_report"),
         ("What was Apple's inventory reserve in fiscal 2023?", "model_refused"),
     ],
 )

@@ -290,6 +290,7 @@
     no_item: "What about this company?",
     several_companies: "One company at a time",
     not_filed: "Not filed yet",
+    no_report: "Report not in the list",
     xbrl_mismatch: "Withheld: differs from the company's SEC data",
     other_year: "Withheld: not the year you asked for",
     wrong_cell: "Withheld: figure of another year or row",
@@ -367,7 +368,7 @@
     renderCompanies();
   }).catch(() => {});
 
-  function tickerLoader(formEl, inputEl, yearEl, buttonEl, statusEl) {
+  function tickerLoader(formEl, inputEl, yearEl, buttonEl, statusEl, question) {
     function say(text, cls) {
       statusEl.className = "addstatus" + (cls ? " " + cls : "");
       statusEl.textContent = text;
@@ -376,7 +377,7 @@
       say("Ready: " + displayName(st.company) + ", fiscal " + st.fiscal_year + ". ", "ok");
       const go = el("button", "linkbtn", "Ask about it");
       go.type = "button";
-      go.addEventListener("click", () => prefill("What was " + displayName(st.company) + "'s total revenue in fiscal " + st.fiscal_year + "?"));
+      go.addEventListener("click", () => prefill(question || "What was " + displayName(st.company) + "'s total revenue in fiscal " + st.fiscal_year + "?"));
       statusEl.appendChild(go);
       // Show the new company in the list rather than leave it somewhere in A-Z order.
       filterEl.value = st.ticker;
@@ -718,9 +719,12 @@
 
   const wordsOf = (text) => [...new Set(text.toLowerCase().match(/[a-z]{3,}/g) || [])];
 
-  function inlineLoad(div) {
+  // `report`: the one the question needs; `question` is then asked again once it is there.
+  function inlineLoad(div, report, question) {
     const box = el("div", "inline-load");
-    box.appendChild(el("div", "", "Is the company missing? Add it by its stock ticker:"));
+    box.appendChild(el("div", "", report
+      ? "Add this report to ask about it (1\u20132 minutes):"
+      : "Is the company missing? Add it by its stock ticker:"));
     const f = el("form", "addform");
     f.style.marginTop = "6px";
     const input = el("input");
@@ -740,7 +744,11 @@
     box.appendChild(f);
     const st = el("span", "addstatus");
     box.appendChild(st);
-    tickerLoader(f, input, year, btn, st);
+    if (report) {
+      input.value = report.ticker;
+      year.value = report.fiscal_year;
+    }
+    tickerLoader(f, input, year, btn, st, question);
     div.appendChild(box);
   }
 
@@ -825,6 +833,7 @@
     "SEC figures": "SEC figures", "SEC cross-check": "SEC comparison", "SEC data": "SEC data",
     "report tags": "Report tags", "clarify": "Clarify", "SEC filings": "SEC filings",
     "year check": "Year check", "table check": "Table check",
+    "reports held": "Reports held",
   };
 
   function seconds(ms) {
@@ -905,6 +914,7 @@
       const hint = refusalHint(data, question);
       if (hint) div.appendChild(el("div", "hint", hint));
       if (data.reason === "no_sources" && !hadContext && canLoad) inlineLoad(div);
+      if (data.missing_report && canLoad) inlineLoad(div, data.missing_report, data.interpreted || question);
     } else {
       const head = data.calculation ? headline(data.answer) : null;
       if (data.series) {

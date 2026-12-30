@@ -43,6 +43,56 @@ def test_other_lines_name_no_figure(text: str) -> None:
     assert claims(text) == []
 
 
+# ---- a report older than the year -------------------------------------------------------
+
+DEBT = """At December 31, | Maturities | Interest Rates % | 2021 | 2020
+Verizon Communications | < 5 Years | 0.75 - 5.82 | $ | 23,929 | $ | 18,406
+Total debt | 150,868 | 129,062
+Maturities of long-term debt
+Years | (dollars in millions)
+2023 | 6,133
+2024 | 10,014"""
+
+
+@pytest.mark.parametrize(
+    ("line", "source", "expected"),
+    [
+        ("Total debt, 2023: $150,868 million", "VZ 10-K FY2021, Item 8", "report"),
+        ("A = Total debt, FY2024: $150,868 million", "VZ 10-K FY2021, Item 8", "report"),
+        ("Total debt, 2021: $150,868 million", "VZ 10-K FY2021, Item 8", None),
+        ("Total debt, 2020: $129,062 million", "VZ 10-K FY2021, Item 8", None),
+        ("Long-term debt due, 2023: $6,133 million", "VZ 10-K FY2021, Item 8", None),
+        ("Long-term debt due, 2023: $10,014 million", "VZ 10-K FY2021, Item 8", "report"),
+        # Text without the name of a report can be of any year.
+        ("Total debt, 2023: $150,868 million", "Provided context", None),
+    ],
+)
+def test_an_older_report_gives_no_figure_for_a_later_year(
+    line: str, source: str, expected: str | None
+) -> None:
+    assert fault(line, DEBT, source) == expected
+
+
+@pytest.mark.parametrize(
+    "passage",
+    [
+        "Years | Amount\n2025 | 12,500\n2026 | 9,100",
+        "We expect capital expenditures of between $12,500 million and $13,000 million in 2025.",
+    ],
+)
+def test_a_later_year_that_the_older_report_prints_is_fine(passage: str) -> None:
+    line = "Debt due, 2025: $12,500 million"
+    assert fault(line, passage, "VZ 10-K FY2021, Item 8") is None
+    assert fault(line, passage.replace("2025", "2024"), "VZ 10-K FY2021, Item 8") == "report"
+
+
+def test_a_newer_report_among_those_cited_decides() -> None:
+    sources = ["VZ 10-K FY2021, Item 8", "VZ 10-K FY2023, Item 8"]
+    answer = "Total debt, 2023: $150,868 million [Source 1] [Source 2]"
+    found = misplaced(answer, [DEBT, "Total debt | 150,868"], sources)
+    assert found is None or found[0] != "report"
+
+
 # ---- another year -----------------------------------------------------------------------
 
 

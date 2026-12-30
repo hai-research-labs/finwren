@@ -380,3 +380,84 @@ def test_a_very_long_text_is_cut_around_the_figure(before: int) -> None:
 def test_without_a_figure_to_find_the_beginning_is_shown(answer: str) -> None:
     [cited] = _citations(answer, [Passage("word " * 2_000, "pasted")])
     assert cited.text.startswith("word word") and cited.text.endswith("...")
+
+
+DEBT = (
+    "(dollars in millions)\nAt December 31, | 2021 | 2020\nTotal debt | 150,868 | 129,062\n"
+    "2025 | 6,903"
+)
+
+
+class VerizonRetriever:
+    """Reports for fiscal 2018, 2021 and 2022, and one passage of the 2021 report."""
+
+    def __init__(self, text: str = DEBT) -> None:
+        self.text = text
+        self.index = SimpleNamespace(
+            companies={"VZ": "VERIZON COMMUNICATIONS INC"},
+            catalog=lambda: {"VZ": ("VERIZON COMMUNICATIONS INC", {2018, 2021, 2022})},
+        )
+
+    def retrieve(self, question: str, filters: Filters | None) -> list[Passage]:
+        return [Passage(self.text, "VZ 10-K FY2021, Item 8", 0.8)]
+
+
+@pytest.mark.parametrize(
+    ("question", "year", "choice"),
+    [
+        ("What was Verizon's total debt in 2023?", 2023, "What was Verizon's total debt in 2022?"),
+        ("verizon total debt FY24", 2024, "verizon total debt 2022"),
+        ("What are Verizon's main risks in 2024?", 2024, "What are Verizon's main risks in 2022?"),
+        # Years before the oldest report and its three years, and in a gap between reports.
+        ("Verizon total debt in 2012", 2012, "Verizon total debt in 2018"),
+    ],
+)
+def test_a_missing_report_is_named_without_calling_the_model(
+    question: str, year: int, choice: str
+) -> None:
+    llm = FakeLLM(reply="Total debt, 2023: $150,868 million [Source 1]")
+    service = AnswerService(llm=llm, retriever=VerizonRetriever())
+    for _ in range(2):  # not stored: the report can be added in between
+        result = service.answer(AskRequest(question=question))
+        assert (result.refused, result.reason, result.cached) == (True, "no_report", False)
+    assert llm.calls == []
+    assert f"Verizon Communications Inc for fiscal {year}" in result.answer
+    assert "2018, 2021 and 2022" in result.answer and "150,868" not in result.answer
+    assert result.missing_report is not None
+    assert (result.missing_report.ticker, result.missing_report.fiscal_year) == ("VZ", year)
+    assert result.suggestions == [choice]
+
+
+@pytest.mark.parametrize(
+    ("question", "text"),
+    [
+        ("What was Verizon's total debt in 2021?", DEBT),
+        ("What was Verizon's total debt in 2020?", DEBT),  # in the report of the year after
+        ("What was Verizon's total debt in 2016?", DEBT),  # in the 2018 report
+        ("What was Verizon's total debt?", DEBT),
+        ("How much of Verizon's debt is due in 2025?", DEBT),
+        ("Verizon's debt in 2013", "Debt was $93,591 million in 2013."),  # a look back
+        ("Verizon stores in 2023", "Stores at January 28, 2023 | 1,355"),  # its own name: 2022
+        ("What was Verizon's total debt in 2060?", DEBT),  # no report to add
+    ],
+)
+def test_a_report_is_missing_only_when_the_question_needs_it(question: str, text: str) -> None:
+    llm = FakeLLM(reply="Insufficient verified data in the provided sources.")
+    service = AnswerService(llm=llm, retriever=VerizonRetriever(text))
+    assert service.answer(AskRequest(question=question)).reason == "model_refused"
+    assert len(llm.calls) == 1
+
+
+def test_the_year_of_a_filter_names_the_missing_report_too() -> None:
+    service = AnswerService(llm=FakeLLM(), retriever=VerizonRetriever())
+    request = AskRequest(question="Total debt?", filters=Filters(ticker="vz", year=2024))
+    result = service.answer(request)
+    assert result.reason == "no_report" and result.suggestions == []
+
+
+def test_an_old_figure_is_not_shown_for_a_later_year() -> None:
+    llm = FakeLLM(reply="Total debt, 2025: $150,868 million [Source 1]")
+    service = AnswerService(llm=llm, retriever=VerizonRetriever())
+    result = service.answer(AskRequest(question="Verizon total debt expected in 2025"))
+    assert (result.refused, result.reason) == (True, "wrong_cell")
+    assert "older report" in result.answer and "150,868" not in result.answer

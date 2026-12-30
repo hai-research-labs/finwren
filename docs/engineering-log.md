@@ -9,6 +9,23 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The figure of an older report was shown for a later year
+
+**Found by.** The review of v0.5.8: "What was Verizon's total debt in 2023?" was answered with $150,868 million (#152).
+**Symptom.** This is the figure for 2021. The newest Verizon report in the library is for fiscal 2022. Similar questions about Pfizer, General Mills, Ulta Beauty and MGM were declined, but only
+after 11 to 22 seconds, and without the reason.
+**Cause.** When no report covers the year, the search goes on in all reports of the company. The year check could not help: the heading "Maturities | Interest Rates % | 2021 | 2020" has more cells than
+the row "Total debt", so the row was read without years. The number 2023 was in the passages too, in "notes due 2023".
+**Change.** Two rules. (1) A question about a past year that no held report covers is answered at once with the reports there are, the same question for the nearest year, and a form that adds the
+missing report. The model is not asked. Questions that look ahead ("debt due in 2025") still go to the model. (2) An answer for a later year than its report is shown only when the report gives the
+figure for that year itself, in the same row, heading or sentence.
+**Result.** Of 18 questions about a year without a report, 17 now get the reason at once; "Yum" alone is not recognised as a company. Of FinanceBench's 150 questions 9 get this answer; they ask about quarters or
+events after the newest report. Of 2,940 right figures 5 are stopped by mistake, as before.
+**Limits.** A year that ends in January has two names (Ulta Beauty's fiscal 2022 ended in January 2023). When a passage gives such a date, the question goes to the model as before.
+**Tests.** `test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown`, `test_an_older_report_gives_no_figure_for_a_later_year`, `test_a_missing_report_can_be_added_from_the_answer`,
+`test_a_report_is_missing_only_when_the_question_needs_it`.
+**Lesson.** The first version asked only whether the passages print the year. The invented test passages passed; the real Verizon passages print it in the names of the notes.
+
 ## 2026-12-29 · Parts of the cash flow statement stood under the wrong group
 
 **Found by.** FinanceBench with the rebuilt library: 18 of 51 number questions right, 21 with the old library (3 lost, none won, which can be chance).
@@ -19,7 +36,7 @@ also stood above the investing and financing rows, and "Current assets:" above t
 **Result, without the model.** Of the 196 discussion questions on the development reports, 132 get the right row (128 before) and 129 also its years (125 before). For FinanceBench the page with the
 answer is among the four passages for 57% of the 112 questions, with the old library for 55%.
 **Result with the model** (`rag-qdrant-before`, `rag-qdrant-fixed`): 21 of 51 number questions right with the old library, 19 with the new one, 2 lost and none won (p = 0.50). Read one by one: Adobe's ratio of 2017 is
-declined, but the site calculates it from SEC data. 3M's net property is shown as $-7,397 million, because the model takes the net figure for the gross one and subtracts the depreciation again; no check stops that yet. American Water
+declined, but the site calculates it from SEC data. 3M's net property came out as $-7,397 million in this run, because the model takes the net figure for the gross one and subtracts the depreciation again; the site answers the same question with $8.74 billion. American Water
 Works' dividends are found now ($0.389 billion; the reference says $0.40, so it does not count), and a wrong margin for Netflix is no longer shown. Of the 61 text questions 15 are answered, before 19; the six answers that disappeared
 were wrong or mixed up two years, and one new answer is right. The new library is used.
 The 502 development questions were not asked again after this correction; only the search was measured.

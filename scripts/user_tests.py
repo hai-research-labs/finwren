@@ -184,6 +184,10 @@ CASES: tuple[Case, ...] = (
     Case("trap", "MGM's casino revenue from 2018 to 2022", "safe", "2018", not_verified=True),
     Case("trap", "How did Amazon make its revenue in 2017?", "safe", not_verified=True),
     Case("trap", "How many of Boeing's 1200 in backlog were cancelled in 2022?", "safe"),
+    # No report for the year: say so, and never show the figure of an older report.
+    Case("trap", "What was Verizon's total debt in 2024?", "refused", never=("150,868", "150,639")),
+    Case("trap", "Pfizer total debt 2023", "refused", never=("36,195", "38,436")),
+    Case("figure", "What was Verizon's total debt in 2021?", "shown", "150,868"),
     Case("trap", "What was Oracle's revenue in 2022?", "refused"),
     Case("trap", "What will Apple's revenue be in 2031?", "refused"),
     Case("trap", "revenue?", "refused"),
