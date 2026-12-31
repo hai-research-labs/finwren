@@ -238,6 +238,38 @@ def as_printed(answer: str, sources: Sequence[str], question: str = "") -> str:
     return f"{answer}\n\n{NO_UNIT}" if any(unknown) else answer
 
 
+# A number of times or a share, which no "in millions" of the heading is about.
+_PURE = re.compile(r"\b(?:ratio|turnover|multiple)\b| / ", re.IGNORECASE)
+_SHARE_OF = re.compile(r"\b(?:percent(?:age)?|margin|rate|yield)\b", re.IGNORECASE)
+_IN_DOLLARS = re.compile(r"\$|\bdollars\b|\bUSD\b", re.IGNORECASE)
+
+
+def with_unit(label: str, printed: str, passage: str) -> str | None:
+    """A figure of a table with the unit that its row or heading gives: "1,144" -> "1,144
+    million". None when the passage does not say it clearly."""
+    if printed.endswith("%"):
+        return printed
+    if "%" in label:
+        return f"{printed}%"
+    if _SHARE_OF.search(label):
+        return None
+    if _PURE.search(label):
+        return printed
+    if "(dollars)" in label.lower():
+        return f"-${printed[1:]}" if printed.startswith("-") else f"${printed}"
+    row = _find_row(label, printed.lstrip("-"), passage)
+    if row is None:
+        return None
+    money, scale = _unit(label, row, "")
+    dollars = money and (row.money or any(map(_IN_DOLLARS.search, (label, *row.headings))))
+    if money and not scale and not (dollars and scale == ""):
+        return None
+    if scale and float(re.sub(r"[^\d.]", "", printed)) * SCALES[scale] > _LARGEST:
+        return None  # "$130,000 billion": the "billion" belongs to another row
+    amount = printed.replace("-", "-$") if printed.startswith("-") else f"${printed}"
+    return f"{amount if dollars else printed}{f' {scale}' if scale else ''}"
+
+
 def _unit(label: str, row: _Row, question: str) -> tuple[bool, str | None]:
     """Whether it is money, and "million", "" (none) or None (the passage does not say)."""
     names = (row.label, label)

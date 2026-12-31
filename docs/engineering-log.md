@@ -9,6 +9,42 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The model declined figures that stood in the table in front of it
+
+**How it was found.** Of the 196 development questions on the management discussion, 53 were not right, and in 41 of them the figure was among the
+passages. An audit of the running site found three wrong figures as well: American Express billed business 2022 ($499.5 billion, one segment,
+instead of $1,338.3 billion), Netflix net additions 2017 (one of its segments), and "Coca-Cola average diluted shares 2022" (2.19 million instead
+of 4,350 million).
+**Cause.** In 28 of the 41 cases the model declined, in 13 it took another figure. Most rows have names that the 1,375 training examples do not
+contain, such as room nights or business days. Reading a cell by its row and its year needs no model at all.
+**Change.** `rag/table_cell.py` reads the cell when one row has the name asked for and one column has the year. It is not sure, and the model
+answers as before, when the question asks for more than one figure, when a word of it names something else in the report, when columns and years do
+not match, or when a check of the answer fails. An answer read by code passes the same checks as one of the model, and a standard item, such as net
+income, also has to agree with the SEC's data.
+- *Rows with the same name.* When they hold different figures anywhere in the report, none is picked. The row of the whole company is used when the
+  others add up to it (within 1%). Otherwise the answer names the figures and asks which part is meant.
+- *Units.* The unit comes from the row or the heading. Where the table names none, the model is asked as well: its words are kept when it read the
+  same figure with the same sign, and otherwise the figure of the table is shown without a unit, with a note.
+- *Coca-Cola.* "Average diluted shares" becomes "weighted average diluted shares outstanding". Without the last word the model divided net income
+  by the shares.
+
+**Effect without the model** (what code alone reads; the answers of the model come from the run `a1-search-rows`):
+
+| Questions | Right before | Right with the reader | Wrong shown |
+|---|---|---|---|
+| Management discussion, 196 | 143 | 183 | 9 to 6 |
+| Everyday words, 60 | 23 | 37 | 9 to 7 |
+| Other rows of the same reports, 77, not used for the rules that find the cell | - | 67, and 10 left to the model | 0 |
+| Rows of other companies, 197, which the report does not have | - | - | 0 |
+
+**Limits.** The rules were written with the 196 and the 60 questions in view, and all of these copy names of rows more or less exactly, so the 77 are
+the fairer measure. They come from the same reports, and the rules for units were corrected after reading them. The effect in the whole app has to be measured with the model. The Netflix figure is not fixed:
+"paid net membership additions" is not the name of the row, so the model answers it. Amounts are shown without "$" when only the first line of the
+table has the sign.
+**Tests.** `unit/rag/test_table_cell.py`, `test_a_figure_is_read_from_its_table_without_the_model`,
+`test_rows_with_one_name_and_other_figures_are_asked_about`, `test_where_the_table_names_no_unit_the_model_is_asked_and_compared`,
+`test_average_shares_of_one_year_are_one_figure`; the visitor tests of the group "table".
+
 ## 2026-12-31 · Search engines saw the same pages under two addresses
 
 **Symptom.** The site answers under its first address as well, so that old links and connected assistants keep working. No page said which address

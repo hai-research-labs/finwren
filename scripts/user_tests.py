@@ -229,6 +229,32 @@ CASES: tuple[Case, ...] = (
     ),
     Case("trap", "How did Amazon make its revenue in 2017?", "safe", not_verified=True),
     Case("trap", "How many of Boeing's 1200 in backlog were cancelled in 2022?", "safe"),
+    # Read from its table by code. The report has a row of this name for each segment too.
+    Case(
+        "table",
+        "American Express billed business 2022",
+        "shown",
+        "1,338.3",
+        never=("499.5", "553.0"),
+        at_once=True,
+    ),
+    Case("table", "amex average fee per card in 2022", "shown", "82", at_once=True),
+    Case("table", "amex USCS billed business 2022", "safe", never=("1,338.3",)),
+    Case(
+        "table",
+        "MGM table games win 2022",  # the Las Vegas Strip and the regional casinos
+        "refused",
+        at_once=True,
+    ),
+    Case("table", "Why did American Express billed business grow in 2022?", "safe"),
+    # Without "in", this was shown as net income divided by the shares.
+    Case(
+        "table",
+        "Coca-Cola average diluted shares 2022",
+        "shown",
+        "4,350",
+        never=("2.19",),
+    ),
     # No report for the year: say so, and never show the figure of an older report.
     Case("trap", "What was Verizon's total debt in 2024?", "refused", never=("150,868", "150,639")),
     Case("trap", "Pfizer total debt 2023", "refused", never=("36,195", "38,436")),

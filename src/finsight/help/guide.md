@@ -47,7 +47,7 @@ On a test set of 623 questions, with the right passages given, the model answere
 Link: /performance
 
 ## How long an answer takes
-Answers from SEC data need no language model and come quickly. An answer that the language model reads from the report takes about 20 seconds, because the model runs on an ordinary processor without a graphics card. Questions that need the model are answered one at a time, so there can be a short wait.
+Answers from SEC data, and single figures that the program can read directly from a table of the report, need no language model and come quickly. An answer that the language model reads from the report takes about 20 seconds, because the model runs on an ordinary processor without a graphics card. Questions that need the model are answered one at a time, so there can be a short wait.
 Link: /performance
 
 ## Which model it uses

@@ -4,10 +4,12 @@ from types import SimpleNamespace
 
 import pytest
 
+from finsight.checks.units import NO_UNIT
 from finsight.llm import FakeLLM
 from finsight.prompts import REFUSAL, Message
+from finsight.rag.index import Chunk
 from finsight.schemas import AskRequest, Filters
-from finsight.service import AnswerService, Passage, _citations, split_context
+from finsight.service import AnswerService, Passage, SecCheck, _citations, split_context
 
 CTX = "Total net sales were $383,285 million in 2023.\n\nWe had about 161,000 employees."
 
@@ -305,8 +307,8 @@ def test_the_model_is_asked_for_the_weighted_average_of_shares() -> None:
     result = AnswerService(llm=llm).answer(
         AskRequest(question="What were average diluted shares in 2023?", context=CTX)
     )
-    assert result.interpreted == "What were weighted average diluted shares in 2023?"
-    assert "weighted average diluted shares in 2023" in str(llm.calls[0])
+    assert result.interpreted == "What were weighted average diluted shares outstanding in 2023?"
+    assert "weighted average diluted shares outstanding in 2023" in str(llm.calls[0])
 
 
 def test_a_comparison_of_companies_is_offered_one_by_one_without_the_model() -> None:
@@ -398,6 +400,10 @@ DEBT = (
 )
 
 
+def verizon(text: str) -> Chunk:
+    return Chunk("v", "VZ", "VERIZON COMMUNICATIONS INC", 2021, "Item 8", text)
+
+
 class VerizonRetriever:
     """Reports for fiscal 2018, 2021 and 2022, and one passage of the 2021 report."""
 
@@ -406,6 +412,7 @@ class VerizonRetriever:
         self.index = SimpleNamespace(
             companies={"VZ": "VERIZON COMMUNICATIONS INC"},
             catalog=lambda: {"VZ": ("VERIZON COMMUNICATIONS INC", {2018, 2021, 2022})},
+            report=lambda ticker, year: [verizon(self.text)],
         )
 
     def retrieve(self, question: str, filters: Filters | None) -> list[Passage]:
@@ -461,7 +468,7 @@ def test_a_report_is_missing_only_when_the_question_needs_it(question: str, text
 def mentions(whole: list[str], passage: str = DEBT) -> VerizonRetriever:
     retriever = VerizonRetriever(passage)
     retriever.index.report = lambda ticker, year: [
-        SimpleNamespace(text=text) for text in whole if (ticker, year) == ("VZ", 2021)
+        verizon(text) for text in whole if (ticker, year) == ("VZ", 2021)
     ]
     return retriever
 
@@ -508,6 +515,64 @@ def test_a_name_does_not_stop_a_question_that_can_be_answered(
     service = AnswerService(llm=llm, retriever=mentions([], passage))
     assert service.answer(AskRequest(question=question, context=context)).reason == "model_refused"
     assert len(llm.calls) == 1
+
+
+TOWERS = "At December 31, | 2021 | 2020\nTower removal cost | (466) | (420)"
+
+
+@pytest.mark.parametrize(
+    ("written", "shown", "note"),
+    [
+        # The same figure: the model's words and unit.
+        ("Tower removal cost, 2021: -$466 million [Source 1]", "-$466 million", False),
+        # Its sign is lost, it is of another year, or there is no answer: the table's own.
+        ("Tower removal cost, 2021: $466 million [Source 1]", "2021: -466 [Source 1]", True),
+        ("Tower removal cost, 2021: ($420) million [Source 1]", "2021: -466 [Source 1]", True),
+        ("Insufficient verified data in the provided sources.", "2021: -466 [Source 1]", True),
+    ],
+)
+def test_where_the_table_names_no_unit_the_model_is_asked_and_compared(
+    written: str, shown: str, note: bool
+) -> None:
+    llm = FakeLLM(reply=written)
+    service = AnswerService(llm=llm, retriever=VerizonRetriever(TOWERS))
+    result = service.answer(AskRequest(question="Verizon's tower removal cost in 2021"))
+    assert not result.refused and shown in result.answer and "420" not in result.answer
+    assert (NO_UNIT in result.answer) is note and len(llm.calls) == 1
+
+
+def test_the_table_reader_can_be_switched_off_and_leaves_pasted_text_alone() -> None:
+    table = TOWERS.replace("At December", "(in millions)\nAt December")
+    question = "Verizon's tower removal cost in 2021"
+    llm = FakeLLM(reply="Tower removal cost, 2021: -$466 million [Source 1]")
+    read = AnswerService(llm=llm, retriever=VerizonRetriever(table))
+    assert "-466 million" in read.answer(AskRequest(question=question)).answer.replace("$", "")
+    assert llm.calls == []
+    off = AnswerService(llm=llm, retriever=VerizonRetriever(table), table_reader=False)
+    off.answer(AskRequest(question=question))
+    read.answer(AskRequest(question=question, context=table))
+    assert len(llm.calls) == 2
+
+
+@pytest.mark.parametrize(
+    ("filed", "verified", "calls"),
+    [
+        (SecCheck(verified=True), True, 0),
+        (SecCheck(), False, 1),  # the SEC has nothing to compare with
+        (SecCheck(message="The company filed another figure."), False, 1),
+    ],
+)
+def test_a_standard_item_is_read_only_when_the_sec_has_the_same_figure(
+    filed: SecCheck, verified: bool, calls: int, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(AnswerService, "_can_ask_sec", lambda *_: True)
+    monkeypatch.setattr(AnswerService, "_cross_check", lambda *_: filed)
+    monkeypatch.setattr(AnswerService, "_from_sec_data", lambda *_: None)
+    llm = FakeLLM(reply="Net income, 2021: $22,065 million [Source 1]")
+    table = "(in millions)\nAt December 31, | 2021 | 2020\nNet income | 22,065 | 17,801"
+    service = AnswerService(llm=llm, retriever=VerizonRetriever(table))
+    result = service.answer(AskRequest(question="Verizon's net income in 2021"))
+    assert len(llm.calls) == calls and (result.verification == "sec_verified") is verified
 
 
 def test_a_question_that_waits_for_the_model_says_so_and_does_not_count_the_wait() -> None:

@@ -285,11 +285,20 @@ def test_the_passages_can_be_read_when_no_answer_is_shown(page: Page) -> None:
 def test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why(page: Page) -> None:
     ask(page, "How many stores did Apple have in China in fiscal 2023?")
     assert "54" in last(page)
-    ask(page, "How many stores did Apple have in China in fiscal 2022?")
+    ask(page, "Why were there so many stores of Apple in China in fiscal 2022?")  # for the model
     assert "54" not in last(page) and "belongs to another year" in last(page)
     expect(page.locator(".refused .label").last).to_have_text(
         "Withheld: figure of another year or row"
     )
+
+
+def test_a_figure_read_from_its_table_says_how_it_was_made(page: Page) -> None:
+    ask(page, "retail stores of apple in china 2022")
+    assert "51" in last(page) and "54" not in last(page).split("Source")[0]
+    page.locator("#log details.trace summary").last.click()
+    steps = page.locator("#log details.trace").last
+    expect(steps).to_contain_text("Table reader")
+    expect(steps).not_to_contain_text("Language model")
 
 
 def test_a_missing_report_can_be_added_from_the_answer(page: Page) -> None:

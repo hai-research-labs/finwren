@@ -1,6 +1,13 @@
 import pytest
 
-from finsight.checks.units import NO_UNIT, as_printed, asked_unit, in_asked_unit, in_printed_scale
+from finsight.checks.units import (
+    NO_UNIT,
+    as_printed,
+    asked_unit,
+    in_asked_unit,
+    in_printed_scale,
+    with_unit,
+)
 
 
 def test_asked_unit() -> None:
@@ -190,3 +197,29 @@ def test_income_of_stores_is_money_and_not_a_count() -> None:
     passage = "$ in millions | 2025 | 2024\nNet income of the retail stores | 1,250.5 | 1,100.4"
     item = "Net income of the retail stores"
     assert shown(item, "$1,250.5 million", passage) == "$1,250.5 million"
+
+
+SALES = "(In millions)\n2025 | 2024"
+
+
+@pytest.mark.parametrize(
+    ("label", "printed", "rest", "shown"),
+    [
+        ("Net sales", "1,144", f"{SALES}\nNet sales | $ | 1,144 | 9", "$1,144 million"),
+        ("Net sales", "-1,144", f"{SALES}\nNet sales | $ | (1,144) | 9", "-$1,144 million"),
+        ("Tax rate", "18.9%", "", "18.9%"),
+        ("Operating ratio (%)", "59.8", "", "59.8%"),
+        ("Tax rate", "18.9", "2025 | 2024\nTax rate | 18.9 | 9", None),  # "%" is only a guess
+        ("Debt / net income", "4.6", "(In millions)\nDebt / net income | 4.6 | 9", "4.6"),
+        ("Leverage ratio", "1.92", "", "1.92"),
+        ("Average fee per card (dollars)", "82", "", "$82"),
+        ("Business days", "254", "2025 | 2024\nBusiness days | 254 | 253", "254"),
+        ("Free cash flow", "3,990", "2025 | 2024\nFree cash flow | 3,990 | 9", None),
+        ("Client assets", "130,000", "($ in billions)\nClient assets | 130,000 | 9", None),
+        ("Net sales", "1,144", "Another table", None),
+    ],
+)
+def test_a_figure_of_a_table_gets_a_unit_only_when_it_is_certain(
+    label: str, printed: str, rest: str, shown: str | None
+) -> None:
+    assert with_unit(label, printed, rest) == shown
