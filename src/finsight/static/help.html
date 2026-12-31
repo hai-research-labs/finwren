@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="How {{help_name}} answers questions about {{product}}: what the language model may read, how its answer is checked, and how it was tested.">
+<title>Help: how {{help_name}} answers · {{product}}</title>
+{{head}}
+<link rel="stylesheet" href="/site.css">
+<style>
+  main.wrap { padding-top:22px; padding-bottom:10px; }
+  h1 { font-size:27px; letter-spacing:-.02em; margin:0 0 8px; }
+  h2 { font-size:19px; margin:30px 0 10px; letter-spacing:-.01em; }
+  p { margin:0 0 10px; }
+  .lead { font-size:16px; color:var(--muted); }
+  .muted { color:var(--muted); font-size:13.5px; }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12.5px; color:var(--muted); font-weight:600; }
+  tr:last-child td { border-bottom:0; }
+  .tbl { padding:4px 6px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="logo" href="/">{{logo}}</a>
+    <nav>
+      <a href="/">Assistant</a>
+      <a href="/architecture" aria-current="true">Architecture</a>
+      <a href="/development">Development</a>
+      <a href="/integrations">Integrations</a>
+      <a href="/performance">Performance</a>
+    </nav>
+    <select id="theme" aria-label="Theme" title="Theme">
+      <option value="">System</option>
+      <option value="light">Light</option>
+      <option value="dark">Dark</option>
+    </select>
+  </div>
+</header>
+
+<main class="wrap narrow">
+  <p class="crumb"><a href="/architecture">Architecture</a> / Help</p>
+  <h1>Help: how {{help_name}} answers</h1>
+  <p class="lead">{{help_name}} answers questions about {{product}} itself. A large language model writes the answer, but code decides what the model may read and which answers are shown.</p>
+  <ul class="tabs" aria-label="Parts of the system">
+    <li><a href="/architecture#flow">Answers</a></li>
+    <li><a href="/architecture/help" aria-current="page">Help</a></li>
+    <li><a href="/architecture#search">Search</a></li>
+    <li><a href="/architecture#model">Models</a></li>
+    <li><a href="/architecture#checks">Checks</a></li>
+    <li><a href="/architecture#routing">Data</a></li>
+    <li><a href="/architecture#system">Server</a></li>
+    <li><a href="/architecture#releases">Releases</a></li>
+    <li><a href="/architecture#monitoring">Monitoring</a></li>
+  </ul>
+
+  <div class="beside">
+    <section>
+      <h2 id="steps">From question to answer</h2>
+      <ol class="steps">
+        <li><b>Sort the question</b>A question about a company&rsquo;s figures goes to the main chat, where figures are checked. Requests for investment advice are declined.</li>
+        <li><b>Find the pages</b>A keyword search looks through this site, the README and the project documents.</li>
+        <li><b>Fill the context window</b>The model gets the parts shown beside these steps, and nothing else.</li>
+        <li><b>Write</b>Claude Haiku writes a short answer and cites a source for each statement.</li>
+        <li><b>Check</b>Code compares the numbers, links and sources with the cited pages.</li>
+        <li><b>Show</b>The visitor sees the answer with its links. If a check fails, the closest pages are shown instead.</li>
+      </ol>
+    </section>
+    <section>
+      <h2 id="context">What the model reads</h2>
+      <ul class="context">
+        <li class="fixed"><b>Rules</b>Use only these pages, cite each statement, give no advice, and say so when the pages hold no answer.</li>
+        <li><b>The guide</b>Short answers to common questions. It is always included.</li>
+        <li><b>Matching sections</b>Up to five sections that fit the question.</li>
+        <li><b>Sections for the question before</b>Up to three, so that &ldquo;can you summarize that?&rdquo; keeps its subject.</li>
+        <li><b>The conversation</b>The last three questions and the last answer. They explain a follow-up and do not count as a source.</li>
+        <li class="fixed"><b>The question</b></li>
+      </ul>
+    </section>
+  </div>
+  <p class="muted">The <i>context window</i> is the text that a language model reads before it writes. Choosing that text is called <i>context engineering</i>. The code around the model, which chooses the text and checks the result, is called the <i>harness</i>.</p>
+
+  <h2 id="help-checks">What the code checks</h2>
+  <div class="card tbl">
+    <table>
+      <tr><th>Check</th><th>What it stops</th></tr>
+      <tr><td>Each answer cites a section that the model was given</td><td>An answer from the model&rsquo;s own memory, which can be out of date or wrong</td></tr>
+      <tr><td>Each number stands in a cited section</td><td>An invented number, or a right number with the wrong source</td></tr>
+      <tr><td>A number that only the visitor wrote is not accepted as proof</td><td>&ldquo;Yes&rdquo; to a question such as &ldquo;Is your accuracy 95%?&rdquo;</td></tr>
+      <tr><td>Each web address stands in a cited section</td><td>Links to other sites</td></tr>
+    </table>
+  </div>
+
+  <h2 id="help-results">Test results of {{help_name}}</h2>
+  <p>The test of {{help_name}} has 57 questions, asked of the real model on 30 December 2026. Among them are follow-ups, questions that the pages do not answer, and attempts to change the rules. Every answer was also read and compared with the pages.</p>
+  <div class="tiles">
+    <div><b>55 of 57</b>answered as wanted. The automatic check counts 52, because three right answers use other words than it expects.</div>
+    <div><b>0</b>false statements found</div>
+    <div><b>2</b>questions without a written answer, although the pages hold one</div>
+  </div>
+
+  <h2 id="help-decisions">Decisions and limits</h2>
+  <details class="more">
+    <summary>Why a large model here, and a small one for reports</summary>
+    <p>The small model on our server was trained to read figures in annual reports, and it answers one question at a time. Questions about a product need free text, and they should not hold up the main chat. The large model runs at an outside provider. It never writes a company&rsquo;s figures.</p>
+    <p>The model is a setting, with a second model for when the first is not available. The rules, the choice of text and the checks do not depend on it.</p>
+  </details>
+  <details class="more">
+    <summary>Why the model does not get all documents</summary>
+    <p>The engineering log describes faults that have been fixed since. A model that reads all of it cannot easily tell the past from the present. It therefore gets only the sections that fit, and those from the log are marked as history.</p>
+  </details>
+  <details class="more">
+    <summary>What went wrong first, and what changed</summary>
+    <ul>
+      <li>An old log entry was read as a feature of today, so an answer promised something that does not exist. Log entries are now marked as history.</li>
+      <li>&ldquo;Can you summarize that?&rdquo; got a summary of something else, because the search saw only those words. It now also uses the question before.</li>
+      <li>Follow-up answers cited the wrong page, because the model copied the source numbers of its last answer. It now gets that answer without them.</li>
+      <li>A number was accepted when it stood in any section. It now has to stand in a section that the answer cites.</li>
+    </ul>
+    <p>Each fault is described in the <a href="{{repo_url}}/blob/main/docs/engineering-log.md">engineering log</a>, with the test that now covers it.</p>
+  </details>
+  <details class="more">
+    <summary>What happens without the model</summary>
+    <p>When the provider is not available, or a limit on questions is reached, the visitor gets the sections that fit the question, with links. The main chat does not depend on this provider.</p>
+  </details>
+  <details class="more">
+    <summary>Limits</summary>
+    <ul>
+      <li>Code checks numbers, links and sources. A sentence without a number is held only by the rules given to the model, and is tested by reading answers.</li>
+      <li>The conversation is remembered only in the open browser tab, and only the last three questions are used.</li>
+      <li>Some test questions were added after a fault was found, so the result is not an independent measurement.</li>
+    </ul>
+  </details>
+  <p class="muted" style="margin-top:14px">Questions to {{help_name}} are kept for {{help_days}} days to improve these pages. The code is in <a href="{{repo_url}}/tree/main/src/finsight/help">src/finsight/help</a>, and the test questions are in <a href="{{repo_url}}/blob/main/docs/help-questions.tsv">docs/help-questions.tsv</a>.</p>
+</main>
+<footer>
+  <div class="wrap narrow">
+    <p>{{product}}, an independent project by Yoga Suhas &middot; <a href="{{repo_url}}">Source code</a></p>
+  </div>
+</footer>
+</body>
+</html>

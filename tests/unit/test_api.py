@@ -63,7 +63,13 @@ def test_index_serves_chat_page_with_security_headers(client: TestClient) -> Non
 
 
 def test_info_pages_and_stylesheet_are_served(client: TestClient) -> None:
-    for path in ("/architecture", "/development", "/integrations", "/performance"):
+    for path in (
+        "/architecture",
+        "/architecture/help",
+        "/development",
+        "/integrations",
+        "/performance",
+    ):
         r = client.get(path)
         assert r.status_code == 200
         assert 'href="/site.css"' in r.text

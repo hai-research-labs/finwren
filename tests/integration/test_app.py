@@ -756,7 +756,14 @@ def test_the_operators_page_needs_the_password(
         assert "noindex" in page.headers["x-robots-tag"]
         assert client.get("/admin/data", auth=OPERATOR).json()["on"] is True
         assert "/admin" not in client.get("/openapi.json").text
-        for path in ("/", "/architecture", "/development", "/integrations", "/performance"):
+        for path in (
+            "/",
+            "/architecture",
+            "/architecture/help",
+            "/development",
+            "/integrations",
+            "/performance",
+        ):
             assert "/admin" not in client.get(path).text
         for _ in range(10):
             assert client.get("/admin", auth=("me", "wrong")).status_code == 401

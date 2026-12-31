@@ -78,6 +78,7 @@ def test_an_address_of_the_cited_page_may_be_shown() -> None:
         ("No, it does not take 95 seconds. It takes 21 [3].", "answer"),
         ("It isn\u2019t 95 seconds, but 21 [3].", "answer"),
         ("It does not take 95 seconds, but 22 [3].", "sections"),
+        ("Yes, it takes less than 95 seconds [3].", "sections"),  # a claim, no denial
         ("It takes 21 seconds [1].", "sections"),  # a true number with the wrong source
         ("It is free [1] and takes 21 seconds [3].", "answer"),
     ],

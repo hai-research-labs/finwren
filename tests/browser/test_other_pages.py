@@ -10,7 +10,14 @@ from playwright.sync_api import Page, expect
 from tests.browser.conftest import Site
 from tests.browser.test_chat_page import ask
 
-PAGES = ["/", "/architecture", "/development", "/integrations", "/performance"]
+PAGES = [
+    "/",
+    "/architecture",
+    "/architecture/help",
+    "/development",
+    "/integrations",
+    "/performance",
+]
 STATS = {
     "all_visitors": {
         "since": "2026-12-23T00:00:00Z",
@@ -59,7 +66,14 @@ def test_the_performance_page_shows_the_counts(page: Page, site: Site) -> None:
 
 def test_no_page_counts_the_tests(page: Page, site: Site) -> None:
     """Such a number is out of date with the next change."""
-    for path in ("/", "/architecture", "/development", "/integrations", "/performance"):
+    for path in (
+        "/",
+        "/architecture",
+        "/architecture/help",
+        "/development",
+        "/integrations",
+        "/performance",
+    ):
         page.goto(site.url + path)
         assert not re.search(r"\d\+? (automated )?tests\b", page.content()), path
 
@@ -88,6 +102,44 @@ def test_the_contents_of_the_development_page_lead_to_their_part(page: Page, sit
     assert links.count() >= 8
     for link in links.all():
         expect(page.locator(link.get_attribute("href") or "")).to_have_count(1)
+
+
+@pytest.mark.parametrize("path", PAGES[1:])
+def test_the_first_line_keeps_a_distance_from_the_menu(page: Page, site: Site, path: str) -> None:
+    page.goto(f"{site.url}{path}")
+    top = page.locator("header.top").bounding_box()
+    first = page.locator("main > *").first.bounding_box()
+    assert top and first and first["y"] - top["y"] - top["height"] >= 16
+
+
+def test_the_map_shows_every_part_and_leads_to_it(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/architecture")
+    parts = page.locator(".map .part")
+    assert parts.count() == page.locator(".map a.part").count() + 1  # the planned one
+    expect(page.locator(".map .planned")).to_contain_text("Agent")
+    size = page.viewport_size
+    if size and size["width"] > 1000:  # the whole system on one screen
+        box = page.locator(".map").bounding_box()
+        assert box and box["height"] < 660
+    for name in ("Search", "Checks", "Releases", "Monitoring"):
+        page.locator(".map a.part", has_text=name).first.click()
+        place = page.locator(":target").bounding_box()
+        assert place and size and -1 < place["y"] < size["height"]
+    page.locator(".map a.part", has_text="Wren Bot").click()
+    expect(page.locator("h1")).to_have_text("Help: how Wren Bot answers")
+
+
+def test_the_page_of_a_part_leads_back_to_the_map(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/architecture/help")
+    expect(page.locator(".top nav a[aria-current]")).to_have_text("Architecture")
+    expect(page.locator(".tabs a[aria-current]")).to_have_text("Help")
+    more = page.locator("details.more")
+    for one in more.all():
+        expect(one.locator("p, ul").first).to_be_hidden()
+        one.locator("summary").click()
+        expect(one.locator("p, ul").first).to_be_visible()
+    page.locator(".crumb a").click()
+    expect(page.locator(".map")).to_be_visible()
 
 
 def test_the_performance_page_works_with_the_real_counts(page: Page, site: Site) -> None:
@@ -279,7 +331,7 @@ def test_a_chat_goes_on_when_the_theme_changes(page: Page, site: Site) -> None:
 def test_without_the_picture_the_name_is_shown_and_still_leads_home(page: Page, site: Site) -> None:
     page.route("**/brand/*", lambda route: route.abort())
     page.goto(f"{site.url}/architecture", wait_until="networkidle")
-    home = page.get_by_role("link", name="FinWren")
+    home = page.get_by_role("link", name="FinWren", exact=True)
     box = home.bounding_box()
     assert box
     assert box["width"] > 60  # room for the name, not only for the sign of a missing picture

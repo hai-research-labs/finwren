@@ -18,7 +18,7 @@ Link: /
 Standard figures (revenue, net income, assets, debt, cash flow, dividends), ratios and growth (margins, return on assets, growth between years), the figures of a segment, product or region (such as revenue in Greater China), and other figures printed in the report. Questions about text, such as risk factors, can be asked but are often declined.
 Link: /architecture#flow
 
-## What it cannot do
+## What it cannot do and does not know, such as share prices
 It cannot compare companies side by side yet, such as Apple with Microsoft: ask about each one separately. It does not know share prices, market values, news or forecasts. It does not cover quarterly reports (10-Q) or companies that file no 10-K, such as most foreign companies. It does not give investment advice and does not say whether to buy or sell. The search sometimes misses the right passage, and then the question is declined.
 Link: /architecture#limits
 

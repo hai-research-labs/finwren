@@ -2,7 +2,8 @@
 
 They are settings (product_name, site_url, repo_url in finsight.config), so a new name or
 address is one change there. The pages write {{head}}, {{product}}, {{logo}}, {{product_id}},
-{{site_url}}, {{repo_url}} and {{repo}}, and render() fills them in when the app starts.
+{{help_name}}, {{help_days}}, {{site_url}}, {{repo_url}} and {{repo}}, and render() fills
+them in when the app starts.
 The pictures are the files of static/brand; a new logo replaces them under the same names
 (docs/brand/README.md). A logo that spells another name than product_name is not shown.
 The Python package, the FINSIGHT_ settings, the container image and the published model
@@ -29,6 +30,7 @@ def product_id(settings: Settings) -> str:
 PAGE_FILES = {
     "/": "index.html",
     "/architecture": "how.html",
+    "/architecture/help": "help.html",
     "/development": "story.html",
     "/integrations": "connect.html",
     "/performance": "status.html",
@@ -146,6 +148,8 @@ def render(page: str, settings: Settings, path: str = "/") -> str:
         "product": escape(settings.product_name),
         "logo": logo(settings.product_name) + label(settings),
         "product_id": product_id(settings),
+        "help_name": escape(settings.help_name),
+        "help_days": str(settings.help_retention_days),
         "site_url": escape(settings.site_url),
         "repo_url": escape(settings.repo_url),
         "experiments_url": escape(settings.experiments_url),

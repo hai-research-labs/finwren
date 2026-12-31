@@ -47,8 +47,6 @@ def load_sections(settings: Settings, pages: Mapping[str, str]) -> list[Section]
 
 def _fill(guide: str, settings: Settings) -> str:
     values = {
-        "help_name": settings.help_name,
-        "help_days": str(settings.help_retention_days),
         "max_added": str(settings.max_added_companies),
         "loads_per_hour": str(settings.company_loads_per_hour),
     }

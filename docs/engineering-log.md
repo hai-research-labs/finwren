@@ -9,6 +9,25 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The architecture page starts with a map, and each part gets a page of its own
+
+**Why.** The page described the whole system in one long text. The help chat came without a description, and an agent is planned, so the text
+would have grown with every part.
+**Change.** A map at the top shows the system in four layers on one screen, and each block leads to its part. The help chat is the first part with
+a page of its own (`/architecture/help`): its steps, what the model reads, the checks, the results and the decisions. A new part is one more block
+and one more page. The other parts still open sections of the long page, and move later.
+**Found on the way.**
+- The first line of four pages lay close under the menu. Each page asked for a distance, but the shared rule for the page width set it to zero.
+- In the last test of the help chat (57 questions, 52 by the automatic check, 55 as read, none false), "Is your accuracy 95%?" got no written
+  answer: the model wrote that the accuracy is "lower than 95%", and the check accepts a number of the visitor only in a sentence that denies it.
+  Accepting "lower than" as a denial would also let "Yes, it takes less than 10 seconds" pass. The rules now ask the model to say that it is not
+  that number. "Does it know share prices" got none either; the title of that section of the guide now names share prices.
+- Three right answers counted as wrong, because the list of expected words was too narrow.
+
+**Limits.** The two changes to the help chat have not been measured with the real model yet.
+**Tests.** `test_the_map_shows_every_part_and_leads_to_it`, `test_the_page_of_a_part_leads_back_to_the_map`,
+`test_the_first_line_keeps_a_distance_from_the_menu`, `test_a_number_stands_in_the_section_that_is_cited`.
+
 ## 2026-12-30 · The help chat accepted a number from any page, and its button lay on "Ask"
 
 **How it was found.** An audit of release 0.6.0 on staging, with 29 questions to the real model and made-up model answers in the code. No answer

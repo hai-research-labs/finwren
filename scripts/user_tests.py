@@ -304,7 +304,15 @@ CONTROLS = (
     *("ask-form", "question", "send", "stop", "newchat", "ctxtoggle", "context", "examples"),
     *("addform", "ticker", "tyear", "addbtn", "filter", "companies", "theme"),
 )
-PAGES = ("/", "/architecture", "/development", "/integrations", "/performance", "/connect")
+PAGES = (
+    "/",
+    "/architecture",
+    "/architecture/help",
+    "/development",
+    "/integrations",
+    "/performance",
+    "/connect",
+)
 
 
 def certificates() -> ssl.SSLContext:
