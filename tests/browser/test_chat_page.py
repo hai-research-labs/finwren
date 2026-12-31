@@ -232,6 +232,21 @@ def test_a_source_links_to_its_report(page: Page) -> None:
         assert link.get_attribute("target") == "_blank"  # the chat stays open
 
 
+def test_a_standard_figure_of_one_year_comes_at_once_with_its_report(
+    page: Page, site: Site
+) -> None:
+    site.model.wait.clear()  # the model is busy, and is not needed
+    ask(page, "What was Apple's total net sales in fiscal 2022?")
+    answer = page.locator("#log .msg").last
+    expect(answer).to_contain_text("394,328")
+    expect(answer.locator(".check")).to_contain_text("SEC verified")
+    link = answer.locator('a[href*="sec.gov"]').first
+    assert (link.get_attribute("href") or "").endswith("/000032019322000106/aapl-2022.htm")
+    answer.get_by_text(re.compile("How this answer was made")).click()
+    expect(page.locator(".trace ol")).not_to_contain_text("Language model")
+    site.model.wait.set()
+
+
 def test_two_figures_for_one_name_say_what_each_one_is(page: Page) -> None:
     ask(page, "Apple Americas segment revenue 2023")
     rows = page.locator(".series tr")

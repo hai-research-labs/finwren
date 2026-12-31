@@ -57,6 +57,7 @@ class SeriesQuery:
     company: str
     metric_key: str
     years: tuple[int, ...]  # in order
+    held: bool = False  # a report with this year is in the library and can be read instead
 
     @property
     def metric(self) -> Metric:
@@ -95,6 +96,16 @@ def annual_values(facts: dict[str, Any], metric: Metric, years: Iterable[int]) -
             )
         )
     return points
+
+
+def certain_value(facts: dict[str, Any], metric: Metric, year: int) -> bool:
+    """Whether the reports hold one amount for the item and year. Some file two, such as net
+    sales beside a total with membership fees, or an amount that has a wider name, such as all
+    receivables; then the report has to be read."""
+    found = [r for r in totals.annual(facts, metric.tags, metric.kind) if r.year == year]
+    return bool(found) and all(
+        len(set(r.accepted)) == 1 and r.tag not in totals.OTHER_NAMES for r in found
+    )
 
 
 def money(value: float) -> str:
@@ -182,6 +193,21 @@ class SeriesLookup:
         key = item_over_years(text, tickers[0], known)
         return SeriesQuery(tickers[0], known[tickers[0]], key, years) if key else None
 
+    def match_year(
+        self, question: str, ticker: str | None = None, year: int | None = None
+    ) -> SeriesQuery | None:
+        """One standard item of one company for one year, whose report is held. No network.
+        Read exactly as for the label "SEC verified": any other word leaves it to the report.
+        `ticker` and `year`: chosen beside the question."""
+        company = self.company(question, ticker)
+        if company is None:
+            return None
+        asked = asked_item(question, company[0], self.companies())
+        year = (asked.year or year) if asked else None
+        if asked is None or year is None or asked.key not in METRICS:
+            return None
+        return SeriesQuery(*company, asked.key, (year,), held=True)
+
     def match_formula(self, question: str, ticker: str | None = None) -> Query | None:
         """A ratio, growth rate or average of one company the app knows. No network."""
         company = self.company(question, ticker)
@@ -227,8 +253,11 @@ class SeriesLookup:
         tickers = detect_tickers(question, known)
         return (tickers[0], known[tickers[0]]) if len(tickers) == 1 else None
 
-    def fetch(self, query: SeriesQuery) -> SeriesInfo:
+    def fetch(self, query: SeriesQuery) -> SeriesInfo | None:
+        """None when a report that is held can answer with more certainty."""
         cik, facts = self.facts(query.ticker)
+        if query.held and not certain_value(facts, query.metric, query.years[0]):
+            return None
         return SeriesInfo(
             ticker=query.ticker,
             company=query.company,

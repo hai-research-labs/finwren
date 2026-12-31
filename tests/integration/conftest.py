@@ -136,7 +136,9 @@ Start = Callable[..., TestClient]
 
 @pytest.fixture
 def only_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The table reader is never sure, so the checks of what the model writes are reached."""
+    """No figure comes from filed data or a table by itself, so the checks of what the model
+    writes are reached."""
+    monkeypatch.setattr("finsight.sec.series.SeriesLookup.match_year", lambda *_: None)
     monkeypatch.setattr("finsight.rag.table_cell.find_cell", lambda *_, **__: None)
 
 

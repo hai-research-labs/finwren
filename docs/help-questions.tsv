@@ -9,6 +9,8 @@ use	how do i add tesla	answer	TSLA/ticker+Add
 use	can i ask about a report from 2015?	answer	year+ticker/add
 use	why was my question declined	answer	year/company/check
 use	what does "SEC verified" mean?	answer	filed/SEC data
+use	can the revenue of a segment or product be sec verified?	answer	Yes/yes/can
+use	which figures can be SEC verified	answer	segment/product
 use	difference between not sec verified and withheld?	answer	failed/fails+passage
 use	can it compare apple and microsoft side by side	answer	one company/cannot compare/separately
 use	does it cover quarterly results	answer	10-Q/quarterly/annual

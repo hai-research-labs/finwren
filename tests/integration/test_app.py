@@ -61,6 +61,7 @@ def by_mcp(client: TestClient, tool: str, **arguments: Any) -> Any:
 # ---- answers ----------------------------------------------------------------------------
 
 
+@pytest.mark.usefixtures("only_the_model")
 def test_a_figure_is_read_from_the_report_and_compared_with_the_sec(start: Start) -> None:
     result = ask(start(), NET_SALES)
     assert "$383,285 million" in result["answer"]
@@ -69,6 +70,22 @@ def test_a_figure_is_read_from_the_report_and_compared_with_the_sec(start: Start
     assert {"search", "model", "SEC cross-check"} <= {s["name"] for s in result["trace"]["steps"]}
 
 
+def test_a_standard_figure_of_one_year_needs_no_model(start: Start) -> None:
+    client = start(refuses)
+    for result in (ask(client, NET_SALES), by_mcp(client, "ask_10k", question=NET_SALES)):
+        assert "$383,285 million" in result["answer"] and not result["refused"]
+        assert result["verification"] == "sec_verified"
+        assert "sec.gov/Archives" in result["series"]["points"][0]["filing_url"]
+        assert not {"model", "search"} & {s["name"] for s in result["trace"]["steps"]}
+    # The company and the year can also be chosen beside the question.
+    chosen = ask(client, "What were total net sales?", filters={"ticker": "AAPL", "year": 2022})
+    assert "$394,328 million" in chosen["answer"] and chosen["verification"] == "sec_verified"
+    # A reason, or a part of the company, is not the figure of the company.
+    for question in ("Why did Apple's net sales fall in 2023?", "Apple net sales in Texas 2023"):
+        assert "383,285" not in ask(client, question)["answer"]
+
+
+@pytest.mark.usefixtures("only_the_model")
 def test_a_wrong_figure_of_the_model_is_never_shown_as_the_answer(start: Start) -> None:
     client = start(lambda _: "Total net sales, 2023: $394,328 million [Source 1]")  # that is 2022
     result = ask(client, NET_SALES)
@@ -429,6 +446,7 @@ def test_a_margin_with_its_own_name_is_searched_in_the_report(start: Start) -> N
 INPUT_A = "A = Net sales, 2023: $383,285 million [Source 1]"
 
 
+@pytest.mark.usefixtures("only_the_model")
 @pytest.mark.parametrize(
     ("reply", "reason"),
     [

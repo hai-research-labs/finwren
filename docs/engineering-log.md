@@ -9,6 +9,35 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The model was asked for figures that were already known
+
+**Found.** An outside review of staging asked for 3M's net property, plant and equipment in 2018. After 24 seconds the answer was withheld, and the
+message named the right figure. Three more standard items of one year were asked on staging:
+
+| Question | Before |
+|---|---|
+| 3M net property, plant and equipment 2018 | withheld after 22 s, right figure in the message |
+| Boeing total assets 2022 | the model declined after 22 s, right figure in the message |
+| Pfizer inventory 2021 | right, after 21 s |
+
+**Cause.** Several years of a standard item, ratios and figures of segments came straight from the filed data. One year came from it only when no
+report for the year was in the library. Otherwise the model read the report, and its answer was then compared with the figure that was known before.
+**Change.** `SeriesLookup.match_year`: a standard item of one company for one year comes from the filed data, also when the report is there, and the
+answer links to the 10-K. The question is read by the same strict rule as for the label "SEC verified", so any other word ("in China", "adjusted",
+"why") still leads to the report. The company and the year can also be chosen beside the question. When the filed data holds two amounts
+for the item, such as sales with and without membership fees, or an amount with a wider name, or when the SEC cannot be reached, the report is read as
+before.
+**Effect.** These questions no longer wait for the model, which answers one question at a time, and no longer lose a right figure to its mistake. The
+published scores of the model do not change: the evaluations ask the model on purpose.
+**Limits.** The answer shows the figure as first reported and the link to the filing, but no passage of the report. An item outside the list of
+standard items still takes the old way.
+**Tests.** `test_a_standard_figure_of_one_year_needs_no_model`, `test_one_year_of_a_report_that_is_held_comes_from_the_filed_data`,
+`test_the_report_is_read_when_the_filed_figure_leaves_a_doubt`; three visitor tests of the group "figure".
+
+**Also found: Wren Bot on segments.** It said that only standard items can be SEC verified, in one of three wordings tried again. Its source, the
+guide and `docs/product.md`, described the label without the figures of segments, products and regions, which have it since phase A1. Both now name
+them, and two questions about it are in `docs/help-questions.tsv`.
+
 ## 2026-12-31 · Short questions got the row of another item
 
 **Found.** By an audit of the table reader on staging, before the release: 3,230 short questions, such as "Meta net debt 2024", asked of the reader

@@ -161,7 +161,11 @@ QUESTION = "What was Amazon's net income in FY2017?"
 def service(reply: str, edgar: type[FakeEdgar] = FakeEdgar) -> AnswerService:
     lookup = SeriesLookup(edgar, lambda: {"AMZN": "AMAZON COM INC"})
     return AnswerService(
-        FakeLLM(reply=reply), retriever=OnePassage(PASSAGE), series=lookup, xbrl_check=True
+        FakeLLM(reply=reply),
+        retriever=OnePassage(PASSAGE),
+        series=lookup,
+        xbrl_check=True,
+        series_answers=False,  # what is compared here is an answer from the report
     )
 
 
