@@ -21,6 +21,8 @@ FREE = {
 
 
 def open_help(page: Page) -> None:
+    if page.locator(".help-open.aside").count():  # a phone, with "Ask" under the button
+        page.evaluate("scrollTo(0, document.body.scrollHeight)")
     page.get_by_role("button", name="Wren Bot: help").click()
 
 
@@ -174,6 +176,55 @@ def test_the_help_chat_covers_no_control_of_the_main_chat(page: Page) -> None:
         place = page.locator("#question").bounding_box()
         assert place and place["x"] + place["width"] <= box["x"]
     assert box["x"] + box["width"] <= size["width"] and box["y"] + box["height"] <= size["height"]
+
+
+# Controls of the page whose middle is under the button, at each scroll position.
+COVERED = """async () => {
+  const frame = () => new Promise(requestAnimationFrame);
+  const covered = [], bird = document.querySelector(".help-open");
+  let shown = 0;
+  for (let y = 0; y <= document.documentElement.scrollHeight - innerHeight + 20; y += 20) {
+    scrollTo(0, y);
+    await frame(); await frame();
+    shown += getComputedStyle(bird).visibility === "visible";
+    for (const c of document.querySelectorAll("main :is(button, input, textarea, select)")) {
+      const r = c.getBoundingClientRect();
+      const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+      if (r.width && top?.closest(".help-open")) covered.push([y, c.id || c.textContent]);
+    }
+  }
+  return { covered, shown };
+}"""
+
+
+@pytest.mark.parametrize("size", [(320, 568), (375, 667), (390, 664), (412, 839), (768, 1024)])
+def test_the_button_steps_aside_for_a_control_under_it(page: Page, size: tuple[int, int]) -> None:
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    ask(page, "What was Apple's total net sales in fiscal 2023?")
+    page.locator("#question").blur()
+    page.wait_for_timeout(600)  # it comes back after half a second
+    seen = page.evaluate(COVERED)
+    assert seen["covered"] == []
+    assert seen["shown"] > 0
+    page.evaluate("scrollTo(0, document.body.scrollHeight)")
+    expect(page.locator(".help-open")).to_be_visible()  # the end of the page is free for it
+
+
+def test_a_follow_up_goes_to_the_main_chat_as_a_complete_question(page: Page) -> None:
+    complete = "What was Apple's total net sales in fiscal 2023?"
+    reply: dict[str, object] = {
+        "kind": "main_chat",
+        "text": "Company.",
+        "links": [],
+        "reason": None,
+        "ask": complete,
+    }
+    page.route("**/help", lambda route: route.fulfill(json=reply))
+    open_help(page)
+    ask_help(page, "and in 2023?")
+    page.get_by_role("button", name="Ask in the main chat").click()
+    expect(page.locator("#log")).to_contain_text(complete)
+    expect(page.locator("#log .a")).to_contain_text("383,285")
 
 
 def test_the_button_is_the_bird_without_a_box(page: Page) -> None:

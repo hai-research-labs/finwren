@@ -7,7 +7,7 @@ It is built for an analyst at a small investment firm who follows 20 to 40 compa
 Link: {{repo_url}}/blob/main/docs/product.md#customer
 
 ## What it costs, and whether an account is needed
-{{product}} is free to use. There is no account, no sign-in and no installation: open the page and ask. Paid plans and accounts do not exist.
+{{product}} is free to use. There is no account, no sign-in and no installation: open the page and ask. There is no paid plan: no Pro, Premium or Team plan exists, and no accounts.
 Link: /
 
 ## How to ask a question

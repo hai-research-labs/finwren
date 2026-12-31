@@ -9,6 +9,29 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-30 · The help chat accepted a number from any page, and its button lay on "Ask"
+
+**How it was found.** An audit of release 0.6.0 on staging, with 29 questions to the real model and made-up model answers in the code. No answer
+of the real model was false.
+**Symptoms and causes.**
+- On a phone the page scrolls under the button of the help chat. At some positions the button lay on "Ask", and a tap opened the wrong chat.
+- "Yes, 95% are right [1]" passed the check when the visitor had asked "Is your accuracy 95%?", because numbers of the question counted as
+  supported. A true number with the wrong source passed too, because all sections were compared and not only the cited ones.
+- "Do you know Tesla's net income?" was taken for a question about the product, and "and in 2024?" after a question about Boeing had no company
+  in it. Both belong to the main chat.
+- "What does the Pro plan cost?" got "no clear answer", and some answers spoke of "the help material", which no visitor sees.
+
+**Change.** The button steps aside while it would lie on the middle of a control. Each number has to stand in a section that the answer cites; one that
+only the visitor wrote may be repeated in a sentence that denies it. A follow-up about a company is completed by the rules of the main chat and
+handed over as a full question. The guide names the paid plans that do not exist, and the code replaces "the help material" by "our help page".
+**Effect.** The stricter check was tried on the 162 answers that the real model wrote in four earlier runs: 161 still pass. The other one gave
+right numbers with an incomplete source.
+**Limits.** Code checks sources, numbers and addresses. Whether a sentence without a number is true rests on the rules given to the model, and is
+tested only by reading the answers to `docs/help-questions.tsv`, which now has 57 questions.
+**Tests.** `test_the_button_steps_aside_for_a_control_under_it` (five screen sizes, every scroll position),
+`test_a_number_stands_in_the_section_that_is_cited`, `test_a_polite_question_for_a_figure_goes_to_the_main_chat`,
+`test_a_follow_up_about_a_company_goes_to_the_main_chat_complete`, `test_the_answer_does_not_speak_of_what_the_model_was_given`.
+
 ## 2026-12-30 · The search missed the row of a table that has the very name asked for
 
 **How it was found.** The development questions of release 0.5.10: in 32 of the 196 questions on the management discussion, none of the
