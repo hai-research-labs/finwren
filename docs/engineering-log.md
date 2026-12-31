@@ -9,6 +9,41 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Short questions got the row of another item
+
+**Found.** By an audit of the table reader on staging, before the release: 3,230 short questions, such as "Meta net debt 2024", asked of the reader
+alone. Of 144 figures about 20 were another item. The 196 and 60 development questions had not shown it, because they copy names of rows.
+**Symptoms.** On staging, all without the model:
+
+| Question | Shown | What it is |
+|---|---|---|
+| Meta net debt 2024 | 10,432 million | cash received from new debt |
+| General Mills operating lease liabilities 2022 | $106.7 million | only the part due within a year |
+| Kraft Heinz goodwill impairment 2019 | 9.3% | a line of the table of tax rates |
+| JPMorgan average deposits 2025 | $1,040.8 billion | one segment |
+| JPMorgan payments volume 2025 | 7.0 billion | trillions |
+
+Release 0.5.10 answered the second correctly and declined the others, so this would have made the site worse.
+**Cause.** A question shorter than the name of a row took the shortest row that holds its words, whatever the row says besides. All tables of a report
+counted alike, although the notes have tables on taxes, plans and subsidiaries with the same names.
+**Change.** The reader stays silent, and the model answers as before, in these cases:
+- *Longer names.* The row says more than the question, except for words that change nothing ("company", "cash", "declared") and the company's name.
+- *Notes.* The row stands in the notes to the financial statements. The discussion and the consolidated statements are still read.
+- *Another figure.* A consolidated statement has another figure under a longer form of the name.
+- *Changes.* The row stands under "Changes in operating assets and liabilities" and the question does not ask for a change.
+- *Shares and signs.* The cell is a percentage and the question asks for no rate, or interest income stands there as a deduction.
+- *Units.* A row in trillions gets no other unit, and a number of days gets none.
+
+**Effect.** Worked out from the saved search results and model answers, not a new run of the whole app: management discussion 179 of 196 right
+(183 before this change, 143 without the reader), everyday words 33 of 60 (37, 23), wrong answers shown 6 and 7 as before. Of the 77 other
+questions 67 are read correctly, none wrongly. The questions of the audit that could be repeated give no figure by code any more. A list of about
+60 short questions on the reports of 115 companies was read through, and no wrong row was seen in the last one.
+**Limits.** Fewer questions are answered at once. The words that change nothing were chosen by reading these reports. In the cases above the model
+decides, and it can be wrong too; its answers pass the same checks as before.
+**Tests.** `test_a_longer_name_is_the_item_only_when_the_rest_says_nothing`, `test_a_table_of_the_notes_is_left_to_the_model`,
+`test_another_figure_in_the_statement_leaves_a_doubt`, `test_a_share_is_given_only_to_a_question_that_asks_for_one`,
+`test_how_much_an_item_changed_is_not_the_item`, `test_interest_income_as_a_deduction_is_not_read_as_a_loss`; the visitor tests of the group "table".
+
 ## 2026-12-31 · The table reader changes nothing on FinanceBench
 
 **Measured** with the released model on a laptop and Qdrant, as on the site: 20 of 51 number questions right (run `rag-table-reader`), and all 112

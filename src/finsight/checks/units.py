@@ -251,7 +251,11 @@ def as_printed(answer: str, sources: Sequence[str], question: str = "") -> str:
 
 
 # A number of times or a share, which no "in millions" of the heading is about.
-_PURE = re.compile(r"\b(?:ratio|turnover|multiple)\b| / ", re.IGNORECASE)
+_PURE = re.compile(
+    r"\b(?:ratio|turnover|multiple)\b| / |\bdays (?:sales|payables?|inventory|supply|cash)\b",
+    re.IGNORECASE,
+)
+_TRILLIONS = re.compile(r"\btrillions?\b", re.IGNORECASE)  # not one of SCALES
 _SHARE_OF = re.compile(r"\b(?:percent(?:age)?|margin|rate|yield)\b", re.IGNORECASE)
 _IN_DOLLARS = re.compile(r"\$|\bdollars\b|\bUSD\b", re.IGNORECASE)
 
@@ -263,7 +267,7 @@ def with_unit(label: str, printed: str, passage: str) -> str | None:
         return printed
     if "%" in label:
         return f"{printed}%"
-    if _SHARE_OF.search(label):
+    if _SHARE_OF.search(label) or _TRILLIONS.search(label):
         return None
     if _PURE.search(label):
         return printed

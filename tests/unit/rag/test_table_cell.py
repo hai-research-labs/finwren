@@ -13,8 +13,8 @@ ROOMS = (
 )
 
 
-def passage(text: str, year: int = 2025) -> Passage:
-    return Passage(text, f"ABC 10-K FY{year}, Item 7")
+def passage(text: str, year: int = 2025, item: str = "7") -> Passage:
+    return Passage(text, f"ABC 10-K FY{year}, Item {item}")
 
 
 def printed(question: str, *texts: str, year: int = 2025, report: tuple[str, ...] = ()) -> str:
@@ -156,7 +156,10 @@ def test_a_sum_that_happens_to_fit_does_not_make_a_total(
         (("In millions/3,027 | 1 | 1", "In thousands/3,026,883 | 1 | 1"), "3,027"),
         (("In millions/76.5 | 1 | 1", "In thousands/76,562 | 1 | 1"), "76.5"),  # cut, not rounded
         (("In billions/0.4 | 1 | 1", "In millions/364 | 1 | 1"), "0.4"),
-        (("In millions/22,595 | 1 | 1", "In millions/22.6% | 1 | 1"), "asks"),
+        (
+            ("In millions/22,595 | 1 | 1", "In millions/22.6% | 1 | 1"),
+            "",
+        ),  # nobody asked for a share
         (("In millions/10 | 1 | 1", "In millions/9,974 | 1 | 1"), "asks"),
         (("In millions/2 | 1 | 1", "In thousands/1 | 1 | 1"), "asks"),
         # Nothing names the unit, and "63" is too short to know that it is 63,310: the model reads.
@@ -199,3 +202,83 @@ def test_a_table_that_the_question_names_has_to_be_the_one_that_is_read() -> Non
 def test_average_shares_are_read_with_or_without_weighted() -> None:
     table = "2025 | 2024\nAverage shares outstanding, diluted | 4,350 | 4,340"
     assert printed("weighted average diluted shares outstanding 2025", table) == "4,350"
+
+
+@pytest.mark.parametrize(
+    ("question", "row", "figure"),
+    [
+        # What the question leaves out does not change the item.
+        ("restaurant margin 2025", "Company restaurant margin", "1,235"),
+        ("dividends per share 2025", "Cash dividends declared per common share", "1,235"),
+        # It is another item, found with real reports.
+        ("operating lease liabilities 2025", "Current portion of operating lease liabilities", ""),
+        ("net debt 2025", "Proceeds from issuance of debt, net", ""),
+        ("net debt 2025", "Net amortization of debt discount", ""),
+        ("short-term investments 2025", "Purchases of short-term investments", ""),
+    ],
+)
+def test_a_longer_name_is_the_item_only_when_the_rest_says_nothing(
+    question: str, row: str, figure: str
+) -> None:
+    assert printed(question, f"{HEAD}{row} | 1,235 | 1,144 | 1,049") == figure
+
+
+def test_a_row_may_have_the_name_of_the_company_that_the_question_lost() -> None:
+    table = [passage(f"{HEAD}Regeneron share of profits | 1,347 | 1,144 | 1,049")]
+    found = find_cell("share of profits 2025", 2025, table, company="REGENERON PHARMACEUTICALS")
+    assert isinstance(found, Cell) and found.printed == "1,347"
+    assert find_cell("share of profits 2025", 2025, table, company="ABC INC") is None
+
+
+@pytest.mark.parametrize(
+    ("item", "title", "figure"),
+    [
+        ("7", "", "67"),
+        ("1", "", "67"),
+        ("8", "Note 9. Income taxes", ""),
+        ("8", "The following is included in the consolidated statements of income:", ""),
+        ("15", "Deferred tax assets", ""),  # some reports have their statements and notes here
+        ("16", "Deferred tax assets", ""),
+        ("8", "ABC INC\nCONSOLIDATED STATEMENTS OF CASH FLOWS", "67"),
+        ("15", "Consolidated Balance Sheets", "67"),
+    ],
+)
+def test_a_table_of_the_notes_is_left_to_the_model(item: str, title: str, figure: str) -> None:
+    text = f"{title}\n{HEAD}Depreciation and amortization | 67 | 65 | 60"
+    found = find_cell("depreciation and amortization 2025", 2025, [passage(text, item=item)])
+    assert (found.printed if isinstance(found, Cell) else "") == figure
+
+
+def test_another_figure_in_the_statement_leaves_a_doubt() -> None:
+    discussion = passage(f"{HEAD}Depreciation and amortization | 67 | 65 | 60")
+    statement = "Consolidated Statements of Cash Flows\n" + HEAD
+    row = "Depreciation and amortization expense"
+    for figure, answer in (("856", ""), ("67", "67")):
+        report = [discussion, passage(f"{statement}{row} | {figure} | 815 | 786", item="8")]
+        found = find_cell("depreciation and amortization 2025", 2025, [discussion], report)
+        assert (found.printed if isinstance(found, Cell) else "") == answer
+
+
+def test_a_share_is_given_only_to_a_question_that_asks_for_one() -> None:
+    table = f"{HEAD}Goodwill impairment | 9.3% | 1.0% | 2.0%\nTax rate, reported | 14% | 15% | 16%"
+    assert printed("goodwill impairment 2025", table) == ""
+    assert printed("goodwill impairment percent 2025", table) == ""  # the row does not say it
+    assert printed("reported tax rate 2025", table) == "14%"
+
+
+def test_how_much_an_item_changed_is_not_the_item() -> None:
+    flows = (
+        f"Consolidated Statements of Cash Flows\n{HEAD}Net income | 9,000 | 8,000 | 7,000\n"
+        "Changes in operating assets and liabilities:\nDeferred revenue | 1,202 | 900 | 800\n"
+        "Net cash provided by operating activities | 9,500 | 8,500 | 7,500\n"
+        "Purchases of marketable securities | 100 | 200 | 300"
+    )
+    assert printed("deferred revenue 2025", flows) == ""
+    assert printed("purchases of marketable securities 2025", flows) == "100"  # after the changes
+
+
+def test_interest_income_as_a_deduction_is_not_read_as_a_loss() -> None:
+    deducted, earned = (f"{HEAD}Interest income | {x} | 1 | 1" for x in ("(490)", "490"))
+    assert printed("interest income 2025", deducted) == ""
+    assert printed("interest income 2025", earned) == "490"
+    assert printed("interest income 2025", earned, report=(earned, deducted)) == ""

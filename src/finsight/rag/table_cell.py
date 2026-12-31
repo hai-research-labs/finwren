@@ -63,6 +63,32 @@ _TABLE = re.compile(r"[\"\u201d]\s+(?:as part of|under|in the)\b.*", re.IGNORECA
 _NOTE_NUMBER = re.compile(r"(?<=[a-z)])\d{1,2}$")  # "Operating expense ratio4"
 _FOOTNOTES = re.compile(r"(?:\s*(?:\(\w\)|\[\w\]))+$")  # "Free cash flow (3)", "speed [a]"
 _SAID_OR_NOT = frozenset({"weighted"})  # "weighted average shares": some reports leave it out
+# A shorter question means a longer name only when these are the words it leaves out: "restaurant
+# margin" is "Company restaurant margin", but "net debt" is not "Proceeds from debt, net".
+_LEFT_OUT = frozenset(
+    ("&", "cash", "certain", "common", "company", "consolidated", "declared", "instrument")
+)
+# A share is given only to a question that asks for one: "Goodwill impairment | 9.3%" is a line
+# of a table of tax rates.
+_ASKS_SHARE = re.compile(
+    r"%|\b(?:percent(?:age)?|rate|ratio|margin|yield|return)s?\b", re.IGNORECASE
+)
+# The notes to the statements have tables on taxes, plans and subsidiaries, where "Depreciation
+# and amortization" is a deferred tax. The other parts of a report, and the consolidated
+# statements themselves, are about the company. Some reports have their notes in Item 15 or 16.
+_NOTES = re.compile(r", Item (?:8|15|16)\b")
+_STATEMENT = re.compile(
+    r"^(?!.*\b(?:the|with|on|in|notes?) consolidated)(?:.{0,40} )?"
+    r"consolidated (?:balance sheets?|statements? of [a-z])",
+    re.IGNORECASE | re.MULTILINE,
+)
+_EARNED = re.compile(r"\binterest (?:and dividend )?income\b(?!.*expense)", re.IGNORECASE)
+_CHANGES = re.compile(
+    r"^(?:net )?(?:changes?|\(?increase|\(?decrease)[^|\n]*\b(?:assets|liabilities|capital)\b.*?"
+    r"(?=^(?:net )?cash |\Z)",
+    re.IGNORECASE | re.MULTILINE | re.DOTALL,
+)
+_LOOK_FOR_TITLE = 200  # characters at the top of a passage
 _TITLE_LENGTH = 120
 _FEWEST_WORDS = 2  # "Total" and "Sales" alone name rows in many tables
 _DIGITS = 3  # "3,027" is 3,026,883 rounded; "10" can be anything
@@ -79,13 +105,23 @@ def _kinds(text: str) -> frozenset[str]:
     return frozenset(_SAME_KIND.get(w, w.removesuffix("s")) for w in stems)
 
 
+def _changes(passage: str) -> frozenset[str]:
+    """The rows of a statement of cash flows that say by how much an item changed: "Deferred
+    revenue" under "Changes in operating assets and liabilities"."""
+    block = _CHANGES.search(passage)
+    return (
+        frozenset(x.split("|")[0].strip() for x in block[0].split("\n")) if block else frozenset()
+    )
+
+
 @lru_cache(maxsize=8192)
 def _named_rows(passage: str) -> tuple[tuple[Words, frozenset[str], Row], ...]:
-    found = []
+    found, changes = [], _changes(passage)
     for row in rows(passage):
         label = _without_note(row.label)
         if words := name_words(label) - _SAID_OR_NOT:
-            found.append((words, _kinds(label), row))
+            kinds = _kinds(label) | ({"chang"} if row.label in changes else frozenset())
+            found.append((words, kinds, row))
     return tuple(found)
 
 
@@ -133,17 +169,30 @@ class _Found:
         return Cell(_without_note(self.row.label), year, printed, self.source)
 
 
+def _is_statement(text: Text) -> bool:
+    return _STATEMENT.search(text.text[:_LOOK_FOR_TITLE]) is not None
+
+
+def _of_the_company(text: Text) -> bool:
+    return _NOTES.search(text.source) is None or _is_statement(text)
+
+
 def _found(texts: Iterable[Text]) -> list[_Found]:
     return [_Found(*named, source=text) for text in texts for named in _named_rows(text.text)]
 
 
 def find_cell(
-    question: str, year: int, passages: Sequence[Text], report: Sequence[Text] = ()
+    question: str,
+    year: int,
+    passages: Sequence[Text],
+    report: Sequence[Text] = (),
+    company: str = "",
 ) -> Cell | SameName | None:
     """The one figure that the tables give for the item and year asked; None when in doubt.
 
-    `question` without the name of the company. `passages`: what the search found. `report`:
-    every passage of the report, where other rows can have the same name."""
+    `question` without the name of the `company`, which a row can have: "Agency gross bookings"
+    of Booking. `passages`: what the search found. `report`: every passage of the report, where
+    other rows can have the same name."""
     if _NOT_A_CELL.search(question):
         return None
     item = YEAR.sub(" ", _TABLE.sub("", question))
@@ -158,8 +207,12 @@ def find_cell(
     named = [r for r in here if r.words <= asked and len(r.words) >= _FEWEST_WORDS]
     size = max((len(r.words) for r in named), default=0)
     if not named:
+        harmless = _LEFT_OUT | name_words(company)
         named = [r for r in here if asked < r.words]
         size = min((len(r.words) for r in named), default=0)
+        named = [r for r in named if len(r.words) == size]
+        if any(r.words - asked - harmless for r in named):
+            return None
     # A word of the question that names other rows of the report is part of the item.
     known = frozenset(w for r in (*here, *everywhere) for w in r.words)
     known |= frozenset(w for text in (*passages, *report) for w in _title_words(text.text))
@@ -168,12 +221,15 @@ def find_cell(
         for r in named
         if len(r.words) == size and r.kinds == kinds and not (asked - r.words) & known
     ]
-    given = [r for r in named if r.cell(year).printed]
-    if not given or len({r.words for r in named}) > 1:
+    if len({r.words for r in named}) > 1:
         return None
-    same = [r for r in everywhere if r.words == named[0].words and r.kinds == kinds]
+    given = [r for r in named if r.cell(year).printed and _of_the_company(r.source)]
+    if not given:
+        return None
+    printed = [r for r in everywhere if r.cell(year).printed and _of_the_company(r.source)]
+    same = [r for r in printed if r.words == named[0].words and r.kinds == kinds]
     different = given[:1]
-    for other in (*given[1:], *(r for r in same if r.cell(year).printed)):
+    for other in (*given[1:], *same):
         known_as = [_same_amount(other.cell(year), r.cell(year)) for r in different]
         if True in known_as:
             continue
@@ -181,8 +237,16 @@ def find_cell(
             return None
         different.append(other)
     cell = different[0].cell(year)
+    if cell.printed.startswith("-") and _EARNED.search(cell.label):
+        return None  # a deduction from the interest paid, not a loss
+    if any(r.cell(year).printed.endswith("%") for r in different) and not _ASKS_SHARE.search(item):
+        return None
     if len(different) == 1:
-        return cell
+        # "Depreciation and amortization" of a reconciliation, while the statement of cash flows
+        # has another figure for "Depreciation and amortization expense".
+        longer = [r for r in printed if named[0].words < r.words and _is_statement(r.source)]
+        fits = [_same_amount(r.cell(year), cell) for r in longer if asked <= r.words]
+        return None if fits and all(fit is False for fit in fits) else cell
     if asked - named[0].words:  # more was said, perhaps the part of the company
         return None
     if whole := _whole(different, year):
@@ -239,6 +303,8 @@ def _same_amount(one: Cell, other: Cell) -> bool | None:
     small, large = _amount(a.printed), _amount(b.printed)
     if small == large:
         return True
+    if small == -large:  # interest earned, and the same amount as a deduction from interest paid
+        return None
     if ("%" in a.printed) != ("%" in b.printed):
         return False
     # Some reports cut the last digits off instead of rounding them: 76,562 and "76.5".
