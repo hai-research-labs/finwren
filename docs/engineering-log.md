@@ -9,6 +9,20 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Net sales answered with the total that includes membership fees
+
+**Found by.** An audit of 0.6.0 on staging: "Costco net sales 2021" was answered with $195,929 million and the label "SEC verified". The report gives
+net sales of $192,052 million; $195,929 million is the total revenue with $3,877 million of membership fees. Live 0.5.10 did the same.
+**Cause.** "Net sales" and "total revenue" are one item in the app, which is right for most companies. Where a company files both amounts, as Walmart
+does, the report is read instead. Costco files only the total without a mark for a part, so nothing showed that there are two amounts.
+**Change.** For a question that says net sales, the statement of income in the library is looked at first. When it has a row "Net sales" and a larger
+"Total revenue", the row is the answer, with its passage as the source. Of the 34 companies in the library this holds for Costco and Walmart. The figure
+is labelled "SEC verified" only when the company filed it as well. A table over several years keeps the total and names the net sales beside it, and a
+growth rate worked out from totals is called growth of total revenue. "Revenue" and "sales" still mean the total.
+**Limits.** A report that is not in the library cannot show the difference; the answer then says "total revenue".
+**Tests.** `test_net_sales_beside_a_larger_total`, `test_net_sales_are_not_the_total_with_membership_fees` (page address and MCP, with the passages in
+memory and in Qdrant), and three questions as a visitor.
+
 ## 2026-12-31 · A good release was rolled back by its own check
 
 **Symptom.** The deployment of the entry below started on staging, answered with the right figure, and was rolled back: "answer has no citation".

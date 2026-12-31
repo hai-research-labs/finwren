@@ -56,6 +56,7 @@ from finsight.schemas import (
 
 if TYPE_CHECKING:
     from finsight.rag.directory import ListedCompanies
+    from finsight.rag.table_cell import Cell
     from finsight.sec.asked import Asked
     from finsight.sec.documents import Documents
     from finsight.sec.parts import PartsLookup
@@ -529,6 +530,8 @@ class AnswerService:
             else:
                 step("search", "Searching the report")
                 passages = self.retriever.retrieve(req.question, req.filters)
+                if not passages and (row := self._net_sales_asked(req)):  # in a later report
+                    passages = [Passage(row.passage.text, row.passage.source)]
                 reports = sorted({p.source.split(",")[0] for p in passages})
                 t.detail = (
                     f"{len(passages)} passages from {', '.join(reports)}"
@@ -663,7 +666,7 @@ class AnswerService:
         elif out.ok and self._can_ask_sec(req):
             check = self._cross_check(req, text, tracer)
             sec_reached = check.sec_reached
-            if check.message is not None:
+            if check.message is not None and not (read is not None and read.apart):
                 message, out = check.message, Verdict(False, Reason.XBRL_MISMATCH)
             elif check.verified:
                 verification = "sec_verified"
@@ -752,18 +755,19 @@ class AnswerService:
         if not years and req.filters is not None and req.filters.year is not None:
             years = {req.filters.year}
         reports = {(p.source.split(" ")[0], report_year(p.source)) for p in passages}
+        apart = self._net_sales_asked(req)
+        if apart is not None:
+            reports = {(apart.passage.source.split(" ")[0], report_year(apart.passage.source))}
         if not (self.table_reader and question and index and len(years) == len(reports) == 1):
             return None
         ticker, held = reports.pop()
         if held is None:  # pasted text
             return None
         company = index.companies.get(ticker, "")
-        if (
-            find_cell(question, max(years), passages, company=company) is None
-        ):  # the whole report takes longer
-            return None
+        if apart is None and find_cell(question, max(years), passages, company=company) is None:
+            return None  # the whole report takes longer
         report = [Passage(c.text, c.label) for c in index.report(ticker, held)]
-        found = find_cell(question, max(years), passages, report, company)
+        found = apart or find_cell(question, max(years), passages, report, company)
         standard = asked_item(req.question, ticker, index.companies)
         if isinstance(found, SameName) and standard is None:
             with tracer.step("table") as t:
@@ -790,8 +794,9 @@ class AnswerService:
         if fine and self._can_ask_sec(req):
             check = self._cross_check(req, checked, Tracer(req.question))
             # A standard item, such as net income, has to be the one that the company filed.
-            fine = check.message is None and (standard is None or check.verified)
-        elif standard is not None:
+            verified = check.message is None and (standard is None or check.verified)
+            fine = verified or apart is not None
+        elif standard is not None and apart is None:
             fine = False
         if not fine or misplaced(checked, sources, [p.source for p in given], req.question):
             return None
@@ -799,7 +804,39 @@ class AnswerService:
             t.detail = f'Read from the row "{found.label}", column {found.year}'
             if amount is None:
                 t.detail += "; its unit is not certain, so the model is asked too"
-        return TableRead(text, given, found.printed, unit_known=amount is not None)
+        return TableRead(text, given, found.printed, amount is not None, apart is not None)
+
+    def _net_sales_asked(self, req: AskRequest) -> Cell | None:
+        """`_net_sales_apart`, for a question about the net sales of one company and year."""
+        from finsight.sec.asked import asked_item
+        from finsight.sec.years import years_in
+
+        years = years_in(req.question)
+        if not years and req.filters is not None and req.filters.year is not None:
+            years = {req.filters.year}
+        if self.series is None or req.context or len(years) != 1:
+            return None
+        company = self.series.company(req.question, req.filters.ticker if req.filters else None)
+        asked = asked_item(req.question, company[0], dict([company])) if company else None
+        if company is None or asked is None or asked.key != "revenue":
+            return None
+        return self._net_sales_apart(req.question, company[0], max(years))
+
+    def _net_sales_apart(self, question: str, ticker: str, year: int) -> Cell | None:
+        """The row "Net sales" of a report that is held, when the question says net sales and
+        the report also has a larger total revenue. The SEC's data can hold only the total."""
+        from finsight.rag.table_cell import net_sales_apart
+
+        index = getattr(self.retriever, "index", None)
+        held = self.series.years() if self.series and self.series.years else {}
+        if index is None or not _NET_SALES.search(question):
+            return None
+        # The first report with this year comes first: a statement of income has three years.
+        for report in sorted(y for y in held.get(ticker, ()) if year <= y <= year + 2):
+            texts = [Passage(c.text, c.label) for c in index.report(ticker, report)]
+            if cell := net_sales_apart(texts, year):
+                return cell
+        return None
 
     def _from_sec_data(
         self, req: AskRequest, tracer: Tracer, step: Callable[[str, str], None]
@@ -825,14 +862,32 @@ class AnswerService:
             t.attributes["input.value"] = req.question
             try:
                 if table is not None:
+                    apart = {
+                        y: self._net_sales_apart(req.question, table.ticker, y)
+                        for y in table.years
+                        if table.metric_key == "revenue"
+                    }
+                    if len(table.years) == 1 and any(apart.values()):
+                        t.ok = False
+                        t.detail = "The report gives net sales beside a larger total; reading it"
+                        return None
                     info = self.series.fetch(table)
                     if info is None:
                         t.ok = False
                         t.detail = f"Not one certain figure of {table.ticker}; reading the report"
                         return None
+                    for p in info.points:
+                        if p.known and (cell := apart.get(p.fiscal_year)):
+                            net = with_unit(cell.label, cell.printed, cell.passage.text)
+                            p.note = f"net sales alone: {net or cell.printed}"
                     label = table.metric.label
                 else:
                     assert formula is not None
+                    years = {y for key, y in formula.needs if key == "revenue"}
+                    if any(self._net_sales_apart(req.question, formula.ticker, y) for y in years):
+                        # Worked out from the totals, so it is not called net sales.
+                        named = _NET_SALES.sub("total revenue", formula.label)
+                        query = formula = replace(formula, label=named)
                     label = formula.label
                     result, cik, source_url = self.series.calculate(formula)
                     if result is None:
@@ -1193,6 +1248,9 @@ class AnswerService:
         return SecCheck()
 
 
+_NET_SALES = re.compile(r"\bnet sales\b", re.IGNORECASE)
+
+
 @dataclass(frozen=True)
 class TableRead:
     """What the code read in a table, as an answer, and the passages with that table."""
@@ -1201,6 +1259,7 @@ class TableRead:
     passages: list[Passage]
     printed: str
     unit_known: bool
+    apart: bool = False  # net sales beside a larger total, which is all that the SEC data holds
 
     def agrees(self, written: str, sources: Sequence[str]) -> bool:
         """The model gives the same figure, with its sign, and the checks let it pass."""

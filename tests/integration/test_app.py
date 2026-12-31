@@ -21,8 +21,10 @@ from finsight.config import Settings
 from finsight.llm import FakeLLM
 from finsight.ops.storage import Store
 from finsight.prompts import Message
-from tests.helpers import ModelServer, load_script
-from tests.integration.conftest import Start, read_the_passage
+from finsight.rag.index import Chunk, HybridIndex
+from tests.helpers import HashEmbedder, ModelServer, load_script
+from tests.integration import sec_site
+from tests.integration.conftest import PASSAGES, Start, read_the_passage
 from tests.integration.sec_site import SecSite
 
 NET_SALES = "What was Apple's total net sales in fiscal 2023?"
@@ -698,6 +700,43 @@ def test_the_check_after_a_release_accepts_a_good_site(
     assert "SEC figures" in ways[1] and "table" in ways[2] and "model" in ways[3]
     sec.down = True  # the figure is then read from the report
     assert script.check_answers("")
+
+
+def test_net_sales_are_not_the_total_with_membership_fees(
+    start: Start, settings: Settings, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The SEC's data can hold only the total, while the report prints both."""
+    monkeypatch.setitem(sec_site.TICKERS, "COST", (909832, "COSTCO WHOLESALE CORP /NEW"))
+    monkeypatch.setitem(sec_site.YEAR_END, "COST", "12-31")
+    figures = {"Revenues": {2020: 166_761, 2021: 195_929}, "NetIncomeLoss": {2021: 5_007}}
+    monkeypatch.setitem(sec_site.FIGURES, "COST", figures)
+    statement = (
+        "CONSOLIDATED STATEMENTS OF INCOME (amounts in millions)\n2021 | 2020\n"
+        "Net sales | $ 192,052 | $ 163,220\nMembership fees | 3,877 | 3,541\n"
+        "Total revenue | 195,929 | 166,761"
+    )
+    costco = Chunk(
+        "c1", "COST", "COSTCO WHOLESALE CORP /NEW", 2021, "Item 8. Financial Statements", statement
+    )
+    HybridIndex.build([*PASSAGES, costco], HashEmbedder()).save(settings.library_dir)
+    client = start(refuses)
+    for year, figure in ((2021, "192,052"), (2020, "163,220")):
+        for result in (
+            ask(client, f"Costco net sales {year}"),
+            ask(client, "What were net sales?", filters={"ticker": "COST", "year": year}),
+            by_mcp(client, "ask_10k", question=f"What were Costco's net sales in {year}?"),
+        ):
+            assert f"Net sales, fiscal year {year}: ${figure} million" in result["answer"]
+            assert result["verification"] == "in_source"  # the SEC's data has no such figure
+            assert statement in result["citations"][0]["text"]
+    for question in ("Costco revenue 2021", "how much did costco make in sales in 2021"):
+        total = ask(client, question)
+        assert "Total revenue" in total["answer"] and "$195,929 million" in total["answer"]
+        assert total["verification"] == "sec_verified" and "net sales" not in total["answer"]
+    both = ask(client, "Costco net sales from 2020 to 2021")["answer"]
+    assert "$195,929 million (net sales alone: $192,052 million)" in both
+    growth = ask(client, "Costco net sales growth 2021")["answer"]
+    assert growth.startswith("Total revenue growth") and "17.5%" in growth
 
 
 # ---- what is counted, and whose it is -----------------------------------------------------

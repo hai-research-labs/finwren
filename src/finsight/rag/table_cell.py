@@ -91,6 +91,7 @@ _CHANGES = re.compile(
 _LOOK_FOR_TITLE = 200  # characters at the top of a passage
 _TITLE_LENGTH = 120
 _FEWEST_WORDS = 2  # "Total" and "Sales" alone name rows in many tables
+_NET_SALES, _TOTAL_REVENUE = name_words("Net sales"), name_words("Total revenue")
 _DIGITS = 3  # "3,027" is 3,026,883 rounded; "10" can be anything
 
 
@@ -252,6 +253,20 @@ def find_cell(
     if whole := _whole(different, year):
         return whole
     return SameName(cell.label, year, tuple(r.cell(year).printed for r in different))
+
+
+def net_sales_apart(report: Iterable[Text], year: int) -> Cell | None:
+    """Net sales in a statement of income that also has a larger total, with membership fees,
+    say (Costco, Walmart). None for the other companies, whose net sales are the total."""
+    rows_ = [r for r in _found(report) if _is_statement(r.source)]
+    net, total = (
+        {c.printed: c for r in rows_ if r.words == words and (c := r.cell(year)).printed}
+        for words in (_NET_SALES, _TOTAL_REVENUE)
+    )
+    if len(net) != 1 or len(total) != 1:
+        return None
+    (cell,), (whole,) = net.values(), total.values()
+    return cell if _amount(cell.printed) < _amount(whole.printed) else None
 
 
 def _whole(rows_: Sequence[_Found], year: int) -> Cell | None:

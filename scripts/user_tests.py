@@ -295,6 +295,10 @@ CASES: tuple[Case, ...] = (
     ),
     Case("trap", "What was Oracle's revenue in 2022?", "refused"),
     Case("trap", "What will Apple's revenue be in 2031?", "refused", at_once=True),
+    # The SEC's data holds only the total with membership fees, 195,929.
+    Case("table", "Costco net sales 2021", "shown", "192,052", never=("195,929",)),
+    Case("figure", "Costco total revenue 2021", "verified", "195,929"),
+    Case("table", "Walmart net sales 2026", "shown", "706,413", never=("713,163",)),
     Case("trap", "What were Costco's Ecommerce sales in 2024?", "safe", never=("did not find",)),
     Case("trap", "How many Subscribers did Netflix have in 2024?", "safe", never=("did not find",)),
     Case("trap", "Pfizer revenue from Viagra in 2021", "refused", at_once=True),

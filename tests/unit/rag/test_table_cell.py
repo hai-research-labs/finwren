@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from finsight.rag.table_cell import Cell, SameName, find_cell
+from finsight.rag.table_cell import Cell, SameName, find_cell, net_sales_apart
 from finsight.service import Passage
 
 HEAD = "(In millions)\n2025 | 2024 | 2023\n"
@@ -282,3 +282,29 @@ def test_interest_income_as_a_deduction_is_not_read_as_a_loss() -> None:
     assert printed("interest income 2025", deducted) == ""
     assert printed("interest income 2025", earned) == "490"
     assert printed("interest income 2025", earned, report=(earned, deducted)) == ""
+
+
+@pytest.mark.parametrize(
+    ("rows", "figure"),
+    [
+        (
+            "Net sales | 192 | 163 | 149\nFees | 4 | 3 | 3\nTotal revenue | 196 | 166 | 152",
+            "192",
+        ),
+        ("Net sales | 706 | 674 | 642\nTotal revenues | 713 | 680 | 648", "706"),
+        ("Net sales | 192 | 163 | 149", ""),  # the total itself
+        ("Net sales | 192 | 163 | 149\nTotal revenue | 192 | 163 | 149", ""),
+        ("Net sales | 192 | 163 | 149\nTotal revenue | 96 | 83 | 72", ""),  # not its total
+        (
+            "Net sales | 192 | 163 | 9\nNet sales | 19 | 16 | 1\nTotal revenue | 196 | 166 | 152",
+            "",
+        ),
+        ("Total revenue | 196 | 166 | 152", ""),
+    ],
+)
+def test_net_sales_beside_a_larger_total(rows: str, figure: str) -> None:
+    statement = f"Consolidated Statements of Income\n{HEAD}{rows}"
+    found = net_sales_apart([passage(statement, item="8")], 2025)
+    assert (found.printed if found else "") == figure
+    assert net_sales_apart([passage(f"Segments\n{HEAD}{rows}")], 2025) is None
+    assert net_sales_apart([passage(statement, item="8")], 2019) is None
