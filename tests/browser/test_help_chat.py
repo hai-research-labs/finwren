@@ -21,8 +21,15 @@ FREE = {
 
 
 def open_help(page: Page) -> None:
-    if page.locator(".help-open.aside").count():  # a phone, with "Ask" under the button
-        page.evaluate("scrollTo(0, document.body.scrollHeight)")
+    # On a phone "Ask" can lie under the button, also a moment later, when an answer has moved
+    # the page. The button is then away, and a visitor scrolls.
+    page.wait_for_function(
+        """() => {
+          const button = document.querySelector(".help-open");
+          if (button.classList.contains("aside")) scrollTo(0, document.body.scrollHeight);
+          return getComputedStyle(button).visibility === "visible";
+        }"""
+    )
     page.get_by_role("button", name="Wren Bot: help").click()
 
 

@@ -104,6 +104,55 @@ def test_the_contents_of_the_development_page_lead_to_their_part(page: Page, sit
         expect(page.locator(link.get_attribute("href") or "")).to_have_count(1)
 
 
+def test_only_the_current_phase_is_open_and_the_others_open_with_the_keyboard(
+    page: Page, site: Site
+) -> None:
+    page.goto(f"{site.url}/development")
+    phases = page.locator("details.phase")
+    assert phases.count() >= 4
+    expect(page.locator("details.phase[open]")).to_have_count(1)
+    expect(page.locator("details.phase[open] .now")).to_have_text("current")
+    for phase in phases.all():
+        steps = phase.locator(".timeline > li").count()
+        assert re.search(rf"\b{steps} steps?$", phase.locator("summary").inner_text().strip())
+    first = phases.first
+    expect(first.locator("h3").first).to_be_hidden()
+    first.locator("summary").focus()
+    page.keyboard.press("Enter")
+    expect(first.locator("h3").first).to_be_visible()
+
+
+def test_the_results_of_each_release_agree_with_their_arrows(page: Page, site: Site) -> None:
+    """A wrong arrow or a missing reason would hide a drop."""
+    page.goto(f"{site.url}/performance")
+    row = page.locator("tr", has_text="FinanceBench, 51 numeric questions, search included")
+    current = re.search(r"(\d+) correct", row.inner_text())
+    page.goto(f"{site.url}/development")
+    last: dict[int, int] = {}
+    rows = page.locator(".releases tr").all()[1:]
+    assert len(rows) >= 9
+    for line in rows:
+        cells = [cell.inner_text().strip() for cell in line.locator("td").all()]
+        assert len(cells) == 4
+        assert cells[3].endswith((".", ")."))
+        assert re.search(r"\d", cells[1] + cells[2])
+        for column, most in ((1, 51), (2, 502)):
+            found = re.fullmatch(r"(\d+)(?:\s*([\u25b2\u25bc=])\s*(\d*))?", cells[column])
+            if not found:
+                assert cells[column] == "\u2013"
+                continue
+            score, change = int(found[1]), 0
+            assert score <= most
+            if column in last:
+                change = score - last[column]
+                assert found[2] == ("=" if not change else "\u25b2" if change > 0 else "\u25bc")
+                assert int(found[3] or 0) == abs(change)
+            else:
+                assert found[2] is None
+            last[column] = score
+    assert current and last[1] == int(current[1])
+
+
 @pytest.mark.parametrize("path", PAGES[1:])
 def test_the_first_line_keeps_a_distance_from_the_menu(page: Page, site: Site, path: str) -> None:
     page.goto(f"{site.url}{path}")

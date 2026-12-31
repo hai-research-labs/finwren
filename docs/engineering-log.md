@@ -9,6 +9,27 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · A test of the help chat failed now and then on the phone size
+
+**Found.** `test_the_help_chat_works_with_the_keyboard_and_without_storage` failed in 4 of 9 runs in a row. The product was right.
+**Cause.** The test looked once whether the button had stepped aside for "Ask", and scrolled only then. When the answer moved the page a moment
+later, the button left after the look, and the test waited for it without scrolling.
+**Change.** The helper `open_help` scrolls whenever the button is away, until it is back. 12 of 12 runs pass.
+
+## 2026-12-31 · Nobody could see from the pages whether a release was better
+
+**Found.** The owner asked whether release 0.5.10 had moved the test scores, and later whether the project was making progress.
+**Symptom.** The scores stood in this log, in the README and in release notes, each beside one change. The Development page listed 16 steps
+one after the other, and its "Next" list still announced the help chat, which exists.
+**Change.** The timeline is grouped by phase and only the current one is open. A table gives the results of each measured release, with the
+change and the reason, also where a score fell. The steps on wording, row names, the table reader and the help chat are added.
+**Which run belongs to which release.** FinanceBench: `rag-xbrl` (0.5.0), `rag-xbrl-label` (0.5.1), `rag-search-v3` (0.5.3), `rag-qdrant-fixed`
+(0.5.8), `rag-release-0510`, `rag-search-rows` (next). Development questions: `a1-baseline` (0.5.6), `a1-headings-before` (0.5.7, with the fix of
+issue #132), `a1-part-figures` (0.5.8, before its last corrections), `a1-release-0510`, `a1-table-reader` (next). 0.4.0 is the first run of the
+fine-tuned model with the search.
+**Limits.** Early releases have no full measurement. The development questions are read to find faults, so their score flatters the changes.
+**Tests.** `test_only_the_current_phase_is_open_and_the_others_open_with_the_keyboard`, `test_the_results_of_each_release_agree_with_their_arrows`.
+
 ## 2026-12-31 · A company was not known when its name was typed with the apostrophe
 
 **How it was found.** Seven of the 23 everyday questions that failed after the change below ask about O'Reilly, and none of them was understood.

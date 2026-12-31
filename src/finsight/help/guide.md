@@ -75,7 +75,7 @@ Link: {{repo_url}}
 Link: /development
 
 ## How it was built
-The Development page tells the story step by step: a first version with a baseline, fine-tunes that failed and why, the choice of the base model by measurement, targeted training on a laptop, the calculator, the search, the checks against SEC data, and the delivery to the server. The engineering log on GitHub describes every problem with its cause and its test.
+The Development page tells the story step by step: a first version with a baseline, fine-tunes that failed and why, the choice of the base model by measurement, targeted training on a laptop, the calculator, the search, the checks against SEC data, and the delivery to the server. A table gives the test results of each release, also where a score fell, with the reason. The engineering log on GitHub describes every problem with its cause and its test.
 Link: /development
 
 ## How a new version is released, and what happens if it is broken
