@@ -232,10 +232,16 @@ def test_the_misspelt_rest_of_a_name_is_corrected(question: str, expected: str) 
             "What was Coca-Cola's average diluted shares outstanding in 2022?",
             "What was Coca-Cola's weighted average diluted shares outstanding in 2022?",
         ),
-        ("nike avg basic shares FY22", "nike weighted average basic shares FY22"),
+        # Without "outstanding" the model divided the net income by them: 2.19 million.
+        (
+            "Coca-Cola average diluted shares 2022",
+            "Coca-Cola weighted average diluted shares outstanding 2022",
+        ),
+        ("ko avg diluted share count 2022", "ko weighted average diluted shares outstanding 2022"),
+        ("nike avg basic shares FY22", "nike weighted average basic shares outstanding FY22"),
         (
             "KO average number of common shares 2022",
-            "KO weighted average number of common shares 2022",
+            "KO weighted average number of common shares outstanding 2022",
         ),
         *(
             (same, same)

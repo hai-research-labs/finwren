@@ -9,6 +9,112 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Figures that happened to add up were taken for a total
+
+**How it was found.** An outside review of `rag/table_cell.py` named two risks: a total was recognized by its sum alone, and two figures were
+compared in thousands and millions without looking at their units. Both were tried on every row of 115 reports whose name stands there more than
+once with different figures (8,168 cases of a row and a year).
+**Symptoms.** "JPMorgan's North America in 2023" gave 489,806 million, one of seven figures of seven tables, whose sum is 0.4% off by chance.
+Emerson's "earnings from continuing operations 2024" gave 1,624, although the report also has 1,611. "10 million" and "9,974 million" counted as one
+figure, and so did "22,595" and "22.6%". Ulta's 2,192,556 repurchased shares got the unit "$ million" from the heading "Dollars in millions", and
+Walmart's 10,955 stores the unit "million". None of this was released.
+**Cause.** A sum within 1% was enough. With many rows of one name, some sums fit by chance.
+**Change.**
+- *Total.* The parts have to add up within 1% in every year that all of the rows give. When there is only one such year, they have to add up without
+  any difference beyond rounding. Figures in different units are never added.
+- *Same figure.* A share is no amount, and known units have to agree. Where a unit is not known, a figure of one or two digits is too short to tell, so
+  the model reads the passages.
+- *Units.* A company has fewer than 100 billion shares and 100 million shops or employees, so a heading that says more is about other rows. A row named
+  "shares repurchased" gets no "$" from a heading alone: Boeing means dollars with that name, and Ulta shares.
+
+**Effect.** In 417 of the cases the app gave one figure. 377 stay as they were, or lose only a wrong unit. In 35 the app now asks which part is meant, and in
+5 the model reads the passages. Some of the 35 totals were right, such as Tesla's cost of revenues, where another row of the same name does not fit.
+No other figure is given in any case. American Express's billed business is still read correctly. The saved answers to the 196 and the 60 development questions stay at 183 and 37 right.
+**Limits.** The rules were corrected while looking at these reports. Parts that add up in every year are still no proof that they are parts.
+**Tests.** `test_a_sum_that_happens_to_fit_does_not_make_a_total`, `test_two_figures_are_one_only_when_their_units_allow_it`,
+`test_a_figure_of_a_table_gets_a_unit_only_when_it_is_certain`.
+
+## 2026-12-31 · A test of the help chat failed now and then on the phone size
+
+**Found.** `test_the_help_chat_works_with_the_keyboard_and_without_storage` failed in 4 of 9 runs in a row. The product was right.
+**Cause.** The test looked once whether the button had stepped aside for "Ask", and scrolled only then. When the answer moved the page a moment
+later, the button left after the look, and the test waited for it without scrolling.
+**Change.** The helper `open_help` scrolls whenever the button is away, until it is back. 12 of 12 runs pass.
+
+## 2026-12-31 · Nobody could see from the pages whether a release was better
+
+**Found.** The owner asked whether release 0.5.10 had moved the test scores, and later whether the project was making progress.
+**Symptom.** The scores stood in this log, in the README and in release notes, each beside one change. The Development page listed 16 steps
+one after the other, and its "Next" list still announced the help chat, which exists.
+**Change.** The timeline is grouped by phase and only the current one is open. A table gives the results of each measured release, with the
+change and the reason, also where a score fell. The steps on wording, row names, the table reader and the help chat are added.
+**Which run belongs to which release.** FinanceBench: `rag-xbrl` (0.5.0), `rag-xbrl-label` (0.5.1), `rag-search-v3` (0.5.3), `rag-qdrant-fixed`
+(0.5.8), `rag-release-0510`, `rag-search-rows` (next). Development questions: `a1-baseline` (0.5.6), `a1-headings-before` (0.5.7, with the fix of
+issue #132), `a1-part-figures` (0.5.8, before its last corrections), `a1-release-0510`, `a1-table-reader` (next). 0.4.0 is the first run of the
+fine-tuned model with the search.
+**Limits.** Early releases have no full measurement. The development questions are read to find faults, so their score flatters the changes.
+**Tests.** `test_only_the_current_phase_is_open_and_the_others_open_with_the_keyboard`, `test_the_results_of_each_release_agree_with_their_arrows`.
+
+## 2026-12-31 · A company was not known when its name was typed with the apostrophe
+
+**How it was found.** Seven of the 23 everyday questions that failed after the change below ask about O'Reilly, and none of them was understood.
+**Cause.** The SEC lists names without apostrophes: "O REILLY AUTOMOTIVE INC", "MCDONALDS CORP", "LOWES COMPANIES INC". The question was compared
+with the name as it is listed. So a visitor who added McDonald's could ask about "mcdonalds", but not about "McDonald's". "Macy's", which is listed
+with the apostrophe, was not known without it.
+**Change.** `rag/retriever.py` accepts each such name with a straight or a curved apostrophe and without one, and "O'Reilly" also as "oreilly".
+The pages show "O'Reilly Automotive Inc".
+**Effect.** Of the seven questions, code alone now reads the right figure for four. The others go to the model, which has not been measured on them yet.
+**Limits.** Names that are listed without their final "s" are not changed.
+**Tests.** `test_a_name_with_an_apostrophe_is_found_however_it_is_typed`, `test_a_company_is_known_with_and_without_its_apostrophe`.
+
+## 2026-12-31 · The model declined figures that stood in the table in front of it
+
+**How it was found.** Of the 196 development questions on the management discussion, 53 were not right, and in 41 of them the figure was among the
+passages. An audit of the running site found three wrong figures as well: American Express billed business 2022 ($499.5 billion, one segment,
+instead of $1,338.3 billion), Netflix net additions 2017 (one of its segments), and "Coca-Cola average diluted shares 2022" (2.19 million instead
+of 4,350 million).
+**Cause.** In 28 of the 41 cases the model declined, in 13 it took another figure. Most rows have names that the 1,375 training examples do not
+contain, such as room nights or business days. Reading a cell by its row and its year needs no model at all.
+**Change.** `rag/table_cell.py` reads the cell when one row has the name asked for and one column has the year. It is not sure, and the model
+answers as before, when the question asks for more than one figure, when a word of it names something else in the report, when columns and years do
+not match, or when a check of the answer fails. An answer read by code passes the same checks as one of the model, and a standard item, such as net
+income, also has to agree with the SEC's data.
+- *Rows with the same name.* When they hold different figures anywhere in the report, none is picked. The row of the whole company is used when the
+  others add up to it (within 1%). Otherwise the answer names the figures and asks which part is meant.
+- *Units.* The unit comes from the row or the heading. Where the table names none, the model is asked as well: its words are kept when it read the
+  same figure with the same sign, and otherwise the figure of the table is shown without a unit, with a note.
+- *Coca-Cola.* "Average diluted shares" becomes "weighted average diluted shares outstanding". Without the last word the model divided net income
+  by the shares.
+
+**Effect** (the released model on a laptop, runs `a1-table-reader` and `a1-table-reader-everyday`, against `a1-search-rows` and
+`a1-search-rows-everyday`; the last two rows are code alone):
+
+| Questions | Right before | Right with the reader | Wrong answers shown |
+|---|---|---|---|
+| Management discussion, 196 | 143 | 183 (40 won, 0 lost) | 9 to 6 |
+| Everyday words, 60 | 23 | 37 (14 won, 0 lost) | 9 to 7 |
+| Other rows of the same reports, 77, not used for the rules that find the cell | - | 67, and 10 left to the model | 0 |
+| Rows of other companies, 197, which the report does not have | - | - | 0 |
+
+**Limits.** The rules were written with the 196 and the 60 questions in view, and all of these copy names of rows more or less exactly, so the 77 are
+the fairer measure. They come from the same reports, and the rules for units were corrected after reading them. The Netflix figure is not fixed:
+"paid net membership additions" is not the name of the row, so the model answers it. Amounts are shown without "$" when only the first line of the
+table has the sign.
+**Tests.** `unit/rag/test_table_cell.py`, `test_a_figure_is_read_from_its_table_without_the_model`,
+`test_rows_with_one_name_and_other_figures_are_asked_about`, `test_where_the_table_names_no_unit_the_model_is_asked_and_compared`,
+`test_average_shares_of_one_year_are_one_figure`; the visitor tests of the group "table".
+
+## 2026-12-31 · Search engines saw the same pages under two addresses
+
+**Symptom.** The site answers under its first address as well, so that old links and connected assistants keep working. No page said which address
+is the main one, and `robots.txt` and `sitemap.xml` did not exist.
+**Change.** Each page names its own address (`rel="canonical"`), built from the setting `site_url`. `sitemap.xml` lists the pages from the same
+list that the server uses, so a new page is in it without a further step. `robots.txt` allows everything and names the sitemap. It does not block
+staging or the operator's page: they answer with "noindex", which a search engine sees only when it may read them.
+**Limits.** A canonical address is a hint that a search engine can ignore.
+**Tests.** `test_search_engines_get_one_address_for_each_page`, `test_the_sitemap_lists_every_page_and_nothing_else`,
+`test_a_new_address_of_the_site_is_one_setting`; the visitor tests check the running site.
+
 ## 2026-12-31 · The architecture page starts with a map, and each part gets a page of its own
 
 **Why.** The page described the whole system in one long text. The help chat came without a description, and an agent is planned, so the text

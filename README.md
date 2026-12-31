@@ -21,8 +21,10 @@ It runs on a 2-core CPU server without a GPU.
    names, misspellings) and the company's 10-K is searched: keyword (BM25) search for
    questions about reported numbers, keyword and meaning-based (bge-small) search combined
    for questions about text, in a Qdrant vector database.
-2. **Writes the answer.** Gemma 4 E2B, fine-tuned with LoRA, answers from four passages in a
-   "show your work" format: each figure with its source passage, then a formula.
+2. **Writes the answer.** When a table has a row with the name asked for and a column for the
+   year, code reads the cell. In every other case Gemma 4 E2B, fine-tuned with LoRA, answers
+   from four passages in a "show your work" format: each figure with its source passage, then a
+   formula.
 3. **Checks it before it is shown.**
    - Every figure must appear in the passage it cites.
    - A calculator recomputes the formula.

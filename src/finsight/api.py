@@ -22,7 +22,16 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
 
 from finsight import __version__
-from finsight.brand import PAGE_FILES, manifest, media_type, pictures, product_id, site_pages
+from finsight.brand import (
+    PAGE_FILES,
+    manifest,
+    media_type,
+    pictures,
+    product_id,
+    robots,
+    site_pages,
+    sitemap,
+)
 from finsight.config import Settings, get_settings
 from finsight.help.admin import admin_routes
 from finsight.help.routes import build_bot, build_endpoint, build_help_llm
@@ -365,6 +374,14 @@ def create_app(
     def webmanifest() -> Response:
         content = json.dumps(manifest(settings))
         return Response(content, media_type="application/manifest+json")
+
+    @app.get("/robots.txt", include_in_schema=False)
+    def robots_file() -> Response:
+        return Response(robots(settings), media_type="text/plain")
+
+    @app.get("/sitemap.xml", include_in_schema=False)
+    def sitemap_file() -> Response:
+        return Response(sitemap(settings), media_type="application/xml")
 
     @app.get("/health")
     def health(request: Request) -> dict[str, object]:

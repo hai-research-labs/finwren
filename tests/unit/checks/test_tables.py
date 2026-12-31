@@ -395,3 +395,11 @@ def test_percent_in_brackets_is_not_part_of_the_name() -> None:
         fault("Railway operating income, 2025: 65.8%", f"{passage}\nRailway operating income | 1")
         == "row"
     )
+
+
+def test_a_cell_keeps_its_sign_and_percent() -> None:
+    (rate, loss, empty) = rows(
+        "2025 | 2024\nTax rate | 18.9 | % | 17.0 | %\nLoss | (299) | $ (1,020)\nOther | — | 12"
+    )
+    assert rate.printed == ("18.9%", "17.0%") and loss.printed == ("-299", "-1,020")
+    assert loss.values == ("299", "1,020") and len(empty.printed) == len(empty.values)

@@ -47,7 +47,7 @@ On a test set of 623 questions, with the right passages given, the model answere
 Link: /performance
 
 ## How long an answer takes
-Answers from SEC data need no language model and come quickly. An answer that the language model reads from the report takes about 20 seconds, because the model runs on an ordinary processor without a graphics card. Questions that need the model are answered one at a time, so there can be a short wait.
+Answers from SEC data, and single figures that the program can read directly from a table of the report, need no language model and come quickly. An answer that the language model reads from the report takes about 20 seconds, because the model runs on an ordinary processor without a graphics card. Questions that need the model are answered one at a time, so there can be a short wait.
 Link: /performance
 
 ## Which model it uses
@@ -75,7 +75,7 @@ Link: {{repo_url}}
 Link: /development
 
 ## How it was built
-The Development page tells the story step by step: a first version with a baseline, fine-tunes that failed and why, the choice of the base model by measurement, targeted training on a laptop, the calculator, the search, the checks against SEC data, and the delivery to the server. The engineering log on GitHub describes every problem with its cause and its test.
+The Development page tells the story step by step: a first version with a baseline, fine-tunes that failed and why, the choice of the base model by measurement, targeted training on a laptop, the calculator, the search, the checks against SEC data, and the delivery to the server. A table gives the test results of each release, also where a score fell, with the reason. The engineering log on GitHub describes every problem with its cause and its test.
 Link: /development
 
 ## How a new version is released, and what happens if it is broken

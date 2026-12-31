@@ -27,6 +27,7 @@ class Row:
     values: tuple[str, ...]  # as printed, without $, % and brackets: "1,333"; "" for a dash
     years: tuple[int, ...]  # the heading above the columns; () when there is none in the passage
     dates: bool  # the heading gives the last days of the years: "January 31, 2026"
+    printed: tuple[str, ...] = ()  # the same values with their sign and "%": "-299", "11.4%"
 
 
 @dataclass(frozen=True)
@@ -117,19 +118,20 @@ def rows(passage: str) -> list[Row]:
     first = True  # no line but headings so far
     ended: int | None = None  # the line before ended in a date of this year
     label = ""
-    values: list[str] = []
+    values: list[tuple[str, str]] = []  # and as printed
 
     def close() -> None:
         nonlocal label, values
-        if any(values):
-            out.append(Row(label, tuple(values), years, dates))
+        if any(value for value, _ in values):
+            plain, printed = zip(*values, strict=True)
+            out.append(Row(label, plain, years, dates, printed))
         label, values = "", []
 
     for line in _whole_dates(passage).split("\n"):
         cells = [c.strip() for c in line.split(" | ")]
         named = [c for c in cells if not _NO_VALUE.fullmatch(c)]
         if not named:
-            values += ["" for c in cells if _EMPTY.fullmatch(c)]
+            values += [("", "") for c in cells if _EMPTY.fullmatch(c)]
             continue
         found = [_YEAR_CELL.fullmatch(c) or _DATE_CELL.fullmatch(c) for c in named]
         in_heading = [m for m in found if m]
@@ -189,15 +191,29 @@ def rows(passage: str) -> list[Row]:
     return out
 
 
-def _cells(cells: Iterable[str]) -> list[str]:
-    return [m[1] if m else "" for c in cells if (m := _VALUE.fullmatch(c)) or _EMPTY.fullmatch(c)]
+def _cells(cells: Sequence[str]) -> list[tuple[str, str]]:
+    out = []
+    for cell, after in zip(cells, [*cells[1:], ""], strict=False):
+        if m := _VALUE.fullmatch(cell):
+            sign = "-" if re.match(r"\$?\s*[-(]", cell) else ""
+            share = "%" if "%" in cell or re.fullmatch(r"\)?\s*%\s*\)?", after) else ""
+            out.append((m[1], f"{sign}{m[1]}{share}"))
+        elif _EMPTY.fullmatch(cell):
+            out.append(("", ""))
+    return out
+
+
+def fiscal_years(row: Row, report_year: int | None) -> tuple[int, ...]:
+    """The years above the columns, as the company counts them."""
+    if row.dates and report_year is not None and row.years:
+        latest = max(row.years)
+        return tuple(y - (latest - report_year) for y in row.years)  # "January 31, 2026": 2025
+    return row.years
 
 
 def _column_years(row: Row, value: str, report_year: int | None) -> set[int]:
     """The years the figure can belong to; empty when the table does not tell."""
-    years = row.years
-    if row.dates and report_year is not None and years:
-        years = tuple(y - (max(years) - report_year) for y in years)  # "January 31, 2026": 2025
+    years = fiscal_years(row, report_year)
     if report_year is not None and years and max(years) > report_year:
         return set()  # payments due in later years, often with a total in front
     count = len(years)

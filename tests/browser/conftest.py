@@ -23,6 +23,7 @@ from finsight.config import Settings
 from finsight.llm import FakeLLM
 from finsight.prompts import Message
 from finsight.rag.directory import ListedCompanies
+from finsight.rag.index import Chunk
 from finsight.rag.live import LoadStatus
 from finsight.schemas import Filters
 from finsight.sec.documents import Documents
@@ -77,7 +78,8 @@ class Library:
             catalog=self.catalog,
             size=1,
             report=lambda ticker, year: [
-                SimpleNamespace(text=text) for text in (PASSAGE, TABLE, LONG_PASSAGE)
+                Chunk("c", ticker, "Apple Inc.", year, "Item 7", text)
+                for text in (PASSAGE, TABLE, LONG_PASSAGE)
             ],
         )
 

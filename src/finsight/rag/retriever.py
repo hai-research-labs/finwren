@@ -79,10 +79,24 @@ def short_name(company: str) -> str:
         name = stripped
 
 
+_OF_O = re.compile(r"[odl] [a-z]{3,}")  # "O REILLY", "D ANGELO": the SEC leaves "'" out
+
+
+def _as_typed(name: str) -> str:
+    """The SEC writes "O REILLY" and "MCDONALDS", people "O'Reilly", "oreilly", "McDonald's"."""
+    words = [re.escape(re.sub(r"['\u2019]", "", word)) for word in name.split()]
+    words = [re.sub(r"(?<=[a-z])s$", "['\u2019]?s", word) for word in words]
+    if _OF_O.match(name):
+        words[:2] = [rf"{words[0]}['\u2019 ]?{words[1]}"]
+    return r"\s+".join(words)
+
+
 def name_variants(ticker: str, company: str) -> list[str]:
     name = short_name(company)
     variants = [name] if name else []
     first = name.split()[0] if name else ""
+    if (m := _OF_O.match(name)) and m[0] != name:
+        variants.append(m[0])  # "o reilly automotive" -> "o reilly"
     if " " in name and len(first) >= 5 and first not in _GENERIC_FIRST:
         variants.append(first)  # "costco wholesale" -> "costco", "verizon communications"
     return variants + list(ALIASES.get(ticker, ()))
@@ -150,14 +164,15 @@ def mention(ticker: str, company: str) -> re.Pattern[str]:
     "cost", "cat" no: those tickers are also words), its name, or an alias. Also the plural
     or possessive without an apostrophe: "apples risk factors", and the full legal name."""
     low = ticker.lower()
-    loose = [re.escape(v) for v in name_variants(ticker, company)]
+    loose = [_as_typed(v) for v in name_variants(ticker, company)]
     if len(low) >= 3 and low.isalpha() and low not in _WORD_TICKERS and low not in SHORT_WORDS:
         loose.append(re.escape(low))
     names = "|".join(sorted(loose, key=len, reverse=True))
-    symbol = rf"(?<![A-Za-z]){re.escape(ticker)}(?:'s)?(?![A-Za-z])"
+    symbol = rf"(?<![A-Za-z]){re.escape(ticker)}(?:['\u2019]s)?(?![A-Za-z])"
     if not names:
         return re.compile(symbol)
-    return re.compile(rf"(?i:(?<![a-z0-9])(?:{names}){_FULL_NAME}(?:'?s'?)?(?![a-z0-9]))|{symbol}")
+    own = "(?:['\u2019]?s['\u2019]?)?"
+    return re.compile(rf"(?i:(?<![a-z0-9])(?:{names}){_FULL_NAME}{own}(?![a-z0-9]))|{symbol}")
 
 
 def without_names(question: str, tickers: Iterable[str], companies: dict[str, str]) -> str:

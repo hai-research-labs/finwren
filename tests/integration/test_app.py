@@ -108,6 +108,7 @@ def test_stop_frees_the_model_for_the_next_question() -> None:
 STORES = "How many retail stores did Apple have in China in 2023?"
 
 
+@pytest.mark.usefixtures("only_the_model")
 @pytest.mark.parametrize(
     ("item", "figure", "words"),
     [
@@ -128,6 +129,7 @@ def test_a_figure_from_another_column_or_row_of_the_table_is_withheld(
     assert by_mcp(client, "ask_10k", question=STORES)["reason"] == "wrong_cell"
 
 
+@pytest.mark.usefixtures("only_the_model")
 def test_a_figure_without_its_year_is_checked_against_the_question(start: Start) -> None:
     def model(figure: int) -> TestClient:
         return start(lambda m: re.sub(r".*: ", "", from_the_table(m, "x", figure)))
@@ -136,6 +138,48 @@ def test_a_figure_without_its_year_is_checked_against_the_question(start: Start)
         assert (result["refused"], result["reason"]) == (True, "wrong_cell")
         assert "51" not in result["answer"]
     assert ask(model(54), STORES)["answer"].startswith("54")
+
+
+def refuses(_: Sequence[Message]) -> str:
+    return "Insufficient verified data in the provided sources."
+
+
+def test_a_figure_is_read_from_its_table_without_the_model(start: Start) -> None:
+    client = start(refuses)
+    for result in (ask(client, STORES), by_mcp(client, "ask_10k", question=STORES)):
+        assert not result["refused"] and "Retail stores in China" in result["answer"]
+        assert "54" in result["answer"] and "$" not in result["answer"]
+        assert result["verification"] == "in_source"
+        cited = [c["text"] for c in result["citations"]]
+        assert len(cited) == 1 and "Retail stores in China | 54 | 51" in cited[0]
+    steps = {s["name"] for s in ask(start(refuses), STORES)["trace"]["steps"]}
+    assert {"table", "answer checks", "table check"} <= steps and "model" not in steps
+    # Only for one year and one row; the rest is left to the model.
+    for question in (
+        "Why did Apple close retail stores in China in 2023?",
+        "How many retail stores did Apple have in China in 2023 and in 2022?",
+    ):
+        assert "model" in {s["name"] for s in ask(client, question)["trace"]["steps"]}
+
+
+@pytest.mark.parametrize("name", ["O'Reilly", "o\u2019reilly automotive", "oreilly", "O Reilly"])
+def test_a_company_is_known_with_and_without_its_apostrophe(start: Start, name: str) -> None:
+    client, question = start(refuses), f"{name} mexico store count in 2022"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert "42" in result["answer"] and not result["refused"], result
+    assert "O'Reilly Automotive Inc" in {c["company"] for c in client.get("/library").json()}
+
+
+def test_rows_with_one_name_and_other_figures_are_asked_about(start: Start) -> None:
+    client = start(refuses)
+    question = "Boeing simulator hours in 2022"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert (result["refused"], result["reason"]) == (True, "ambiguous")
+        assert "700" in result["answer"] and "200" in result["answer"]
+        assert "which part of the company" in result["answer"]
+    # The parts add up to one of the rows: that one is the company.
+    answer = ask(client, "Boeing crew days booked in 2022")["answer"]
+    assert "2022: 90" in answer
 
 
 def test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue(start: Start) -> None:
@@ -242,6 +286,7 @@ def test_a_count_is_shown_without_the_dollars_the_model_made_up(start: Start) ->
         assert "54 [Source" in answer and "$" not in answer and "million" not in answer
 
 
+@pytest.mark.usefixtures("only_the_model")
 def test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it(start: Start) -> None:
     question = "What was the net income of Apple's retail stores in fiscal 2023?"
     row = "Net income of the retail stores"
@@ -446,6 +491,7 @@ def add_tesla(client: TestClient) -> None:
     assert state["state"] == "ready" and state["fiscal_year"] == 2024
 
 
+@pytest.mark.usefixtures("only_the_model")
 @pytest.mark.parametrize(("figure", "shown"), [("57,240", True), ("57,230", False)])
 def test_the_end_of_a_long_table_reaches_the_model_with_its_years(
     start: Start, figure: str, shown: bool
@@ -473,6 +519,7 @@ def test_the_end_of_a_long_table_reaches_the_model_with_its_years(
     assert result["refused"] is not shown
 
 
+@pytest.mark.usefixtures("only_the_model")
 def test_the_table_row_that_is_asked_for_reaches_the_model(start: Start) -> None:
     """Eight long passages repeat the words of the row, and only the table holds the figure."""
     row, prompts = "Battery storage deployed | 31,407 | 14,724", []

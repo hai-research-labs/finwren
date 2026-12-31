@@ -3,17 +3,19 @@ import struct
 from collections.abc import Iterator
 from importlib.resources import files
 from typing import Any
+from xml.etree import ElementTree
 
 import pytest
 from fastapi.testclient import TestClient
 
 from finsight import __version__, brand
 from finsight.api import create_app
-from finsight.brand import logo, manifest, pictures, product_id, render
+from finsight.brand import logo, manifest, pictures, product_id, render, robots, sitemap
 from finsight.config import Settings
 from finsight.llm import FakeLLM
 from finsight.service import NoRetriever
 
+SITEMAP = "http://www.sitemaps.org/schemas/sitemap/0.9"
 PATHS = (
     "/",
     "/architecture",
@@ -105,6 +107,41 @@ def test_every_page_has_the_logo_the_icons_and_a_picture_for_shared_links(
         assert len(used - bird) == 7, used
         for address in used:
             assert site.get(address).status_code == 200, address
+
+
+def test_search_engines_get_one_address_for_each_page(site: TestClient) -> None:
+    for path in PATHS:
+        # Also when an old name of the site or staging serves the page.
+        text = site.get(f"{path}?from=mail", headers={"host": "old.example"}).text
+        own = re.findall(r'<link rel="canonical" href="([^"]*)">', text)
+        assert own == [f"https://finwren.yogasuhas.com{path}"]
+    robots = site.get("/robots.txt")
+    assert robots.headers["content-type"].startswith("text/plain")
+    assert "Disallow" not in robots.text
+    assert "Sitemap: https://finwren.yogasuhas.com/sitemap.xml" in robots.text.splitlines()
+
+
+def test_the_sitemap_lists_every_page_and_nothing_else(site: TestClient) -> None:
+    answer = site.get("/sitemap.xml")
+    assert answer.headers["content-type"].startswith("application/xml")
+    listed = [
+        loc.text or "" for loc in ElementTree.fromstring(answer.text).iter(f"{{{SITEMAP}}}loc")
+    ]
+    assert listed == [f"https://finwren.yogasuhas.com{path}" for path in PATHS]
+    for address in listed:
+        page = site.get(
+            address.removeprefix("https://finwren.yogasuhas.com"), follow_redirects=False
+        )
+        assert page.status_code == 200 and "x-robots-tag" not in page.headers
+
+
+def test_a_new_address_of_the_site_is_one_setting() -> None:
+    settings = Settings(backend="fake", site_url="https://new.example/?a=1&b=2")
+    assert "Sitemap: https://new.example/" in robots(settings)
+    ElementTree.fromstring(sitemap(settings))  # "&" does not break the file
+    moved = Settings(backend="fake", site_url="https://new.example/")
+    assert "<loc>https://new.example/development</loc>" in sitemap(moved)
+    assert 'rel="canonical" href="https://new.example/"' in render("{{head}}", moved)
 
 
 def test_the_pictures_are_what_their_names_say(site: TestClient) -> None:

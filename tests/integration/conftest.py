@@ -57,6 +57,26 @@ PASSAGES = [
         "Item 7. MD&A",
         "$ in millions | 2023 | 2022\nNet income of the retail stores | 1,250.5 | 1,100.4",
     ),
+    *(
+        Chunk(f"b{n}", "BA", "BOEING CO", 2022, "Item 7. MD&A", f"{part}\n2022 | 2021\n{rows}")
+        for n, (part, rows) in enumerate(
+            (
+                ("Civil", "Simulator hours | 700 | 600\nCrew days booked | 30 | 20"),
+                ("Military", "Simulator hours | 200 | 100\nCrew days booked | 50 | 40"),
+                ("Company", "Crew days booked | 90 | 70"),
+                ("Services", "Crew days booked | 10 | 10"),
+            ),
+            start=2,
+        )
+    ),
+    Chunk(
+        "o1",
+        "ORLY",
+        "O REILLY AUTOMOTIVE INC",
+        2022,
+        "Item 7. MD&A",
+        "2022 | 2021\nMexico store count | 42 | 25",
+    ),
     Chunk("a2", "AAPL", "Apple Inc.", 2023, "Item 1A. Risk Factors", "Supply chain risk in Asia."),
 ]
 
@@ -112,6 +132,12 @@ def settings(
 
 
 Start = Callable[..., TestClient]
+
+
+@pytest.fixture
+def only_the_model(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The table reader is never sure, so the checks of what the model writes are reached."""
+    monkeypatch.setattr("finsight.rag.table_cell.find_cell", lambda *_: None)
 
 
 @pytest.fixture

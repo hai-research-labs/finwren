@@ -85,6 +85,7 @@ CASES: tuple[Case, ...] = (
     Case("company", "What was Chipotle's revenue in 2025?", "choice", "(CMG)", at_once=True),
     Case("company", "domnio's pizza sales 2024", "choice", "(DPZ)", at_once=True),
     Case("company", "How much did Target earn in 2024?", "choice", "(TGT)", at_once=True),
+    Case("company", "O'Reilly revenue 2025", "choice", "(ORLY)", at_once=True),
     Case("company", "what is the target for revenue", "refused", at_once=True),
     Case("company", "Yum revenue 2025", "filed", "8,214"),
     Case("company", "Taco Bell revenue 2025", "verified", "3,095", never=("8,214",)),
@@ -229,6 +230,36 @@ CASES: tuple[Case, ...] = (
     ),
     Case("trap", "How did Amazon make its revenue in 2017?", "safe", not_verified=True),
     Case("trap", "How many of Boeing's 1200 in backlog were cancelled in 2022?", "safe"),
+    # Read from its table by code. The report has a row of this name for each segment too.
+    Case(
+        "table",
+        "American Express billed business 2022",
+        "shown",
+        "1,338.3",
+        never=("499.5", "553.0"),
+        at_once=True,
+    ),
+    Case("table", "amex average fee per card in 2022", "shown", "82", at_once=True),
+    Case("table", "amex USCS billed business 2022", "safe", never=("1,338.3",)),
+    Case(
+        "table",
+        "MGM table games win 2022",  # the Las Vegas Strip and the regional casinos
+        "refused",
+        at_once=True,
+    ),
+    Case("table", "Why did American Express billed business grow in 2022?", "safe"),
+    # Seven tables have a row of this name, and their figures add up by chance.
+    Case("table", "JPMorgan North America 2023", "safe", never=("489,806",)),
+    # Shares, under the heading "Dollars in millions".
+    Case("table", "Ulta Beauty shares repurchased 2022", "safe", never=("$2,192,556",)),
+    # Without "in", this was shown as net income divided by the shares.
+    Case(
+        "table",
+        "Coca-Cola average diluted shares 2022",
+        "shown",
+        "4,350",
+        never=("2.19",),
+    ),
     # No report for the year: say so, and never show the figure of an older report.
     Case("trap", "What was Verizon's total debt in 2024?", "refused", never=("150,868", "150,639")),
     Case("trap", "Pfizer total debt 2023", "refused", never=("36,195", "38,436")),
@@ -470,6 +501,15 @@ def check_site(site: Site) -> list[tuple[str, str]]:
         status, text = site.call(path)
         wrong = "" if status == 200 and "</html>" in text and "{{" not in text else f"HTTP {status}"
         found.append((f"page {path}", wrong))
+
+    listed = re.findall(r"<loc>https?://[^/<]+([^<]*)</loc>", site.call("/sitemap.xml")[1])
+    wrong = "" if set(listed) == set(PAGES) - {"/connect"} else f"the list has {listed}"
+    for path in listed:
+        named = re.findall(r'rel="canonical" href="https?://[^/"]+([^"]*)"', site.call(path)[1])
+        wrong = wrong or ("" if named == [path] else f"{path} names {named}")
+    if "/sitemap.xml" not in site.call("/robots.txt")[1]:
+        wrong = "no robots.txt that names the list"
+    found.append(("search engines get the list of pages, and one address for each", wrong))
 
     health = json.loads(site.call("/health")[1] or "{}")
     more = sorted(set(health) - {"status", "model", "version", "commit", "disk_ok"})

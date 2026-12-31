@@ -231,12 +231,21 @@ _AVERAGE_SHARES = re.compile(
 )
 
 
+_SHARES_COUNTED = re.compile(
+    r"\b(fully diluted|diluted|basic|common)(?: shares?(?: count| number)?| stock)\b"
+    r"(?! outstanding)",
+    re.IGNORECASE,
+)
+
+
 def name_average_shares(question: str) -> str:
     """ "Average diluted shares in 2022" is the name of one figure: every report gives the
-    weighted average of the year. Without "weighted" the model averaged three years."""
-    if len(years_in(question)) != 1:
+    weighted average of the year. Without "weighted" the model averaged three years, and
+    without "outstanding" it divided the net income by them."""
+    if len(years_in(question)) != 1 or not _AVERAGE_SHARES.search(question):
         return question
-    return _AVERAGE_SHARES.sub("weighted average", question)
+    named = _AVERAGE_SHARES.sub("weighted average", question)
+    return _SHARES_COUNTED.sub(r"\1 shares outstanding", named)
 
 
 def clarify_margin(question: str, without_company: str = "") -> list[str]:

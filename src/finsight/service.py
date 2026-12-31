@@ -29,7 +29,7 @@ from finsight.checks.guardrails import (
 )
 from finsight.checks.mentions import names_in, not_mentioned
 from finsight.checks.tables import Claim, Fault, misplaced
-from finsight.checks.units import as_printed, in_asked_unit, in_printed_scale
+from finsight.checks.units import NO_UNIT, as_printed, in_asked_unit, in_printed_scale, with_unit
 from finsight.llm import LLM, DecodingParams
 from finsight.ops.tracing import Tracer
 from finsight.prompts import AnswerFormat, build_messages
@@ -138,6 +138,8 @@ class AnswerService:
     # Answer range questions from `series` (off in evaluation runs that use
     # `series` only for the cross-check, so the two effects are measured apart).
     series_answers: bool = True
+    # Read a figure from its table by code where the row and year are certain (rag.table_cell).
+    table_reader: bool = True
     _cache: OrderedDict[tuple[str, str, str], AskResponse] = field(
         default_factory=OrderedDict, init=False, repr=False
     )
@@ -600,40 +602,31 @@ class AnswerService:
             result = respond(check.message or unknown, passages, nothing, suggestions=choices)
             return result.model_copy(update={"from_sec": from_sec})
 
-        line = time.perf_counter()
-        yield
-        waited = time.perf_counter() - line
-        start += waited
-        tracer.waited(waited)
-        hit = stored()  # the same question may have been answered while this one waited
-        if hit is not None:
-            return hit
-
-        step("generate", "Writing the answer")
-        messages = build_messages(req.question, sources, self.answer_format)
-        with tracer.step("model", kind="LLM") as t:
-            generation = self.llm.generate(messages, self.params)
-            read = (
-                f"about {generation.prompt_tokens:,} tokens"
-                if generation.prompt_tokens
-                else (f"{sum(len(m['content']) for m in messages):,} characters")
-            )
-            wrote = (
-                f", wrote {generation.completion_tokens} tokens"
-                if generation.completion_tokens
-                else ""
-            )
-            t.detail = f"Read {read}{wrote}"
-            t.attributes["llm.model_name"] = generation.model
-            t.attributes["input.value"] = messages[-1]["content"]
-            t.attributes["output.value"] = generation.text
-            if generation.prompt_tokens is not None:
-                t.attributes["llm.token_count.prompt"] = generation.prompt_tokens
-            if generation.completion_tokens is not None:
-                t.attributes["llm.token_count.completion"] = generation.completion_tokens
+        read = self._from_table(req, passages, tracer)
+        if isinstance(read, SameNameRows):
+            several = Verdict(False, Reason.AMBIGUOUS)
+            return respond(read.message, passages, several)
+        if read is not None:
+            passages = read.passages
+            sources = [p.text for p in passages]
+        if read is not None and read.unit_known:
+            written = read.text
+        else:
+            line = time.perf_counter()
+            yield
+            waited = time.perf_counter() - line
+            start += waited
+            tracer.waited(waited)
+            hit = stored()  # the same question may have been answered while this one waited
+            if hit is not None:
+                return hit
+            step("generate", "Writing the answer")
+            written = self._from_model(req, sources, tracer)
+            if read is not None and not read.agrees(written, sources):
+                written = read.text
         step("verify", "Checking the answer")
         with tracer.step("answer checks") as t:
-            text, out, calculation = _verify(generation.text, sources)
+            text, out, calculation = _verify(written, sources)
             t.ok = out.ok
             if not out.ok:
                 t.detail = f"Failed: {_reason_words(out)}"
@@ -692,6 +685,8 @@ class AnswerService:
                     message, out = _cell_message(*fault), Verdict(False, Reason.WRONG_CELL)
         if out.ok:
             text = in_asked_unit(req.question, as_printed(text, sources, req.question))
+            if read is not None and not read.unit_known and written == read.text:
+                text += f"\n\n{NO_UNIT}"
             left_out = [] if calculation else years_left_out(req.question, text)
             if left_out and self.enforce_output_checks:
                 text += f"\n\nI found no figure for {listed(left_out)} in the reports I read."
@@ -715,6 +710,93 @@ class AnswerService:
                 while len(self._cache) > self.cache_size:
                     self._cache.popitem(last=False)
         return result
+
+    def _from_model(self, req: AskRequest, sources: Sequence[str], tracer: Tracer) -> str:
+        """What the language model writes about the passages, before any check."""
+        messages = build_messages(req.question, sources, self.answer_format)
+        with tracer.step("model", kind="LLM") as t:
+            generation = self.llm.generate(messages, self.params)
+            read = (
+                f"about {generation.prompt_tokens:,} tokens"
+                if generation.prompt_tokens
+                else (f"{sum(len(m['content']) for m in messages):,} characters")
+            )
+            wrote = (
+                f", wrote {generation.completion_tokens} tokens"
+                if generation.completion_tokens
+                else ""
+            )
+            t.detail = f"Read {read}{wrote}"
+            t.attributes["llm.model_name"] = generation.model
+            t.attributes["input.value"] = messages[-1]["content"]
+            t.attributes["output.value"] = generation.text
+            if generation.prompt_tokens is not None:
+                t.attributes["llm.token_count.prompt"] = generation.prompt_tokens
+            if generation.completion_tokens is not None:
+                t.attributes["llm.token_count.completion"] = generation.completion_tokens
+        return generation.text
+
+    def _from_table(
+        self, req: AskRequest, passages: Sequence[Passage], tracer: Tracer
+    ) -> TableRead | SameNameRows | None:
+        """The answer without the model, when a table has a row named as asked and a column for
+        the year. None: the model reads the passages. An answer that a check would hold back
+        is left to the model too."""
+        from finsight.rag.table_cell import SameName, find_cell
+        from finsight.sec.asked import asked_item
+        from finsight.sec.years import other_years, report_year, years_in
+
+        index = getattr(self.retriever, "index", None)
+        question = "" if req.context else self._without_company(req)
+        years = years_in(req.question)
+        if not years and req.filters is not None and req.filters.year is not None:
+            years = {req.filters.year}
+        reports = {(p.source.split(" ")[0], report_year(p.source)) for p in passages}
+        if not (self.table_reader and question and index and len(years) == len(reports) == 1):
+            return None
+        ticker, held = reports.pop()
+        if held is None:  # pasted text
+            return None
+        if find_cell(question, max(years), passages) is None:  # the whole report takes longer
+            return None
+        report = [Passage(c.text, c.label) for c in index.report(ticker, held)]
+        found = find_cell(question, max(years), passages, report)
+        standard = asked_item(req.question, ticker, index.companies)
+        if isinstance(found, SameName) and standard is None:
+            with tracer.step("table") as t:
+                t.ok = False
+                t.detail = f'{len(found.printed)} rows are named "{found.label}"'
+            return SameNameRows(
+                f'The report has several rows named "{found.label}" with different figures for '
+                f"fiscal {found.year}: {', '.join(found.printed)}. Please say which part of the "
+                "company you mean, such as a segment or a region."
+            )
+        if found is None or isinstance(found, SameName):
+            return None
+        amount = with_unit(found.label, found.printed, found.passage.text)
+        given = list(passages)
+        places = [i for i, p in enumerate(given) if p.text == found.passage.text]
+        if not places:
+            given[-1] = Passage(found.passage.text, found.passage.source)
+        place = places[0] if places else len(given) - 1
+        figure = f"{amount or found.printed} [Source {place + 1}]"
+        text = f"{found.label}, fiscal year {found.year}: {figure}"
+        sources = [p.text for p in given]
+        checked, verdict, _ = _verify(text, sources)
+        fine = verdict.ok and other_years(req.question, checked) is None
+        if fine and self._can_ask_sec(req):
+            check = self._cross_check(req, checked, Tracer(req.question))
+            # A standard item, such as net income, has to be the one that the company filed.
+            fine = check.message is None and (standard is None or check.verified)
+        elif standard is not None:
+            fine = False
+        if not fine or misplaced(checked, sources, [p.source for p in given], req.question):
+            return None
+        with tracer.step("table") as t:
+            t.detail = f'Read from the row "{found.label}", column {found.year}'
+            if amount is None:
+                t.detail += "; its unit is not certain, so the model is asked too"
+        return TableRead(text, given, found.printed, unit_known=amount is not None)
 
     def _from_sec_data(
         self, req: AskRequest, tracer: Tracer, step: Callable[[str, str], None]
@@ -1101,6 +1183,29 @@ class AnswerService:
         return SecCheck()
 
 
+@dataclass(frozen=True)
+class TableRead:
+    """What the code read in a table, as an answer, and the passages with that table."""
+
+    text: str
+    passages: list[Passage]
+    printed: str
+    unit_known: bool
+
+    def agrees(self, written: str, sources: Sequence[str]) -> bool:
+        """The model gives the same figure, with its sign, and the checks let it pass."""
+        text, verdict, _ = _verify(written, sources)
+        number = self.printed.lstrip("-")
+        same = re.search(rf"(-|\()?\$?(-)?(?<![\d.,]){re.escape(number)}(?![\d%]|[.,]\d)", text)
+        negative = same is not None and bool(same[1] or same[2])
+        return verdict.ok and same is not None and negative == self.printed.startswith("-")
+
+
+@dataclass(frozen=True)
+class SameNameRows:
+    message: str
+
+
 SEC_UNREACHABLE = "Not checked: the SEC data could not be fetched"
 
 
@@ -1243,6 +1348,10 @@ def _around_the_figure(text: str, answer: str) -> str:
 _STATE_SUFFIX = re.compile(r"\s*/[A-Za-z]+/?$")  # EDGAR's "/DE/", "/NEW/"
 
 
+def _capital(word: str) -> str:
+    return f"O'{word[2:].capitalize()}" if word.startswith("O'") else word.capitalize()
+
+
 def display_name(name: str) -> str:
     """EDGAR's all-caps company names in normal case ("3M CO" -> "3M Co").
 
@@ -1250,11 +1359,12 @@ def display_name(name: str) -> str:
     digit or "&" stay as they are, since they are usually abbreviations."""
     if name != name.upper():
         return name
+    name = re.sub(r"^O (?=[A-Z]{3})", "O'", name)  # the SEC writes "O REILLY AUTOMOTIVE INC"
     words = []
     for word in _STATE_SUFFIX.sub("", name).split(" "):
         letters = re.sub(r"[^A-Za-z]", "", word)
         keep = not letters or not re.search(r"[AEIOUY]", letters) or re.search(r"[0-9&]", word)
-        words.append(word if keep else "-".join(p.capitalize() for p in word.split("-")))
+        words.append(word if keep else "-".join(_capital(p) for p in word.split("-")))
     return " ".join(words)
 
 
