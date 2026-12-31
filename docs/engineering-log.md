@@ -9,6 +9,25 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Free cash flow that is not the company's own figure
+
+**Found by.** Reading wrong answers of the A1 development questions (issue 139). Free cash flow was calculated as cash from operations minus capital
+expenditure, and labelled so. Companies define it in their own way: PepsiCo reports $5,855 million for 2022.
+**Change.** The calculation stays, since it is the same for all companies. When the report prints a row "Free cash flow" with another amount, the
+answer adds "As the company reports it", with the passage. The unit is accepted only when a filed figure stands in the same table, because many of
+these tables name no unit. The same amount is not said twice.
+**Effect.** On the development reports the second figure appears for ServiceNow, O'Reilly, Waste Management, Union Pacific and SLB; in the library for
+PepsiCo, Amazon and Netflix.
+**Limits.** Rows with a longer name are not taken: "adjusted free cash flow" of Micron, "free cash flow before dividends" of CSX.
+**Tests.** `test_the_companys_own_free_cash_flow_stands_beside_the_calculation`, `test_the_companys_own_free_cash_flow_is_shown_with_its_passage`,
+12 trap questions, two questions as a visitor.
+
+**Also found: a word of the company's name that means a part.** The trap questions, run again for this change, found three wrong labels "SEC verified"
+that 0.6.0 has: "Waste Management waste revenue", "Analog Devices analog revenue" and "Boston Scientific Boston revenue" gave the revenue of
+the whole company. 0.6.0 answers standard figures of one year from the filed data, and the second "waste" was taken for the name. A word of the name
+that is said twice is now a part, so the report is read. The trap questions had not been run for 0.6.0. Test:
+`test_a_word_of_the_name_that_is_said_again_is_a_part`.
+
 ## 2026-12-31 · A payment of a later year shown as the lease liability
 
 **Found by.** The audit of 0.6.0 (issue 167): "General Mills operating lease liabilities 2022" could show $117.8 million. That is the payment due in

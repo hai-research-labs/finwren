@@ -923,6 +923,7 @@
       }
       return { numbers: out, words: new Set(wordsOf(text)) };
     }
+    if (calc.as_reported) out.add(calc.as_reported.match(/\d[\d,]*(?:\.\d+)?/)[0]);
     for (const v of Object.values(calc.inputs)) {
       const text = stripTags(v);
       const cut = text.lastIndexOf(":");
@@ -1038,6 +1039,7 @@
       if (fromFilings(data)) out.push(data.answer.split("\n")[0].replace(/:$/, "."));
       for (const [name, value] of Object.entries(calc.inputs)) out.push("  " + name + " = " + stripTags(value));
       out.push("  " + calc.formula + " = " + calc.result);
+      if (calc.as_reported) out.push(ownFigure(calc));
       for (const f of calc.filings || []) report(f.url, "10-K filed " + f.filed);
     }
     if (data.verification) out.push("Check: " + checkWords(data, hadContext).join(". "));
@@ -1109,6 +1111,11 @@
     return row;
   }
 
+  // Free cash flow, for example, is no term of the accounting rules.
+  function ownFigure(calc) {
+    return "As the company reports it: " + stripTags(calc.as_reported) + ". Companies define this item in their own way, so the two can differ.";
+  }
+
   function fromFilings(data) {
     return Boolean((data.calculation && data.calculation.filings && data.calculation.filings.length)
       || (data.series && data.series.unit && data.series.unit !== "usd"));
@@ -1159,6 +1166,7 @@
         div.appendChild(el("div", "text headline", head));
         // "Inventory turnover ratio of Costco, fiscal 2019, calculated from ...:"
         if (fromFilings(data)) div.appendChild(el("div", "text", data.answer.split("\n")[0].replace(/:$/, ".")));
+        if (data.calculation.as_reported) div.appendChild(el("div", "text own", ownFigure(data.calculation)));
         div.appendChild(calcBlock(data.calculation));
       } else {
         div.appendChild(el("div", "text", stripTags(data.answer)));

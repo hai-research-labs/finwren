@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from finsight.rag.table_cell import Cell, SameName, find_cell, net_sales_apart
+from finsight.rag.table_cell import Cell, SameName, amount_of, find_cell, net_sales_apart
 from finsight.service import Passage
 
 HEAD = "(In millions)\n2025 | 2024 | 2023\n"
@@ -294,6 +294,27 @@ def test_a_row_of_long_term_leases_is_named_as_a_part(row: str, label: str) -> N
     assert isinstance(after, Cell) and (after.label, after.printed) == (label, "12")
     before = find_cell(asked, year, [passage(f"{head}{row} | 12 | 11 | 10\n{total}", item="8")])
     assert isinstance(before, Cell) and before.label == row
+
+
+@pytest.mark.parametrize(
+    ("row", "known", "amount"),
+    [
+        ("Free cash flow | 8,376 | 1 | 1", (18_434e6,), (8_376e6, 1e6)),
+        ("Free cash flow | 8,376 | 1 | 1", (18_434e3,), (8_376e3, 1e3)),
+        ("Free cash flow | 837.6 | 1 | 1", (18_434e6,), (837.6e6, 0.1e6)),
+        ("Free cash flow | (8,376) | 1 | 1", (18_434e6,), (-8_376e6, 1e6)),
+        ("Free cash flow | 8,376 | 1 | 1", (77e6,), None),  # an amount that is not there
+        ("Free cash flow | 8,376 | 1 | 1", (), None),
+    ],
+)
+def test_a_known_amount_in_the_table_tells_its_unit(
+    row: str, known: tuple[float, ...], amount: tuple[float, float] | None
+) -> None:
+    table = passage(f"2025 | 2024 | 2023\nCash from operations | 18,434 | 9 | 9\n{row}")
+    cell = find_cell("free cash flow 2025", 2025, [table])
+    assert isinstance(cell, Cell)
+    found = amount_of(cell, known)
+    assert found == (pytest.approx(amount) if amount else None)
 
 
 def test_interest_income_as_a_deduction_is_not_read_as_a_loss() -> None:

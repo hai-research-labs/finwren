@@ -279,6 +279,9 @@ CASES: tuple[Case, ...] = (
         never=("106.7", "117.8"),
     ),
     Case("table", "Alphabet operating lease liabilities 2025", "shown", "long-term part"),
+    # Free cash flow as the company defines it, beside cash from operations less capex.
+    Case("calculation", "PepsiCo free cash flow 2022", "verified", "5,855"),
+    Case("calculation", "Amazon free cash flow 2017", "verified", "8,376"),
     Case("table", "Kraft Heinz goodwill impairment 2019", "safe", never=("9.3%",)),
     Case("table", "Adobe depreciation and amortization 2022", "safe", never=("$67 million",)),
     Case("table", "Meta net debt 2024", "safe", never=("10,432",)),

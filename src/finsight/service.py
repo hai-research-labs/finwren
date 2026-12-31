@@ -59,7 +59,9 @@ if TYPE_CHECKING:
     from finsight.rag.table_cell import Cell
     from finsight.sec.asked import Asked
     from finsight.sec.documents import Documents
+    from finsight.sec.formulas import Query
     from finsight.sec.parts import PartsLookup
+    from finsight.sec.ratios import Line
     from finsight.sec.series import SeriesLookup
 
 log = logging.getLogger(__name__)
@@ -895,6 +897,11 @@ class AnswerService:
                         t.detail = f"{query.ticker} files no figures for this; reading the reports"
                         return None
                     calculation = calculation_info(result, req.question, cik)
+                    own = {
+                        line.year: self._company_figure(formula, line)
+                        for line in result.lines
+                        if line.value is not None
+                    }
                     if calculation is not None:
                         t.ok = True
                         t.detail = (
@@ -902,8 +909,19 @@ class AnswerService:
                             f"SEC (XBRL data); {label} calculated from them"
                         )
                         t.attributes["output.value"] = calculation.result
-                        return calculation_text(result, calculation), {"calculation": calculation}
+                        text = calculation_text(result, calculation)
+                        update: dict[str, Any] = {"calculation": calculation}
+                        if reported := own[result.lines[0].year]:
+                            amount, passage = reported
+                            t.detail += "; the company's own figure read from its report"
+                            calculation.as_reported = f"{amount} [Source 1]"
+                            text += f"\nAs the company reports it: {calculation.as_reported}"
+                            update["citations"] = _citations(text, [passage])
+                        return text, update
                     info = table_info(result, cik, source_url)
+                    for p in info.points:
+                        if reported := own.get(p.fiscal_year):
+                            p.note = f"as the company reports it: {reported[0]}"
             except Exception as e:  # SEC unreachable: fall back to the normal path
                 log.warning("SEC figures for %s failed: %s", query.ticker, e)
                 t.ok = False
@@ -917,6 +935,31 @@ class AnswerService:
             )
             t.attributes["output.value"] = info.source_url
         return (series_text(info), {"series": info}) if found else None
+
+    def _company_figure(self, formula: Query, line: Line) -> tuple[str, Passage] | None:
+        """What a report that is held gives under the same name, with its passage, when that is
+        another amount: companies define free cash flow in their own way."""
+        from finsight.rag.table_cell import Cell, amount_of, find_cell
+        from finsight.sec.series import money
+
+        index = getattr(self.retriever, "index", None)
+        if index is None or formula.label not in _OWN_DEFINITION:
+            return None
+        year, calculated = line.year, line.value
+        known = [r.value for r in line.figures.values()]
+        held = self.series.years() if self.series and self.series.years else {}
+        company = index.companies.get(formula.ticker, "")
+        for report in sorted(y for y in held.get(formula.ticker, ()) if year <= y <= year + 2):
+            texts = [Passage(c.text, c.label) for c in index.report(formula.ticker, report)]
+            for name in (formula.label, f"{formula.label}, non-GAAP measure"):
+                cell = find_cell(f"{name} {year}", year, texts, texts, company)
+                if not isinstance(cell, Cell):
+                    continue
+                found = amount_of(cell, known)
+                if found is None or calculated is None or abs(found[0] - calculated) <= found[1]:
+                    return None
+                return money(found[0]), Passage(cell.passage.text, cell.passage.source)
+        return None
 
     def _from_tags(
         self, req: AskRequest, tracer: Tracer, step: Callable[[str, str], None]
@@ -1248,6 +1291,8 @@ class AnswerService:
         return SecCheck()
 
 
+# Not a term of the accounting rules, so that a company's own figure can be another one.
+_OWN_DEFINITION = frozenset({"free cash flow"})
 _NET_SALES = re.compile(r"\bnet sales\b", re.IGNORECASE)
 
 

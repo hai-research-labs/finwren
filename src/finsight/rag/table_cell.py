@@ -328,6 +328,24 @@ def _scale(cell: Cell) -> float | None:
     return next((v for k, v in SCALES.items() if k in amount), 1.0)
 
 
+def amount_of(cell: Cell, known: Iterable[float]) -> tuple[float, float] | None:
+    """The figure in full and how far rounding can move it: "2,317" in millions is 2.317e9,
+    give or take 1e6. The `known` amounts, such as the operating cash flow filed with the SEC,
+    show the unit of a table that prints them too. None when the unit stays unknown."""
+    numbers = set(re.findall(r"(?<![\d,.])\d[\d,]*(?:\.\d+)?", cell.passage.text))
+    printed_in = (
+        scale
+        for scale in (1e6, 1e3)
+        for amount in known
+        for digits in (0, 1)
+        if abs(amount) >= 100 * scale and f"{abs(amount) / scale:,.{digits}f}" in numbers
+    )
+    scale = next(printed_in, None) or _scale(cell)
+    if scale is None:
+        return None
+    return _amount(cell.printed) * scale, _last_digit(cell.printed) * scale
+
+
 def _same_amount(one: Cell, other: Cell) -> bool | None:
     """Also "3,027" in millions and "3,026,883" in thousands. None: perhaps."""
     a, b = sorted((one, other), key=lambda c: abs(_amount(c.printed)))

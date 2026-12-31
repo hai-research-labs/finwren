@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -11,7 +12,7 @@ from finsight.schemas import AskRequest, AskResponse
 from finsight.sec.formulas import read
 from finsight.sec.ratios import _letter, calculate
 from finsight.sec.series import SeriesLookup
-from finsight.service import AnswerService
+from finsight.service import AnswerService, Passage
 
 COMPANIES = {"NKE": "NIKE, Inc."}
 
@@ -196,3 +197,68 @@ def test_total_receivables_are_named_as_such() -> None:
 
 def test_letters_after_z() -> None:
     assert [_letter(i) for i in (0, 25, 26, 27)] == ["A", "Z", "A2", "B2"]
+
+
+# ---- a figure that companies define themselves --------------------------------------------
+
+
+class NikeReport:
+    """The report of 2022, with one table."""
+
+    def __init__(self, rows: str) -> None:
+        text = f"(In millions)\n2022 | 2021\nCash provided by operations | 200 | 100\n{rows}"
+        self.index = SimpleNamespace(
+            companies=COMPANIES,
+            catalog=lambda: {"NKE": ("NIKE, Inc.", {2022})},
+            report=lambda ticker, year: [
+                SimpleNamespace(text=text, label=f"NKE 10-K FY{year}, Item 7")
+            ],
+        )
+
+    def retrieve(self, question: str, filters: Any) -> list[Passage]:
+        return []
+
+
+def free_cash_flow(question: str, rows: str, edgar: type[FakeEdgar] = FakeEdgar) -> AskResponse:
+    held = {"NKE": {2022}}
+    series = SeriesLookup(edgar, lambda: COMPANIES, lambda: held)
+    service = AnswerService(FakeLLM(reply="no"), retriever=NikeReport(rows), series=series)
+    return service.answer(AskRequest(question=question))
+
+
+@pytest.mark.parametrize(
+    ("rows", "own"),
+    [
+        ("Free cash flow | 75 | 30", "$75 million"),
+        ("Free cash flow (1) | (75) | 30", "-$75 million"),
+        ("Free cash flow, non-GAAP measure | 75 | 30", "$75 million"),
+        ("Free cash flow | 90 | 40", None),  # the same amount is not said twice
+        ("Free cash flow | 89.6 | 40", "$90 million"),  # not the same: 200.0 less 110.4
+        ("Free cash flow | - | 40", None),
+        ("Free cash flow conversion | 75% | 40%", None),  # another item
+        ("Free cash flow | 75 | 30\nFree cash flow | 60 | 20", None),  # which one?
+        ("Inventories | 75 | 30", None),
+    ],
+)
+def test_the_companys_own_free_cash_flow_stands_beside_the_calculation(
+    rows: str, own: str | None
+) -> None:
+    reply = free_cash_flow("Nike free cash flow 2022", rows)
+    assert reply.calculation is not None and reply.calculation.result == "$90 million"
+    assert reply.calculation.as_reported == (f"{own} [Source 1]" if own else None)
+    assert ("As the company reports it" in reply.answer) is bool(own)
+    assert [c.source for c in reply.citations] == (["NKE 10-K FY2022, Item 7"] if own else [])
+
+
+def test_a_table_of_free_cash_flow_names_the_companys_own_figures() -> None:
+    reply = free_cash_flow("Nike free cash flow 2020 to 2022", "Free cash flow | 75 | 40")
+    assert reply.series is not None
+    notes = [p.note for p in reply.series.points]
+    # No report with 2020 is held, and 2021 is the same amount.
+    assert notes == [None, None, "as the company reports it: $75 million"]
+    assert "FY2022: $90 million (as the company reports it: $75 million)" in reply.answer
+
+
+def test_a_margin_of_free_cash_flow_is_only_calculated() -> None:
+    reply = free_cash_flow("Nike free cash flow margin 2022", "Free cash flow | 75 | 40")
+    assert reply.calculation is not None and reply.calculation.as_reported is None

@@ -68,7 +68,8 @@ def shown(answer: AskResponse) -> list[tuple[float, str]]:
         points = [p.value_usd for p in answer.series.points if p.value_usd is not None]
         return [(value / 1e6, "") for value in points]
     if answer.calculation is not None:
-        return _amounts([answer.calculation.result])
+        own = answer.calculation.as_reported or ""
+        return _amounts([answer.calculation.result, own.partition(" [")[0]])
     text = re.sub(r"\[Source[^\]]*\]", "", answer.answer)
     figures = _FIGURE.finditer(text)
     return _amounts([m.group(0) for m in figures if "$" in m.group(0) or m["unit"]])

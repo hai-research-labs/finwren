@@ -62,6 +62,8 @@ class CalculationInfo(BaseModel):
     model_answer: str | None  # what the model wrote on its Answer line
     model_was_right: bool
     filings: list[Filing] = []  # the 10-Ks, when the inputs are SEC data
+    # Another figure that the company itself gives under this name: "$2,317 million [Source 1]".
+    as_reported: str | None = None
 
 
 class SeriesPoint(BaseModel):

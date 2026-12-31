@@ -14,7 +14,7 @@ import re
 from collections.abc import Mapping
 from dataclasses import dataclass
 
-from finsight.rag.retriever import without_names
+from finsight.rag.retriever import mention, without_names
 from finsight.sec.facts import COMPUTED, METRICS
 from finsight.sec.years import YEAR, years_in
 
@@ -224,9 +224,19 @@ def future_result(question: str, ticker: str, companies: Mapping[str, str]) -> A
     return asked if asked and asked.key in _RESULTS else None
 
 
+def _name_said_twice(question: str, ticker: str, company: str) -> bool:
+    """ "Waste Management waste revenue": the second "waste" is a part, not the company."""
+    said = [
+        set(re.findall(r"\w+", m[0].lower())) for m in mention(ticker, company).finditer(question)
+    ]
+    return any(one < other for one in said for other in said)
+
+
 def asked_item(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:
     """The one reported item the question asks for, or None when it is not certain."""
     if part_or_adjusted(question) or _OWN_DEFINITION.search(question):
+        return None
+    if ticker in companies and _name_said_twice(question, ticker, companies[ticker]):
         return None
     text = _TELL_US.sub(" ", _UNITED_STATES.sub("US ", _ASIDE.sub(" ", question)))
     text = _COMPANY_SALES.sub(_ONE_WORD, text)
