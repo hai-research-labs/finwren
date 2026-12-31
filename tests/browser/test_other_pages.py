@@ -53,6 +53,13 @@ STATS: dict[str, Any] = {
             for day, code, model, declined in ((29, 0, 0, 0), (30, 9, 3, 1), (31, 1, 0, 0))
         ],
         "median_wait_ms": {"code": 420, "model": 21_400, "declined": None},
+        "answer_ms": {
+            "answered": {"p50": 500, "p95": 30_000, "n": 13},
+            "code": {"p50": 420, "p95": 900, "n": 10},
+            "model": {"p50": 21_400, "p95": 33_000, "n": 3},
+            "read": {"p50": 20_000, "p95": 31_000, "n": 3},
+            "stored": {"p50": None, "p95": None, "n": 0},
+        },
     },
     "latency_ms": {
         "new_answer": {"p50": 21_400, "p95": 33_000, "n": 80},
@@ -70,12 +77,14 @@ def test_the_performance_page_shows_the_counts(page: Page, site: Site) -> None:
     page.goto(f"{site.url}/performance")
     expect(page.locator("#live")).to_contain_text("Live")
     expect(page.locator("#visitors-since")).to_contain_text("1,000 questions since December")
+    expect(page.locator("#visitors-since")).to_contain_text("outside its task, 73% were answered")
     expect(page.locator("#g-answered")).to_have_text("700 \u00b7 70%")
     expect(page.locator("#g-checked")).to_have_text("20 \u00b7 2%")
     more = page.locator("#visitors-more")
     expect(more).to_contain_text("7 failed")
     expect(more).to_contain_text("13 turned away")
-    expect(page.locator("#lat tr").first).to_contain_text("21.4 s")
+    expect(page.locator("#lat tr").first).to_contain_text("500 ms")
+    expect(page.locator("#lat tr").nth(2)).to_contain_text("21.4 s")
     expect(page.locator("#lat tr").last).to_contain_text("\u2013")  # none yet
     expect(page.locator("#speed")).to_contain_text("130 tokens per second")
     checks = page.locator("#checks")
@@ -83,6 +92,32 @@ def test_the_performance_page_shows_the_counts(page: Page, site: Site) -> None:
     expect(checks).to_contain_text("Asked for a share price")
     expect(checks.locator("tr", has_text="Stopped by the visitor")).to_contain_text("4")
     expect(checks).not_to_contain_text("ungrounded_numbers")
+
+
+def test_the_page_starts_with_the_live_numbers(page: Page, site: Site) -> None:
+    counts = {"visitors": STATS["visitors"]}
+    page.clock.install()
+    page.route("**/stats", lambda route: route.fulfill(json=STATS | counts))
+    page.goto(f"{site.url}/performance")
+    expect(page.locator("h2").first).to_have_text("Live now")
+    expect(page.locator("#n-questions")).to_have_text("14")
+    expect(page.locator("#n-today")).to_have_text("1 today (UTC)")
+    expect(page.locator("#n-answered")).to_have_text("93%")
+    expect(page.locator("#n-code")).to_have_text("77%")  # 10 of 13; asked before is left out
+    expect(page.locator("#n-fast")).to_have_text("typically after 420 ms")
+    expect(page.locator("#n-model")).to_have_text("21.4 s")
+    # One box for each number, without boxes inside it.
+    borders = "e => [...e.children].map(c => getComputedStyle(c).borderTopWidth)"
+    assert set(page.locator(".tile").first.evaluate(borders)) == {"0px"}
+    # A new question appears without a reload.
+    days = [
+        *STATS["visitors"]["days"][:-1],
+        {"day": "2026-12-31", "code": 2, "model": 0, "declined": 0},
+    ]
+    counts["visitors"] = STATS["visitors"] | {"days": days}
+    page.clock.fast_forward(31_000)
+    expect(page.locator("#n-questions")).to_have_text("15")
+    expect(page.locator("#n-today")).to_have_text("2 today (UTC)")
 
 
 def test_the_chart_of_the_days_agrees_with_its_table(page: Page, site: Site) -> None:
@@ -130,7 +165,7 @@ def test_the_performance_page_works_without_counts(page: Page, site: Site, visit
     expect(page.locator("#live")).to_contain_text("Live")
     words = "0 questions so far" if visitors else "The questions of all visitors"
     expect(page.locator("#visitors-since")).to_contain_text(words)
-    expect(page.locator("#lat tr")).to_have_count(4)
+    expect(page.locator("#lat tr")).to_have_count(5)
 
 
 def test_no_page_counts_the_tests(page: Page, site: Site) -> None:
@@ -270,7 +305,7 @@ def test_the_performance_page_works_with_the_real_counts(page: Page, site: Site)
     expect(page.locator("#live")).to_contain_text("Live")
     expect(page.locator("#visitors-since")).to_have_text(re.compile(r"^[\d,]+ questions? "))
     expect(page.locator("#days tr")).to_have_count(14)
-    expect(page.locator("#lat tr")).to_have_count(4)
+    expect(page.locator("#lat tr")).to_have_count(5)
 
 
 def test_the_performance_page_says_when_the_server_is_away(page: Page, site: Site) -> None:

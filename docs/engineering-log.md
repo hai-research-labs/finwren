@@ -9,6 +9,25 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The live numbers on the Performance page were hard to find, and some were empty
+
+**Found by.** The owner, on staging: "we dont have live metrics".
+**Cause.** The counts of the visitors stood halfway down the page, below the results of the tests. The table of response times started from zero at
+each restart, so after every release it was empty. The table "Checks at work" mixed two counts: 70 blocked answers, with our own tests, beside 13 held
+back, without them.
+**Change.** The page starts with "Live now": questions of the last 14 days, the share answered, the share of the answers that needed no language model, and the
+typical waits, all renewed every 30 seconds. The response times come from the meter (`answer_ms` in `GET /stats`), which survives a restart, and now also show answers
+without the model. The line on blocked answers is gone, because "Held back by a check" says the same for visitors; the two lines on calculations say
+that they include our own tests. After an outside review of the page the lines of the chart are called "external benchmark" and "our own development
+questions", the caption says that the last point is partly worked out from saved answers, and the share answered is also given without the questions
+outside the task of the app. Answers stored from before are left out of the share without the model, since the model may have made them. Not taken
+over: "81% accuracy" as the first number of the page, because it holds only when the right page is given; with the search it is 39% of
+FinanceBench. The small tiles of "Your session" had a box around each line, from a style meant for another page; it is gone.
+**Limits.** The time of the search alone is no longer in the table, since the meter does not store it; `GET /stats` still gives it since the last
+restart. The accuracy of answers to visitors can't be shown live, because nobody knows the right answers.
+**Tests.** `test_the_page_starts_with_the_live_numbers`, `test_each_day_and_the_typical_wait_of_each_way`,
+`test_deleted_data_stays_in_the_counts_without_its_ids`, `test_the_performance_page_shows_the_counts`.
+
 ## 2026-12-31 · Amazon's own free cash flow was missing on staging
 
 **Found by.** The user test on staging: "Amazon free cash flow 2017" gave only the calculation, $6,410 million, without the $8,376 million that the
