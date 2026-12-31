@@ -675,6 +675,31 @@ def test_the_checks_around_the_user_tests_pass_on_a_good_site(start: Start) -> N
     assert len(found) > 10 and [(name, wrong) for name, wrong in found if wrong] == []
 
 
+def test_the_check_after_a_release_accepts_a_good_site(
+    start: Start, sec: SecSite, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """scripts/verify_release.py decides on a rollback, so it has to know every way to an answer.
+    Its own questions need the real library; these take the same three ways here."""
+    script = load_script("verify_release")
+    client = start(lambda _: "Total net sales, 2023: $383,285 million [Source 1]")
+    ways: list[set[str]] = []
+
+    def post(url: str, body: dict[str, Any], timeout: float = 0) -> dict[str, Any]:
+        reply = ask(client, **body)
+        ways.append({s["name"] for s in reply["trace"]["steps"]})
+        return reply
+
+    monkeypatch.setattr(script, "_post", post)
+    pasted = script.REAL_QUESTIONS[2]
+    filed = ({"question": NET_SALES}, "383,285")
+    questions = (filed, ({"question": STORES}, "54"), pasted)
+    monkeypatch.setattr(script, "REAL_QUESTIONS", questions)
+    assert script.check_answers("")
+    assert "SEC figures" in ways[1] and "table" in ways[2] and "model" in ways[3]
+    sec.down = True  # the figure is then read from the report
+    assert script.check_answers("")
+
+
 # ---- what is counted, and whose it is -----------------------------------------------------
 
 

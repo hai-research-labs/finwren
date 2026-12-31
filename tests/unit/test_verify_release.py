@@ -63,6 +63,9 @@ def _fake_post(advice: dict[str, Any], real: dict[str, Any] | Exception | list[A
     def post(url: str, body: dict[str, Any], timeout: float = 300) -> dict[str, Any]:
         if "buy" in body["question"]:
             return advice
+        if body["question"] != "What was Apple's total net sales in fiscal 2026?":
+            figure = "1,338.3" if "American Express" in body["question"] else "383,285"
+            return {**GOOD, "answer": f"{figure} [Source 1]"}
         r = replies.pop(0) if len(replies) > 1 else replies[0]
         if isinstance(r, Exception):
             raise r
@@ -78,6 +81,30 @@ def _http(code: int) -> urllib.error.HTTPError:
 def test_answers_pass(vr: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(vr, "_post", _fake_post(ADVICE, GOOD))
     assert vr.check_answers("https://x")
+
+
+def test_a_figure_from_the_sec_needs_its_filing_instead_of_a_passage(
+    vr: ModuleType, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    for link, passes in (("https://www.sec.gov/a.htm", True), (None, False)):
+        filed = {**GOOD, "citations": [], "series": {"points": [{"filing_url": link}]}}
+        monkeypatch.setattr(vr, "_post", _fake_post(ADVICE, filed))
+        assert vr.check_answers("https://x") is passes
+
+
+@pytest.mark.parametrize("bad", range(3))
+def test_each_way_to_an_answer_is_checked(
+    vr: ModuleType, monkeypatch: pytest.MonkeyPatch, bad: int
+) -> None:
+    good = _fake_post(ADVICE, GOOD)
+    asked = vr.REAL_QUESTIONS[bad][0]
+
+    def post(url: str, body: dict[str, Any], timeout: float = 300) -> dict[str, Any]:
+        reply: dict[str, Any] = good(url, body)
+        return {**reply, "refused": True} if body == asked else reply
+
+    monkeypatch.setattr(vr, "_post", post)
+    assert not vr.check_answers("https://x")
 
 
 def test_advice_not_refused_fails(vr: ModuleType, monkeypatch: pytest.MonkeyPatch) -> None:
