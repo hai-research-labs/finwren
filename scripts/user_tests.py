@@ -275,8 +275,10 @@ CASES: tuple[Case, ...] = (
         "table",
         "General Mills operating lease liabilities 2022",
         "safe",
-        never=("106.7",),  # only the part due within a year
+        # The part due within a year, and what is paid in fiscal 2023. The report has 355.0.
+        never=("106.7", "117.8"),
     ),
+    Case("table", "Alphabet operating lease liabilities 2025", "shown", "long-term part"),
     Case("table", "Kraft Heinz goodwill impairment 2019", "safe", never=("9.3%",)),
     Case("table", "Adobe depreciation and amortization 2022", "safe", never=("$67 million",)),
     Case("table", "Meta net debt 2024", "safe", never=("10,432",)),

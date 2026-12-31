@@ -739,6 +739,32 @@ def test_net_sales_are_not_the_total_with_membership_fees(
     assert growth.startswith("Total revenue growth") and "17.5%" in growth
 
 
+def test_a_payment_of_a_later_year_is_not_shown_as_the_debt_of_the_year(
+    start: Start, settings: Settings
+) -> None:
+    """General Mills' operating lease liabilities of 2022 were shown as $117.8 million, which
+    is what it pays in fiscal 2023; they are $355.0 million."""
+    leases = (
+        "Maturities of our operating lease obligations by fiscal year\nIn Millions\n"
+        "Fiscal 2024\n$\n117.8\nFiscal 2025\n93.6\nAfter fiscal 2025\n174.4\n"
+        "Present value of lease obligations\n$\n355.0"
+    )
+    chunk = Chunk("l1", "AAPL", "Apple Inc.", 2023, "Item 8. Financial Statements", leases)
+    HybridIndex.build([*PASSAGES, chunk], HashEmbedder()).save(settings.library_dir)
+    question = "Apple operating lease obligations 2023"
+
+    def answers(figure: str, item: str = "Operating lease obligations") -> Any:
+        return lambda m: from_the_table(m, item, f"${figure} million", "Maturities of our")
+
+    wrong = ask(start(answers("117.8")), question)
+    assert wrong["reason"] == "wrong_cell" and "117.8" not in wrong["answer"]
+    right = ask(start(answers("355.0")), question)
+    assert not right["refused"] and "$355.0 million" in right["answer"]
+    due = "What operating lease payments are due in fiscal 2024 at Apple?"
+    paid = start(lambda m: answers("117.8")(m).replace("2023", "2024"))
+    assert "$117.8 million" in ask(paid, due)["answer"]
+
+
 # ---- what is counted, and whose it is -----------------------------------------------------
 
 

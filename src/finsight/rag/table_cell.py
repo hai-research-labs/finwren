@@ -88,6 +88,10 @@ _CHANGES = re.compile(
     r"(?=^(?:net )?cash |\Z)",
     re.IGNORECASE | re.MULTILINE | re.DOTALL,
 )
+# On a balance sheet a debt named after "Total current liabilities" is only what is due later.
+_DEBT_OF_LEASES = re.compile(r"\blease (?:liabilit|obligation)", re.IGNORECASE)
+_SAYS_WHEN = re.compile(r"\b(?:non-?current|current|long-term|due|total)\b", re.IGNORECASE)
+_CURRENT_ENDS = re.compile(r"^total current liabilities\b", re.IGNORECASE | re.MULTILINE)
 _LOOK_FOR_TITLE = 200  # characters at the top of a passage
 _TITLE_LENGTH = 120
 _FEWEST_WORDS = 2  # "Total" and "Sales" alone name rows in many tables
@@ -97,6 +101,15 @@ _DIGITS = 3  # "3,027" is 3,026,883 rounded; "10" can be anything
 
 def _without_note(label: str) -> str:
     return _NOTE_NUMBER.sub("", _FOOTNOTES.sub("", label.strip()))
+
+
+def _with_part(label: str, passage: str) -> str:
+    """ "Operating lease liabilities" of Alphabet's balance sheet are the long-term part."""
+    if _DEBT_OF_LEASES.search(label) and not _SAYS_WHEN.search(label):
+        ends = _CURRENT_ENDS.search(passage)
+        if ends and passage.find(f"\n{label}", ends.end()) >= 0:
+            return f"{label}, long-term part"
+    return label
 
 
 def _kinds(text: str) -> frozenset[str]:
@@ -167,7 +180,8 @@ class _Found:
 
     def cell(self, year: int) -> Cell:
         printed = _in_year(self.row, year, report_year(self.source.source))
-        return Cell(_without_note(self.row.label), year, printed, self.source)
+        label = _with_part(_without_note(self.row.label), self.source.text)
+        return Cell(label, year, printed, self.source)
 
 
 def _is_statement(text: Text) -> bool:
@@ -252,7 +266,9 @@ def find_cell(
         return None
     if whole := _whole(different, year):
         return whole
-    return SameName(cell.label, year, tuple(r.cell(year).printed for r in different))
+    return SameName(
+        _without_note(different[0].row.label), year, tuple(r.cell(year).printed for r in different)
+    )
 
 
 def net_sales_apart(report: Iterable[Text], year: int) -> Cell | None:

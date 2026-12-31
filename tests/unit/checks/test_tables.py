@@ -403,3 +403,58 @@ def test_a_cell_keeps_its_sign_and_percent() -> None:
     )
     assert rate.printed == ("18.9%", "17.0%") and loss.printed == ("-299", "-1,020")
     assert loss.values == ("299", "1,020") and len(empty.printed) == len(empty.values)
+
+
+# ---- payments of later years ------------------------------------------------------------
+
+LEASES = """Maturities of our operating and finance lease obligations by fiscal year are
+as follows:
+In Millions
+Operating Leases
+Finance Leases
+Fiscal 2023
+$
+117.8
+$
+0.8
+Fiscal 2024
+93.6
+0.4
+After fiscal 2024
+174.4
+-
+Present value of lease obligations
+$
+355.0
+$
+1.2"""
+BONDS = "2023 | $ | 1,767\n2024 | 1,699\nThereafter | 3,834\nTotal | $ | 7,300"
+
+
+@pytest.mark.parametrize(
+    ("line", "passage", "expected"),
+    [
+        ("Operating lease liabilities, 2022: $117.8 million", LEASES, "year"),
+        ("Operating lease liabilities, 2022: $174.4 million", LEASES, "year"),
+        ("Operating lease liabilities, 2022: $355.0 million", LEASES, None),
+        ("Operating lease payments, 2023: $117.8 million", LEASES, None),  # its own year
+        ("Long-term debt, 2022: $1,767 million", BONDS, "year"),
+        ("Long-term debt, 2022: $7,300 million", BONDS, None),
+        # The figure is also given as one of the year itself.
+        ("Notes, 2022: $1,767 million", f"2022 | 2021\nNotes | 1,767 | 9\n{BONDS}", None),
+        # One later year alone can be a date of something else, and these are the columns.
+        ("Notes, 2022: $5,000 million", "Notes due\n2030 | $ | 5,000", None),
+        ("Notes, 2022: $9 million", "2024 | 2023 | 2022\nNotes | 7 | 8 | 9", None),
+    ],
+)
+def test_a_payment_of_a_later_year_is_not_the_figure_of_the_year(
+    line: str, passage: str, expected: str | None
+) -> None:
+    assert fault(line, passage, "GIS 10-K FY2022, Item 8") == expected
+
+
+def test_a_payment_is_shown_to_a_question_that_asks_for_payments() -> None:
+    line = "Operating lease payments, 2022: $117.8 million [Source 1]"
+    source = ["GIS 10-K FY2022, Item 8"]
+    assert misplaced(line, [LEASES], source, "lease payments due next year") is None
+    assert misplaced(line, [LEASES], ["pasted context"], "lease liabilities 2022") is None

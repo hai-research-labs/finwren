@@ -277,6 +277,25 @@ def test_how_much_an_item_changed_is_not_the_item() -> None:
     assert printed("purchases of marketable securities 2025", flows) == "100"  # after the changes
 
 
+@pytest.mark.parametrize(
+    ("row", "label"),
+    [
+        ("Operating lease liabilities", "Operating lease liabilities, long-term part"),
+        ("Long-term operating lease liabilities", "Long-term operating lease liabilities"),
+        ("Deferred income taxes", "Deferred income taxes"),
+    ],
+)
+def test_a_row_of_long_term_leases_is_named_as_a_part(row: str, label: str) -> None:
+    """Alphabet's "Operating lease liabilities" leave out what is due within a year."""
+    head = f"Consolidated Balance Sheets\n{HEAD}"
+    total = "Total current liabilities | 100 | 90 | 80\n"
+    year, asked = 2025, f"{row} 2025"
+    after = find_cell(asked, year, [passage(f"{head}{total}{row} | 12 | 11 | 10", item="8")])
+    assert isinstance(after, Cell) and (after.label, after.printed) == (label, "12")
+    before = find_cell(asked, year, [passage(f"{head}{row} | 12 | 11 | 10\n{total}", item="8")])
+    assert isinstance(before, Cell) and before.label == row
+
+
 def test_interest_income_as_a_deduction_is_not_read_as_a_loss() -> None:
     deducted, earned = (f"{HEAD}Interest income | {x} | 1 | 1" for x in ("(490)", "490"))
     assert printed("interest income 2025", deducted) == ""

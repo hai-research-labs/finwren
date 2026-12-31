@@ -9,6 +9,20 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · A payment of a later year shown as the lease liability
+
+**Found by.** The audit of 0.6.0 (issue 167): "General Mills operating lease liabilities 2022" could show $117.8 million. That is the payment due in
+one later year, from the table of payments; the liability is $355.0 million.
+**Cause.** The check of year and row looks for the year above the column. A table of payments has the years at the start of its rows and mostly no
+years above, so nothing contradicted the figure.
+**Change.** A table with at least two later years as names of rows is a table of payments. A figure of such a row is withheld, unless the
+question asks for payments. The part of a lease or a debt that stands below "Total current liabilities" is now called "long-term part".
+**Measured.** On the 73 reports of the library 180 such tables are found. Of 1,091 figures with a year above their column the rule stops three, and all
+three are payments.
+**Limits.** The answer is withheld; the sum of both parts is not calculated.
+**Tests.** `test_a_payment_of_a_later_year_is_not_the_figure_of_the_year`, `test_a_payment_is_shown_to_a_question_that_asks_for_payments`,
+`test_a_payment_of_a_later_year_is_not_shown_as_the_debt_of_the_year`, two questions as a visitor.
+
 ## 2026-12-31 · Net sales answered with the total that includes membership fees
 
 **Found by.** An audit of 0.6.0 on staging: "Costco net sales 2021" was answered with $195,929 million and the label "SEC verified". The report gives
