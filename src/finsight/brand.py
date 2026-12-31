@@ -78,8 +78,9 @@ def logo(name: str) -> str:
 
 
 def head(page: str, path: str, settings: Settings) -> str:
-    """The theme, the help chat, the icons, and what another site shows when someone shares a
-    link to this page: its own title and description, and a picture."""
+    """The theme, the help chat, the icons, the address that search engines list this page under
+    (another host may serve the same page), and what another site shows when someone shares a
+    link to it: its own title and description, and a picture."""
     title = re.search(r"<title>(.*?)</title>", page)
     description = re.search(r'<meta name="description" content="(.*?)">', page)
     site = escape(settings.site_url.rstrip("/"))
@@ -104,6 +105,7 @@ def head(page: str, path: str, settings: Settings) -> str:
         '<link rel="icon" href="/brand/icon.svg" type="image/svg+xml">',
         '<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">',
         '<link rel="manifest" href="/site.webmanifest">',
+        f'<link rel="canonical" href="{site}{path}">',
         *(f'<meta property="{key}" content="{value}">' for key, value in shared.items()),
         '<meta name="twitter:card" content="summary_large_image">',
     ]
@@ -132,6 +134,27 @@ def manifest(settings: Settings) -> dict[str, object]:
             for size in (192, 512)
         ],
     }
+
+
+def robots(settings: Settings) -> str:
+    """robots.txt: search engines may read every page. Staging and the operator's page answer
+    with "noindex" instead, which a search engine sees only when it may read them."""
+    return f"User-agent: *\nAllow: /\n\nSitemap: {settings.site_url.rstrip('/')}/sitemap.xml\n"
+
+
+def sitemap(settings: Settings) -> str:
+    """sitemap.xml: the address of every page, for search engines."""
+    site = escape(settings.site_url.rstrip("/"))
+    pages = "".join(
+        f"  <url><loc>{site}{path}</loc></url>\n"
+        for path, name in PAGE_FILES.items()
+        if name.endswith(".html")
+    )
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"{pages}</urlset>\n"
+    )
 
 
 def label(settings: Settings) -> str:

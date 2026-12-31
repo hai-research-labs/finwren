@@ -471,6 +471,15 @@ def check_site(site: Site) -> list[tuple[str, str]]:
         wrong = "" if status == 200 and "</html>" in text and "{{" not in text else f"HTTP {status}"
         found.append((f"page {path}", wrong))
 
+    listed = re.findall(r"<loc>https?://[^/<]+([^<]*)</loc>", site.call("/sitemap.xml")[1])
+    wrong = "" if set(listed) == set(PAGES) - {"/connect"} else f"the list has {listed}"
+    for path in listed:
+        named = re.findall(r'rel="canonical" href="https?://[^/"]+([^"]*)"', site.call(path)[1])
+        wrong = wrong or ("" if named == [path] else f"{path} names {named}")
+    if "/sitemap.xml" not in site.call("/robots.txt")[1]:
+        wrong = "no robots.txt that names the list"
+    found.append(("search engines get the list of pages, and one address for each", wrong))
+
     health = json.loads(site.call("/health")[1] or "{}")
     more = sorted(set(health) - {"status", "model", "version", "commit", "disk_ok"})
     wrong = f"it tells {more}" if more else "" if health.get("disk_ok") else "the disk is filling"

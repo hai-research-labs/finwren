@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Search engines saw the same pages under two addresses
+
+**Symptom.** The site answers under its first address as well, so that old links and connected assistants keep working. No page said which address
+is the main one, and `robots.txt` and `sitemap.xml` did not exist.
+**Change.** Each page names its own address (`rel="canonical"`), built from the setting `site_url`. `sitemap.xml` lists the pages from the same
+list that the server uses, so a new page is in it without a further step. `robots.txt` allows everything and names the sitemap. It does not block
+staging or the operator's page: they answer with "noindex", which a search engine sees only when it may read them.
+**Limits.** A canonical address is a hint that a search engine can ignore.
+**Tests.** `test_search_engines_get_one_address_for_each_page`, `test_the_sitemap_lists_every_page_and_nothing_else`,
+`test_a_new_address_of_the_site_is_one_setting`; the visitor tests check the running site.
+
 ## 2026-12-31 · The architecture page starts with a map, and each part gets a page of its own
 
 **Why.** The page described the whole system in one long text. The help chat came without a description, and an agent is planned, so the text
