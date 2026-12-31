@@ -17,7 +17,7 @@ import logging
 import sqlite3
 import threading
 import time
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from typing import TypedDict
@@ -33,6 +33,11 @@ log = logging.getLogger("finsight")
 _DAY_S = 86_400
 _DELETED = Tenant("deleted", "deleted")  # as in Store.delete_tenant
 _MAX_UNSAVED = 10_000  # rows kept in memory while the database cannot be written
+
+
+def is_own_test(headers: Mapping[str, str]) -> bool:
+    """Our tests of a release say so, and are kept apart from the visitors."""
+    return "x-release-check" in headers
 
 
 class ModelCost(TypedDict, total=False):

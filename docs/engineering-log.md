@@ -9,6 +9,68 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The Performance page gave numbers without their reasons
+
+**Found by.** The owner: the page said "57% declined", which looks bad and explains nothing, and the results of the releases stood on another page.
+**Cause.** One number held everything without an answer: figures that no report gives, questions for advice, questions asked back, and our own tests
+after each release, which ask for refusals on purpose.
+**Change.** The page now starts with the results of each release: a chart, what holds the score back, and for each release the problem, the
+change, and links to the code and the issue. FinanceBench is the main line. Our own questions are the thin one, because faults are looked for in
+them, so their score rises faster. Below it stands what visitors got, in five groups, and each of the last 14 days: answered without the model, by the
+model, or not, with the median wait. These counts come from the meter and leave out our own tests.
+**Limits.** The meter has counted since December 25, 2026; days are in UTC. Questions typed by hand on the site by its owner count as a visitor's. The
+effect of 0.6.0 on our own questions was worked out from saved answers, as the page says.
+**Tests.** `unit/ops/test_metrics.py`, `test_our_own_tests_are_not_in_the_public_counts`,
+`test_the_public_counts_tell_code_from_model_and_visitors_from_tests`, `test_the_chart_of_the_releases_shows_every_measurement`,
+`test_the_chart_of_the_days_agrees_with_its_table`, `test_the_performance_page_works_without_counts`.
+
+## 2026-12-31 · Free cash flow that is not the company's own figure
+
+**Found by.** Reading wrong answers of the A1 development questions (issue 139). Free cash flow was calculated as cash from operations minus capital
+expenditure, and labelled so. Companies define it in their own way: PepsiCo reports $5,855 million for 2022.
+**Change.** The calculation stays, since it is the same for all companies. When the report prints a row "Free cash flow" with another amount, the
+answer adds "As the company reports it", with the passage. The unit is accepted only when a filed figure stands in the same table, because many of
+these tables name no unit. The same amount is not said twice.
+**Effect.** On the development reports the second figure appears for ServiceNow, O'Reilly, Waste Management, Union Pacific and SLB; in the library for
+PepsiCo, Amazon and Netflix.
+**Limits.** Rows with a longer name are not taken: "adjusted free cash flow" of Micron, "free cash flow before dividends" of CSX.
+**Tests.** `test_the_companys_own_free_cash_flow_stands_beside_the_calculation`, `test_the_companys_own_free_cash_flow_is_shown_with_its_passage`,
+12 trap questions, two questions as a visitor.
+
+**Also found: a word of the company's name that means a part.** The trap questions, run again for this change, found three wrong labels "SEC verified"
+that 0.6.0 has: "Waste Management waste revenue", "Analog Devices analog revenue" and "Boston Scientific Boston revenue" gave the revenue of
+the whole company. 0.6.0 answers standard figures of one year from the filed data, and the second "waste" was taken for the name. A word of the name
+that is said twice is now a part, so the report is read. The trap questions had not been run for 0.6.0. Test:
+`test_a_word_of_the_name_that_is_said_again_is_a_part`.
+
+## 2026-12-31 · A payment of a later year shown as the lease liability
+
+**Found by.** The audit of 0.6.0 (issue 167): "General Mills operating lease liabilities 2022" could show $117.8 million. That is the payment due in
+one later year, from the table of payments; the liability is $355.0 million.
+**Cause.** The check of year and row looks for the year above the column. A table of payments has the years at the start of its rows and mostly no
+years above, so nothing contradicted the figure.
+**Change.** A table with at least two later years as names of rows is a table of payments. A figure of such a row is withheld, unless the
+question asks for payments. The part of a lease or a debt that stands below "Total current liabilities" is now called "long-term part".
+**Measured.** On the 73 reports of the library 180 such tables are found. Of 1,091 figures with a year above their column the rule stops three, and all
+three are payments.
+**Limits.** The answer is withheld; the sum of both parts is not calculated.
+**Tests.** `test_a_payment_of_a_later_year_is_not_the_figure_of_the_year`, `test_a_payment_is_shown_to_a_question_that_asks_for_payments`,
+`test_a_payment_of_a_later_year_is_not_shown_as_the_debt_of_the_year`, two questions as a visitor.
+
+## 2026-12-31 · Net sales answered with the total that includes membership fees
+
+**Found by.** An audit of 0.6.0 on staging: "Costco net sales 2021" was answered with $195,929 million and the label "SEC verified". The report gives
+net sales of $192,052 million; $195,929 million is the total revenue with $3,877 million of membership fees. Live 0.5.10 did the same.
+**Cause.** "Net sales" and "total revenue" are one item in the app, which is right for most companies. Where a company files both amounts, as Walmart
+does, the report is read instead. Costco files only the total without a mark for a part, so nothing showed that there are two amounts.
+**Change.** For a question that says net sales, the statement of income in the library is looked at first. When it has a row "Net sales" and a larger
+"Total revenue", the row is the answer, with its passage as the source. Of the 34 companies in the library this holds for Costco and Walmart. The figure
+is labelled "SEC verified" only when the company filed it as well. A table over several years keeps the total and names the net sales beside it, and a
+growth rate worked out from totals is called growth of total revenue. "Revenue" and "sales" still mean the total.
+**Limits.** A report that is not in the library cannot show the difference; the answer then says "total revenue".
+**Tests.** `test_net_sales_beside_a_larger_total`, `test_net_sales_are_not_the_total_with_membership_fees` (page address and MCP, with the passages in
+memory and in Qdrant), and three questions as a visitor.
+
 ## 2026-12-31 · A good release was rolled back by its own check
 
 **Symptom.** The deployment of the entry below started on staging, answered with the right figure, and was rolled back: "answer has no citation".

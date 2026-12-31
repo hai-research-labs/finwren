@@ -2,8 +2,9 @@
 
     uv run python scripts/eval_traps.py
 
-Needs the 42 development reports in data/reports (scripts/build_breakdown.py) and their SEC
-data in data/heldout/facts (scripts/build_heldout.py). No network and no language model: where
+Needs the 42 development reports in data/reports (scripts/build_breakdown.py), their index in
+data/library/breakdown (scripts/eval_breakdown.py) and their SEC data in data/heldout/facts
+(scripts/build_heldout.py). No network and no language model: where
 the app would ask the model, it gets the wrong answer that stands beside the question.
 Prints every wrong label and the counts for each group; ends with an error if there is one.
 """
@@ -12,16 +13,17 @@ from __future__ import annotations
 
 import json
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from types import SimpleNamespace
 from typing import Any
 
-from eval_breakdown import StoredReports
+from eval_breakdown import INDEX_DIR, StoredReports
 from finsight.evals.traps import judge, load
 from finsight.llm import FakeLLM
 from finsight.paths import DATA_DIR, PROJECT_ROOT
 from finsight.prompts import Message
+from finsight.rag.index import Chunk
 from finsight.schemas import AskRequest, Filters
 from finsight.sec.edgar import EdgarError
 from finsight.sec.parts import PartsLookup
@@ -62,7 +64,16 @@ class Library:
         self.reply = ""
         self.names = {ticker: str(f["company"]) for ticker, f in filings.items()}
         self.years = {ticker: {int(f["fiscal_year"])} for ticker, f in filings.items()}
-        self.index = SimpleNamespace(companies=self.names, catalog=self.catalog, size=1)
+        self.passages: dict[tuple[str, int], list[Chunk]] = defaultdict(list)
+        for line in (INDEX_DIR / "chunks.jsonl").read_text("utf-8").splitlines():
+            chunk = Chunk(**json.loads(line))
+            self.passages[chunk.ticker, chunk.fiscal_year].append(chunk)
+        self.index = SimpleNamespace(
+            companies=self.names,
+            catalog=self.catalog,
+            size=1,
+            report=lambda ticker, year: self.passages[ticker, year],
+        )
 
     def catalog(self) -> dict[str, tuple[str, set[int]]]:
         return {ticker: (name, self.years[ticker]) for ticker, name in self.names.items()}

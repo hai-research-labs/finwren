@@ -24,11 +24,12 @@ import threading
 import time
 from collections import Counter, deque
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
 from finsight.checks.guardrails import Reason
+from finsight.ops.storage import Store
 from finsight.schemas import AskResponse
 
 # Declines decided before the model runs, and answers blocked after it.
@@ -40,6 +41,37 @@ _OUTPUT_CHECKS = {
     Reason.UNGROUNDED_INPUTS.value,
     Reason.BAD_CALCULATION.value,
 }
+# What a declined question means for the visitor.
+DECLINED: dict[str, tuple[Reason, ...]] = {
+    "not_found": (Reason.NO_SOURCES, Reason.MODEL_REFUSED, Reason.NOT_MENTIONED),
+    "asked_back": (
+        Reason.AMBIGUOUS,
+        Reason.WRONG_YEAR,
+        Reason.NO_ITEM,
+        Reason.SEVERAL_COMPANIES,
+        Reason.COMPANY_NOT_HELD,
+        Reason.NOT_FILED,
+        Reason.NO_REPORT,
+        Reason.FUTURE_YEAR,
+    ),
+    "outside": (
+        Reason.INVESTMENT_ADVICE,
+        Reason.SHARE_PRICE,
+        Reason.PROMPT_INJECTION,
+        Reason.OFF_TOPIC,
+    ),
+    "checked": (
+        Reason.XBRL_MISMATCH,
+        Reason.OTHER_YEAR,
+        Reason.WRONG_CELL,
+        Reason.UNGROUNDED_NUMBERS,
+        Reason.UNGROUNDED_INPUTS,
+        Reason.BAD_CALCULATION,
+        Reason.MISSING_CITATION,
+    ),
+}
+_GROUP = {reason.value: group for group, reasons in DECLINED.items() for reason in reasons}
+CHART_DAYS = 14
 FAILURES = ("failed", "busy", "rate_limited", "stopped")
 log = logging.getLogger("finsight")
 
@@ -59,6 +91,48 @@ def percentile(values: list[float], q: float) -> float | None:
     ordered = sorted(values)
     rank = min(len(ordered), max(1, math.ceil(q / 100 * len(ordered))))
     return ordered[rank - 1]
+
+
+def visitor_results(store: Store, now: float | None = None) -> dict[str, Any]:
+    """What visitors got, over all releases and for each of the last days, from the meter
+    (finsight.ops.meter). Our own tests are not in it."""
+    now = time.time() if now is None else now
+    groups: Counter[str] = Counter({name: 0 for name in ("answered", *DECLINED)})
+    reasons: Counter[str] = Counter()
+    ended: Counter[str] = Counter({name: 0 for name in FAILURES})
+    first: float | None = None
+    for row in store.visitor_outcomes():
+        n = row["questions"]
+        first = row["first"] if first is None else min(first, row["first"])
+        if row["outcome"] == "answered":
+            groups["answered"] += n
+        elif row["outcome"] == "declined":
+            # A reason of an older release that is no longer known.
+            groups[_GROUP.get(row["reason"], "not_found")] += n
+            reasons[row["reason"] or "model_refused"] += n
+        elif row["outcome"] in ended:
+            ended[row["outcome"]] += n
+
+    today = datetime.fromtimestamp(now, UTC).date()
+    days = [today - timedelta(days=back) for back in reversed(range(CHART_DAYS))]
+    counts = {day: Counter({"code": 0, "model": 0, "declined": 0}) for day in days}
+    waits: dict[str, list[float]] = {"code": [], "model": [], "declined": []}
+    since = datetime.combine(days[0], datetime.min.time(), UTC).timestamp()
+    for row in store.visitor_waits(since):
+        way = "declined" if row["outcome"] == "declined" else "model" if row["by_model"] else "code"
+        waits[way].append(row["total_ms"])
+        day = datetime.fromtimestamp(row["at"], UTC).date()
+        if day in counts:
+            counts[day][way] += 1
+    return {
+        "since": None if first is None else datetime.fromtimestamp(first, UTC).isoformat(),
+        "questions": sum(groups.values()),
+        **groups,
+        **ended,
+        "declined_by_reason": dict(reasons.most_common()),
+        "days": [{"day": day.isoformat(), **counts[day]} for day in days],
+        "median_wait_ms": {way: percentile(ms, 50) for way, ms in waits.items()},
+    }
 
 
 @dataclass

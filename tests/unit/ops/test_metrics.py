@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from datetime import UTC, datetime
+from typing import Any
+
 import pytest
 
-from finsight.ops.metrics import Metrics, percentile
+from finsight.checks.guardrails import Reason
+from finsight.ops.identity import Tenant
+from finsight.ops.metrics import CHART_DAYS, DECLINED, Metrics, percentile, visitor_results
+from finsight.ops.storage import RequestRow, Store
 from finsight.schemas import AskResponse, CalculationInfo, Trace, TraceStep
 
 
@@ -116,3 +123,82 @@ def test_unreadable_state_starts_new_totals(tmp_path) -> None:  # type: ignore[n
     m = Metrics(state_file=state)
     m.record(response())
     assert m.summary()["all_visitors"]["questions"] == 1
+
+
+# ---- what visitors got ------------------------------------------------------------------
+
+NOW = datetime(2026, 12, 31, 0, 30, tzinfo=UTC).timestamp()  # half an hour into the day
+DAY = 86_400
+READ = RequestRow(
+    channel="web", action="question", outcome="answered", source="new", total_ms=21_000,
+    release="dev", run_id="r1", small_model="m", small_model_ms=20_000,
+)  # fmt: skip
+FILED = replace(READ, run_id="r2", total_ms=400, small_model=None, small_model_ms=0)
+
+
+def results(*rows: tuple[RequestRow, float]) -> dict[str, Any]:
+    store = Store()
+    for row, at in rows:
+        store.add_request(Tenant("a", "a"), row, at)
+    return visitor_results(store, NOW)
+
+
+def test_every_reason_for_not_answering_has_one_group() -> None:
+    grouped = [reason for reasons in DECLINED.values() for reason in reasons]
+    assert sorted(grouped) == sorted(Reason)
+
+
+def test_only_the_questions_of_visitors_count() -> None:
+    found = results(
+        (READ, NOW),
+        (replace(READ, channel="mcp"), NOW),
+        (replace(READ, channel="check"), NOW),  # our own test
+        (replace(READ, channel="admin"), NOW),
+        (replace(READ, action="help"), NOW),
+        (replace(READ, action="add_company"), NOW),
+        (replace(READ, outcome="running"), NOW),
+        (replace(READ, outcome="busy"), NOW),
+        (replace(READ, outcome="stopped"), NOW),
+    )
+    assert (found["questions"], found["answered"]) == (2, 2)
+    assert (found["busy"], found["stopped"], found["failed"]) == (1, 1, 0)
+    assert found["days"][-1] == {"day": "2026-12-31", "code": 0, "model": 2, "declined": 0}
+
+
+def test_a_declined_question_is_counted_by_what_it_means() -> None:
+    declined = [replace(FILED, outcome="declined", reason=r.value) for r in Reason]
+    unknown = replace(FILED, outcome="declined", reason="a reason of an older release")
+    found = results(*((row, NOW) for row in [*declined, unknown]))
+    assert found["questions"] == len(Reason) + 1 and found["answered"] == 0
+    assert found["not_found"] == len(DECLINED["not_found"]) + 1
+    for group in ("asked_back", "outside", "checked"):
+        assert found[group] == len(DECLINED[group])
+    assert found["declined_by_reason"]["share_price"] == 1
+
+
+def test_each_day_and_the_typical_wait_of_each_way() -> None:
+    joined = replace(READ, source="shared", small_model=None, small_model_ms=0, total_ms=9_000)
+    stored = replace(FILED, source="stored", run_id="r3", total_ms=2)
+    found = results(
+        (READ, NOW),
+        (joined, NOW),  # waited for the same run of the model
+        (FILED, NOW - 3_600),  # the day before, in UTC
+        (replace(FILED, total_ms=600), NOW - 3_600),
+        (stored, NOW - 3_600),
+        (READ, NOW - (CHART_DAYS - 1) * DAY),  # the first day of the chart
+        (READ, NOW - CHART_DAYS * DAY),  # before it: only in the totals
+    )
+    assert found["questions"] == 7 and len(found["days"]) == CHART_DAYS
+    assert found["days"][0] == {"day": "2026-12-18", "code": 0, "model": 1, "declined": 0}
+    assert found["days"][-2:] == [
+        {"day": "2026-12-30", "code": 3, "model": 0, "declined": 0},
+        {"day": "2026-12-31", "code": 0, "model": 2, "declined": 0},
+    ]
+    assert found["median_wait_ms"] == {"code": 400, "model": 21_000, "declined": None}
+    assert found["since"].startswith("2026-12-17")
+
+
+def test_before_the_first_question_everything_is_zero() -> None:
+    found = results()
+    assert found["since"] is None and found["questions"] == 0
+    assert set(found["median_wait_ms"].values()) == {None}

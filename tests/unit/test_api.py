@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import sqlite3
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -429,3 +430,26 @@ def test_stats_count_answers(client: TestClient) -> None:
         before["declined_by_reason"].get("investment_advice", 0) + 1
     )
     assert "latency_ms" in after
+
+
+def test_our_own_tests_are_not_in_the_public_counts(client: TestClient) -> None:
+    body = {"question": "Should I buy Apple stock?"}
+    mark = {"X-Release-Check": "1"}
+    before = client.get("/stats").json()
+    for _ in range(5):  # the last ones are over the limit of a visitor
+        client.post("/ask", json=body, headers=mark)
+    after = client.get("/stats").json()
+    assert after["questions"] == before["questions"]
+    assert after["rate_limited"] == before["rate_limited"]
+    assert after["visitors"]["questions"] == before["visitors"]["questions"]
+
+
+def test_the_page_works_when_the_database_cannot_be_read(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def locked(_: object) -> dict[str, object]:
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr("finsight.api.visitor_results", locked)
+    stats = client.get("/stats").json()
+    assert stats["visitors"] is None and "latency_ms" in stats

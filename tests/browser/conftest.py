@@ -55,6 +55,11 @@ LONG_PASSAGE = (
     "2023 | 2022\n"
     "Total capital expenditures | $ | 819 | $ | 720"
 )
+# The company's own free cash flow, which is not the filed 99,584 (see `Sec`).
+FREE = (
+    "Free cash flow\n2023 | 2022\nCash from operations | $ 110,543 | $ 122,151\n"
+    "Free cash flow | $ 98,000 | $ 111,443"
+)
 SALES = {2021: 365_817, 2022: 394_328, 2023: 383_285}  # USD millions
 
 
@@ -79,7 +84,7 @@ class Library:
             size=1,
             report=lambda ticker, year: [
                 Chunk("c", ticker, "Apple Inc.", year, "Item 7", text)
-                for text in (PASSAGE, TABLE, LONG_PASSAGE)
+                for text in (PASSAGE, TABLE, LONG_PASSAGE, FREE)
             ],
         )
 
@@ -143,6 +148,8 @@ class Sec:
         filed = {
             "Revenues": [row(year, millions) for year, millions in SALES.items()],
             "SalesRevenueNet": [row(2023, 383_000)],
+            "NetCashProvidedByUsedInOperatingActivities": [row(2023, 110_543)],
+            "PaymentsToAcquirePropertyPlantAndEquipment": [row(2023, 10_959)],
         }
         facts = {tag: {"units": {"USD": rows}} for tag, rows in filed.items()}
         return {"cik": cik, "facts": {"us-gaap": facts}}

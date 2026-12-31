@@ -88,14 +88,28 @@ _CHANGES = re.compile(
     r"(?=^(?:net )?cash |\Z)",
     re.IGNORECASE | re.MULTILINE | re.DOTALL,
 )
+# On a balance sheet a debt named after "Total current liabilities" is only what is due later.
+_DEBT_OF_LEASES = re.compile(r"\blease (?:liabilit|obligation)", re.IGNORECASE)
+_SAYS_WHEN = re.compile(r"\b(?:non-?current|current|long-term|due|total)\b", re.IGNORECASE)
+_CURRENT_ENDS = re.compile(r"^total current liabilities\b", re.IGNORECASE | re.MULTILINE)
 _LOOK_FOR_TITLE = 200  # characters at the top of a passage
 _TITLE_LENGTH = 120
 _FEWEST_WORDS = 2  # "Total" and "Sales" alone name rows in many tables
+_NET_SALES, _TOTAL_REVENUE = name_words("Net sales"), name_words("Total revenue")
 _DIGITS = 3  # "3,027" is 3,026,883 rounded; "10" can be anything
 
 
 def _without_note(label: str) -> str:
     return _NOTE_NUMBER.sub("", _FOOTNOTES.sub("", label.strip()))
+
+
+def _with_part(label: str, passage: str) -> str:
+    """ "Operating lease liabilities" of Alphabet's balance sheet are the long-term part."""
+    if _DEBT_OF_LEASES.search(label) and not _SAYS_WHEN.search(label):
+        ends = _CURRENT_ENDS.search(passage)
+        if ends and passage.find(f"\n{label}", ends.end()) >= 0:
+            return f"{label}, long-term part"
+    return label
 
 
 def _kinds(text: str) -> frozenset[str]:
@@ -166,7 +180,8 @@ class _Found:
 
     def cell(self, year: int) -> Cell:
         printed = _in_year(self.row, year, report_year(self.source.source))
-        return Cell(_without_note(self.row.label), year, printed, self.source)
+        label = _with_part(_without_note(self.row.label), self.source.text)
+        return Cell(label, year, printed, self.source)
 
 
 def _is_statement(text: Text) -> bool:
@@ -251,7 +266,23 @@ def find_cell(
         return None
     if whole := _whole(different, year):
         return whole
-    return SameName(cell.label, year, tuple(r.cell(year).printed for r in different))
+    return SameName(
+        _without_note(different[0].row.label), year, tuple(r.cell(year).printed for r in different)
+    )
+
+
+def net_sales_apart(report: Iterable[Text], year: int) -> Cell | None:
+    """Net sales in a statement of income that also has a larger total, with membership fees,
+    say (Costco, Walmart). None for the other companies, whose net sales are the total."""
+    rows_ = [r for r in _found(report) if _is_statement(r.source)]
+    net, total = (
+        {c.printed: c for r in rows_ if r.words == words and (c := r.cell(year)).printed}
+        for words in (_NET_SALES, _TOTAL_REVENUE)
+    )
+    if len(net) != 1 or len(total) != 1:
+        return None
+    (cell,), (whole,) = net.values(), total.values()
+    return cell if _amount(cell.printed) < _amount(whole.printed) else None
 
 
 def _whole(rows_: Sequence[_Found], year: int) -> Cell | None:
@@ -295,6 +326,24 @@ def _scale(cell: Cell) -> float | None:
     if amount is None or amount == cell.printed:
         return None
     return next((v for k, v in SCALES.items() if k in amount), 1.0)
+
+
+def amount_of(cell: Cell, known: Iterable[float]) -> tuple[float, float] | None:
+    """The figure in full and how far rounding can move it: "2,317" in millions is 2.317e9,
+    give or take 1e6. The `known` amounts, such as the operating cash flow filed with the SEC,
+    show the unit of a table that prints them too. None when the unit stays unknown."""
+    numbers = set(re.findall(r"(?<![\d,.])\d[\d,]*(?:\.\d+)?", cell.passage.text))
+    printed_in = (
+        scale
+        for scale in (1e6, 1e3)
+        for amount in known
+        for digits in (0, 1)
+        if abs(amount) >= 100 * scale and f"{abs(amount) / scale:,.{digits}f}" in numbers
+    )
+    scale = next(printed_in, None) or _scale(cell)
+    if scale is None:
+        return None
+    return _amount(cell.printed) * scale, _last_digit(cell.printed) * scale
 
 
 def _same_amount(one: Cell, other: Cell) -> bool | None:

@@ -27,6 +27,49 @@
   .live { display:inline-flex; align-items:center; gap:6px; font-size:12.5px; color:var(--muted); }
   .live::before { content:""; width:8px; height:8px; border-radius:50%; background:var(--ok); }
   .live.off::before { background:var(--warn); border-radius:2px; }
+  h3 { font-size:15.5px; margin:22px 0 6px; }
+  .chart { display:block; width:100%; max-width:600px; margin:8px auto 0; }
+  .chart .grid { stroke:var(--line); }
+  .chart text { font-size:10.5px; fill:var(--muted); }
+  .chart .value { font-size:11.5px; font-weight:700; fill:var(--fg); text-anchor:middle; }
+  .chart polyline { fill:none; stroke-linejoin:round; }
+  .chart polyline.fb { stroke:var(--accent); stroke-width:3; }
+  .chart circle.fb { fill:var(--accent); stroke:var(--card); stroke-width:1.5; }
+  .chart polyline.dv { stroke:var(--muted); stroke-width:1; stroke-dasharray:4 3; }
+  .chart circle.dv { fill:var(--card); stroke:var(--muted); }
+  .chart .thin { font-weight:400; fill:var(--muted); }
+  .chart rect.code, .ways i.code { fill:var(--accent); background:var(--accent); }
+  .chart rect.model, .ways i.model { fill:var(--bar); background:var(--bar); }
+  .chart rect.declined, .ways i.declined { fill:var(--card); background:var(--card); stroke:var(--muted); border:1px solid var(--muted); }
+  .keys { display:flex; flex-wrap:wrap; gap:4px 18px; font-size:13px; }
+  .keys i { display:inline-block; width:22px; border-top:3px solid var(--accent); margin-right:7px; vertical-align:middle; }
+  .keys i.dv { border-top:1px dashed var(--muted); }
+  .ways { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px 14px; font-size:13px; }
+  .ways i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .ways b { display:block; font-size:19px; font-variant-numeric:tabular-nums; }
+  .ways small { display:block; font-size:12.5px; color:var(--muted); }
+  .groups { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:10px 12px; font-size:14px; }
+  .groups .num { font-variant-numeric:tabular-nums; font-weight:600; text-align:right; }
+  .groups .track { grid-column:1 / -1; height:8px; margin-top:-6px; border-radius:4px; background:var(--accent-soft); }
+  .groups .track b { display:block; height:100%; border-radius:4px; background:var(--accent); }
+  .story dt:first-child { margin-top:0; }
+  .tbl { padding:4px 6px; }
+  .releases .ours td:first-child, .releases .ours td.num { font-weight:600; }
+  .releases .up { color:var(--accent); font-weight:600; }
+  .releases .down { color:var(--head); font-weight:600; }
+  .releases .same, .releases .none { color:var(--muted); }
+  .releases .links { display:block; margin-top:3px; font-size:12.5px; color:var(--muted); }
+  details.more { margin-top:10px; font-size:13.5px; }
+  details.more summary { cursor:pointer; color:var(--accent); font-weight:600; }
+  details.more ul { margin:8px 0 0; padding-left:20px; color:var(--muted); }
+  @media (max-width:600px) {
+    /* The reason takes a line of its own, so nothing has to be scrolled sideways. */
+    .releases tr { display:grid; grid-template-columns:4.2em repeat(2, minmax(0, 1fr)); border-bottom:1px solid var(--line); }
+    .releases tr:last-child { border-bottom:0; }
+    .releases th:last-child { display:none; }
+    .releases td { border-bottom:0; }
+    .releases td:last-child { grid-column:1 / -1; padding-top:0; }
+  }
   dl { margin:0; }
   dt { font-weight:600; margin-top:8px; font-size:14px; }
   dd { margin:2px 0 0; color:var(--muted); font-size:13.5px; }
@@ -55,16 +98,67 @@
 
 <main class="wrap narrow">
   <h1>Performance</h1>
-  <p class="lead">Live counts from this server, followed by the results of the accuracy tests. Only the outcome, timing and model use of each question are counted, under an anonymous id kept in a cookie; the counts hold no question text. Diagnostic traces, which include the question and any pasted text, may be kept for about five weeks to find errors.</p>
+  <p class="lead">How accurate {{product}} is, how that changed from release to release, and what visitors get, counted live on this server. Only the outcome, timing and model use of each question are counted, under an anonymous id kept in a cookie; the counts hold no question text. Diagnostic traces, which include the question and any pasted text, may be kept for about five weeks to find errors.</p>
   <p><span class="live" id="live">Loading&hellip;</span></p>
 
-  <h2>All visitors</h2>
-  <p class="muted" id="all-since">Every question this service has received, also those turned away or stopped.</p>
-  <div class="tiles">
-    <div class="card tile"><div class="n" id="t-questions">&ndash;</div><div class="l">questions</div><div class="x" id="t-stored"></div></div>
-    <div class="card tile"><div class="n" id="t-answered">&ndash;</div><div class="l">answered</div><div class="x" id="t-answered-x"></div></div>
-    <div class="card tile"><div class="n" id="t-declined">&ndash;</div><div class="l">declined</div><div class="x"><a href="#checks-at-work">reasons in Checks at work</a></div></div>
-    <div class="card tile"><div class="n" id="t-failed">&ndash;</div><div class="l">failed</div><div class="x">error or time-out</div></div>
+  <h2 id="releases">From release to release</h2>
+  <p class="muted">Share of test questions answered correctly, in percent, drawn from the table below. FinanceBench is a public test, of which 51 questions ask for a number from an annual report. The thin line is our own test, on which we look for faults.</p>
+  <div class="card">
+    <div class="keys"><span><i class="fb"></i>FinanceBench, a public test</span><span><i class="dv"></i>Questions we practise on</span></div>
+    <div id="release-chart"></div>
+  </div>
+
+  <h3>Where the score stands, and why</h3>
+  <dl class="story">
+    <dt>What holds it back</dt>
+    <dd>On FinanceBench the model answers 20 of 51 questions when it has to find the page itself, and 33 when it is given the right page. So the search costs 13 questions. The other 18 are lost in reading and calculating: 33 of the 51 need a calculation, often with figures from different statements.</dd>
+    <dt>What raised it</dt>
+    <dd>A better search, and code that takes over work the model did badly: reading tagged figures (0.5.7) and table cells (0.6.0).</dd>
+    <dt>Why the thin line rises faster</dt>
+    <dd>We read these questions to find faults and then fix them, so the score is better than on questions nobody has read. The same subjects in everyday words give 33 of 60. A sealed test on 58 other companies is kept for the final measurement.</dd>
+    <dt>What comes next</dt>
+    <dd>An agent that can search again and combine figures of several pages. It is <a href="/development#next">planned</a>, and its effect is not measured yet.</dd>
+  </dl>
+
+  <h3>What changed in each release</h3>
+  <div class="card tbl">
+    <table class="releases">
+      <tr><th>Release</th><th class="num">FinanceBench, of 51</th><th class="num">Practice, of 502</th><th>The problem, and what changed</th></tr>
+      <tr><td>0.4.0</td><td class="num">15</td><td class="num none">&ndash;</td><td>The start: the fine-tuned model, tested for the first time with the search. Given the right page it answers 33, so the search was the weak part. <span class="links">Code: <a href="{{repo_url}}/pull/37">37</a></span></td></tr>
+      <tr><td>0.5.0</td><td class="num">25 <span class="up">&#9650;&nbsp;10</span></td><td class="num none">&ndash;</td><td>The search compared meanings and missed tables of figures. Questions about figures are now searched by keywords (18 &rarr; 24 in a direct comparison), and margin questions look for the right rows. <span class="links">Code: <a href="{{repo_url}}/pull/55">55</a>, <a href="{{repo_url}}/pull/58">58</a></span></td></tr>
+      <tr><td>0.5.1</td><td class="num">25 <span class="same">=</span></td><td class="num none">&ndash;</td><td>More answers are compared with SEC data. This withholds wrong answers and adds no right ones. <span class="links">Code: <a href="{{repo_url}}/pull/56">56</a>, <a href="{{repo_url}}/pull/61">61</a></span></td></tr>
+      <tr><td>0.5.3</td><td class="num">21 <span class="down">&#9660;&nbsp;4</span></td><td class="num none">&ndash;</td><td>The search was changed for everyday wording, which visitors use and FinanceBench does not. That test rose from 326 to 364 of 522. Here three questions were lost, and one more when the library was rebuilt. <span class="links">Code: <a href="{{repo_url}}/pull/81">81</a>, <a href="{{repo_url}}/pull/86">86</a></span></td></tr>
+      <tr><td>0.5.6</td><td class="num none">&ndash;</td><td class="num">175</td><td>A new and larger test on parts of a company and on the management discussion. No change before this release was aimed at it, so this is a fair start. <span class="links">Code: <a href="{{repo_url}}/pull/113">113</a>, <a href="{{repo_url}}/pull/129">129</a></span></td></tr>
+      <tr><td>0.5.7</td><td class="num none">&ndash;</td><td class="num">403 <span class="up">&#9650;&nbsp;228</span></td><td>The model often could not find the figure of a segment, product or region. Code now reads it from the tags inside the report. The right answers of this test come from the same tags, so a large step was to be expected. <span class="links">Code: <a href="{{repo_url}}/pull/130">130</a> &middot; Issue: <a href="{{repo_url}}/issues/118">118</a></span></td></tr>
+      <tr><td>0.5.8</td><td class="num">19 <span class="down">&#9660;&nbsp;2</span></td><td class="num">428 <span class="up">&#9650;&nbsp;25</span></td><td>A long table lost its title and years when it was split, so the model read the wrong year. Each part now keeps them. Two questions on financial statements were lost. <span class="links">Code: <a href="{{repo_url}}/pull/151">151</a> &middot; Issue: <a href="{{repo_url}}/issues/146">146</a></span></td></tr>
+      <tr><td>0.5.10</td><td class="num">19 <span class="same">=</span></td><td class="num">426 <span class="down">&#9660;&nbsp;2</span></td><td>Suggestions, faster replies and a Stop button. None of these was meant to change the score. <span class="links">Code: <a href="{{repo_url}}/pull/154">154</a>, <a href="{{repo_url}}/pull/155">155</a> &middot; Issues: <a href="{{repo_url}}/issues/121">121</a>, <a href="{{repo_url}}/issues/140">140</a>, <a href="{{repo_url}}/issues/141">141</a></span></td></tr>
+      <tr class="ours"><td>0.6.0</td><td class="num">20 <span class="up">&#9650;&nbsp;1</span></td><td class="num">485 <span class="up">&#9650;&nbsp;59</span></td><td>The search missed rows that carry the very name asked for, and the model declined figures it had in front of it. The search now compares row names, and code reads the cell (449 &rarr; 485, the last step worked out from the saved answers of the run before). FinanceBench gains little, because its long questions with instructions are left to the model. <span class="links">Code: <a href="{{repo_url}}/pull/161">161</a>, <a href="{{repo_url}}/pull/162">162</a>, <a href="{{repo_url}}/pull/163">163</a></span></td></tr>
+    </table>
+  </div>
+  <p class="muted" style="margin-top:8px">&#9650; and &#9660; compare with the measurement before; &ndash; means not measured. Releases that are not listed were not measured. A difference of two or three questions can be chance. &ldquo;Code&rdquo; opens the change on GitHub, &ldquo;Issue&rdquo; the fault it solves.</p>
+  <details class="more">
+    <summary>How to read these numbers</summary>
+    <ul>
+      <li>In the FinanceBench column the model reads every answer from the report. On the site many ratios are calculated from SEC data instead. Counted that way, release 0.5.10 answers 41 of 51, but the rules for ratios were written after these questions had been read, so 41 is not an independent result.</li>
+      <li>The 502 practice questions are on 42 reports: 306 on segments, products and regions, and 196 on the management discussion, the chapter in which a company explains its year.</li>
+      <li>The count for 0.5.6 was corrected by reading the answers. The later ones are counted by a script that compares the figures, not their units.</li>
+      <li>Release 0.5.7 was measured with one small correction of 0.5.8 already in it, and 0.5.8 shortly before its last corrections.</li>
+    </ul>
+  </details>
+
+  <h2 id="visitors">What visitors got</h2>
+  <p class="muted" id="visitors-since">The questions of all visitors, without our own automatic tests.</p>
+  <div class="card groups" id="groups"></div>
+  <p class="muted" style="margin-top:8px" id="visitors-more"></p>
+
+  <h3 id="days-title">Day by day</h3>
+  <p class="muted">The last 14 days, live. The time is the median: half of the questions took less.</p>
+  <div class="card">
+    <div class="ways" id="ways"></div>
+    <div id="day-chart"></div>
+    <details class="more"><summary>Show as a table</summary>
+      <table><thead><tr><th>Day (UTC)</th><th class="num">Without the model</th><th class="num">By the model</th><th class="num">Not answered</th></tr></thead><tbody id="days"></tbody></table>
+    </details>
   </div>
 
   <h2>Your session</h2>
@@ -87,7 +181,7 @@
   <p class="muted" style="margin-top:8px" id="speed"></p>
 
   <h2 id="checks-at-work">Checks at work</h2>
-  <p class="muted">All visitors. A declined question is one the service chose not to answer; the reasons are listed here.</p>
+  <p class="muted">All visitors. A declined question is one that was not answered, for one of the reasons listed here.</p>
   <div class="card tablecard">
     <table><tbody id="checks"></tbody></table>
   </div>
@@ -164,18 +258,114 @@
     tbody.appendChild(tr);
   }
 
+  const NS = "http://www.w3.org/2000/svg";
+  function draw(parent, name, attributes, text) {
+    const e = document.createElementNS(NS, name);
+    for (const [k, v] of Object.entries(attributes)) e.setAttribute(k, v);
+    if (text !== undefined) e.textContent = text;
+    parent.appendChild(e);
+    return e;
+  }
+
+  function chart(place, height, label) {
+    const svg = document.createElementNS(NS, "svg");
+    svg.setAttribute("class", "chart");
+    svg.setAttribute("viewBox", `0 0 384 ${height}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", label);
+    $(place).replaceChildren(svg);
+    return svg;
+  }
+
+  // The lines are drawn from the table of the releases, so the two cannot disagree.
+  function renderReleases() {
+    const rows = [...document.querySelectorAll(".releases tr")].slice(1).map((tr) => [...tr.cells].map((td) => td.textContent.trim()));
+    const svg = chart("release-chart", 226, `Share of test questions answered correctly, release ${rows[0][0]} to ${rows[rows.length - 1][0]}`);
+    const x = (i) => 38 + i * (326 / (rows.length - 1)), y = (share) => 200 - share * 180;
+    for (const share of [0, 0.5, 1]) {
+      draw(svg, "line", { class: "grid", x1: 28, x2: 376, y1: y(share), y2: y(share) });
+      draw(svg, "text", { x: 24, y: y(share) + 3.5, "text-anchor": "end" }, String(100 * share));
+    }
+    rows.forEach((r, i) => draw(svg, "text", { x: x(i), y: 219, "text-anchor": "middle" }, r[0]));
+    for (const [line, column, of, name] of [["dv", 2, 502, "practice questions"], ["fb", 1, 51, "FinanceBench"]]) {
+      const points = rows.map((r, i) => [i, parseInt(r[column], 10)]).filter(([, n]) => !isNaN(n));
+      draw(svg, "polyline", { class: line, points: points.map(([i, n]) => `${x(i)},${y(n / of)}`).join(" ") });
+      points.forEach(([i, n], k) => {
+        const dot = draw(svg, "circle", { class: line, cx: x(i), cy: y(n / of), r: line === "fb" ? 4.5 : 3 });
+        draw(dot, "title", {}, `${rows[i][0]}: ${n} of ${of} ${name}`);
+        // Only the points where the line turns or ends have their number written beside them.
+        const before = points[k - 1], after = points[k + 1];
+        const written = !before || !after || (before[1] < n && after[1] <= n) || Math.abs(n - before[1]) / of > 0.3;
+        if (written) draw(svg, "text", { class: line === "fb" ? "value" : "value thin", x: x(i), y: y(n / of) + (before ? -9 : 19) }, `${Math.round(100 * n / of)}%`);
+      });
+    }
+  }
+
+  const GROUPS = [
+    ["answered", "Answered with a source"],
+    ["not_found", "Not found in the report"],
+    ["asked_back", "Asked back, or offered a better question"],
+    ["outside", "Outside its task, such as advice to buy or sell"],
+    ["checked", "Held back by a check, because the figure was doubtful"],
+  ];
+  const WAYS = [["code", "Without the model"], ["model", "By the model"], ["declined", "Not answered"]];
+
+  function el(parent, name, text, className) {
+    const e = document.createElement(name);
+    if (text) e.textContent = text;
+    if (className) e.className = className;
+    parent.appendChild(e);
+    return e;
+  }
+
+  function renderVisitors(V) {
+    const groups = $("groups"), ways = $("ways");
+    groups.replaceChildren(); ways.replaceChildren(); $("days").replaceChildren();
+    if (!V) { el(groups, "span", "The counts can\u2019t be read at the moment."); return; }
+    const since = V.since ? new Date(V.since).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "";
+    $("visitors-since").textContent = `${num(V.questions)} question${V.questions === 1 ? "" : "s"}${since ? " since " + since : " so far"}, over all releases and without our own automatic tests. When {{product}} is not sure of a figure, it says so instead of showing one.`;
+    for (const [key, name] of GROUPS) {
+      const share = V.questions ? 100 * V[key] / V.questions : 0;
+      el(groups, "span", name);
+      el(groups, "span", `${num(V[key])} \u00b7 ${Math.round(share)}%`, "num").id = "g-" + key;
+      el(el(groups, "span", "", "track"), "b").style.width = share + "%";
+    }
+    $("visitors-more").textContent = `Not in these numbers: ${num(V.failed)} failed with an error or a time-out, ${num(V.busy + V.rate_limited)} turned away in a rush, ${num(V.stopped)} stopped by the visitor.`;
+
+    for (const [key, name] of WAYS) {
+      const box = el(ways, "div");
+      box.id = "w-" + key;
+      el(box, "i", "", key);
+      box.appendChild(document.createTextNode(name));
+      el(box, "b", num(V.days.reduce((sum, d) => sum + d[key], 0)));
+      el(box, "small", V.median_wait_ms[key] == null ? "no time yet" : "typically " + secs(V.median_wait_ms[key]));
+    }
+    const most = Math.max(4, ...V.days.map((d) => d.code + d.model + d.declined));
+    const svg = chart("day-chart", 172, "Questions on each of the last days, by the way they were answered");
+    const y = (n) => 146 - 128 * n / most, step = 348 / V.days.length;
+    for (const n of [0, most]) {
+      draw(svg, "line", { class: "grid", x1: 28, x2: 376, y1: y(n), y2: y(n) });
+      draw(svg, "text", { x: 24, y: y(n) + 3.5, "text-anchor": "end" }, num(n));
+    }
+    V.days.forEach((d, i) => {
+      const day = new Date(d.day + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+      const column = draw(svg, "g", {});
+      draw(column, "title", {}, `${day}: ${WAYS.map(([key, name]) => `${name.toLowerCase()} ${d[key]}`).join(", ")}`);
+      draw(column, "rect", { x: 28 + i * step, y: 18, width: step, height: 128, "fill-opacity": 0 });  // easier to point at
+      let below = 0;
+      for (const [key] of WAYS) {
+        if (!d[key]) continue;
+        below += d[key];
+        draw(column, "rect", { class: key, x: 31 + i * step, y: y(below) + 0.5, width: step - 6, height: Math.max(1, y(below - d[key]) - y(below) - 1), rx: 2 });
+      }
+      if ((V.days.length - 1 - i) % 4 === 0) draw(svg, "text", { x: 28 + (i + 0.5) * step, y: 163, "text-anchor": "middle" }, day);
+      row($("days"), [day, num(d.code), num(d.model), num(d.declined)], true);
+    });
+  }
+
   function render(s) {
     const A = s.all_visitors || s;
-    $("t-questions").textContent = num(A.questions);
-    $("t-stored").textContent = A.stored_answers ? `${num(A.stored_answers)} asked before` : "";
-    $("t-answered").textContent = num(A.answered);
-    const decided = A.answered + A.declined;
-    $("t-answered-x").textContent = decided ? `${Math.round(100 * A.answered / decided)}% of ${num(decided)} answered or declined` : "";
-    $("t-declined").textContent = num(A.declined);
-    $("t-failed").textContent = num(A.failed);
-    if (A.since) {
-      $("all-since").textContent = `Every question this service has received since ${new Date(A.since).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })}, also those turned away or stopped.`;
-    }
+    renderVisitors(s.visitors);
 
     const lat = $("lat");
     lat.replaceChildren();
@@ -194,14 +384,15 @@
     row(checks, ["Calculations recomputed by the calculator", num(A.calculations)], true);
     row(checks, ["\u2026 of which the model's own result was wrong and corrected", num(A.calculations_corrected)], true);
     row(checks, ["Answers blocked because a number could not be traced to its source", num(A.blocked_by_checks)], true);
-    const reasons = Object.entries(A.declined_by_reason);
+    const V = s.visitors || {};
+    const reasons = Object.entries(V.declined_by_reason || {});
     if (!reasons.length) row(checks, ["Declined questions", "none yet"], true);
     for (const [reason, n] of reasons) {
       row(checks, [`Declined: ${(REASONS[reason] || reason).replace(/^Blocked: /, "")}`, num(n)], true);
     }
-    row(checks, ["Turned away: too many questions from one visitor", num(A.rate_limited)], true);
-    row(checks, ["Turned away: server busy", num(A.busy)], true);
-    row(checks, ["Stopped by the visitor", num(A.stopped)], true);
+    row(checks, ["Turned away: too many questions from one visitor", num(V.rate_limited || 0)], true);
+    row(checks, ["Turned away: server busy", num(V.busy || 0)], true);
+    row(checks, ["Stopped by the visitor", num(V.stopped || 0)], true);
 
     $("live").className = "live";
     $("live").textContent = `Live \u00b7 updated ${new Date().toLocaleTimeString()}`;
@@ -220,6 +411,7 @@
     $("s-wait").textContent = waits.length ? secs(waits[Math.ceil(waits.length / 2) - 1]) : "\u2013";
   }
   renderSession();
+  renderReleases();
 
   async function refresh() {
     try {

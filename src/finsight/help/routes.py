@@ -18,7 +18,7 @@ from finsight.help.sections import HelpIndex
 from finsight.llm import LLM, DecodingParams, OpenRouterLLM
 from finsight.ops.identity import Tenant
 from finsight.ops.limits import RateLimiter
-from finsight.ops.meter import Entry, Meter, MeteredLLM
+from finsight.ops.meter import Entry, Meter, MeteredLLM, is_own_test
 from finsight.ops.storage import HelpRow
 
 log = logging.getLogger("finsight")
@@ -95,8 +95,7 @@ def build_endpoint(
         work of POST /ask."""
         tenant = visitor(request, response)
         client = request.client.host if request.client else "unknown"
-        check = "x-release-check" in request.headers
-        entry = meter.start(tenant, "check" if check else "web", "help")
+        entry = meter.start(tenant, "check" if is_own_test(request.headers) else "web", "help")
         if not requests.allow(client):
             entry.ended("rate_limited")
             raise HTTPException(

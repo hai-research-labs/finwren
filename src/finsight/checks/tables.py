@@ -291,6 +291,54 @@ def _words(label: str) -> frozenset[str]:
     return frozenset(words - _FILLER or words)
 
 
+# "Fiscal 2023 | $ 117.8", "2027", "Thereafter": what has to be paid in each later year.
+_LATER = re.compile(
+    r"(?:(?:in |fiscal(?: year)? |FY ?|years? ending )?((?:19|20)\d{2})(?: and thereafter)?"
+    r"|(?:there)?after(?: (?:fiscal )?\d{4})?|later years?):?",
+    re.IGNORECASE,
+)
+_ASKS_PAYMENTS = re.compile(
+    r"\b(?:due|matur\w*|pay|payments?|next|future|later|schedule[ds]?)\b", re.IGNORECASE
+)
+_FEWEST_LATER = 2  # one later year can be a date of something else
+
+
+def _payments(passage: str, report: int | None) -> dict[int, set[str]]:
+    """The figures of a schedule, by the later year in which they are due; under 0 those of
+    "Thereafter". Empty when a figure could also be one of the year of the report."""
+    if report is None:
+        return {}
+    due: dict[int, set[str]] = {}
+    others: set[str] = set()
+    now: set[str] = others
+    for line in passage.split("\n"):
+        cells = [c.strip() for c in line.split(" | ")]
+        named = [c for c in cells if not _NO_VALUE.fullmatch(c)]
+        if not named:
+            continue
+        later = _LATER.fullmatch(named[0])
+        heads_columns = later and len(named) > 1 and _LATER.fullmatch(named[1])
+        if later and not heads_columns and int(later[1] or report + 1) > report:
+            now = due.setdefault(int(later[1] or 0), set())
+            named = named[1:]
+        elif not _VALUE.fullmatch(named[0]) or heads_columns:
+            now = others
+        now |= {m[1] for c in named if (m := _VALUE.fullmatch(c))}
+    if len(due.keys() - {0}) < _FEWEST_LATER:
+        return {}
+    return {year: figures - others for year, figures in due.items()}
+
+
+def _is_payment(claim: Claim, passages: Sequence[str], reports: Sequence[int | None]) -> bool:
+    """The figure is what has to be paid in another year than the answer says: "Operating lease
+    liabilities, 2022: $117.8 million", which General Mills pays in fiscal 2023."""
+    found = [_payments(p, r) for p, r in zip(passages, reports, strict=True)]
+    with_it = [p for p in passages if claim.value in p]
+    due = [{y for y, figures in f.items() if claim.value in figures} for f in found]
+    holds = [years for years in due if years]
+    return bool(holds) and len(holds) == len(with_it) and all(claim.year not in y for y in holds)
+
+
 def misplaced(
     answer: str, passages: Sequence[str], sources: Sequence[str], question: str = ""
 ) -> tuple[Fault, Claim] | None:
@@ -308,6 +356,10 @@ def misplaced(
             return "report", claim
         if _in_text(claim.value, [passages[i] for i in cited]):
             continue
+        if not _ASKS_PAYMENTS.search(question) and _is_payment(
+            claim, [passages[i] for i in cited], reports
+        ):
+            return "year", claim
         hits = [(i, r) for i in cited for r in tables[i] if claim.value in r.values]
         if not hits:
             continue

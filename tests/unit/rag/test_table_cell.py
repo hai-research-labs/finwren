@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from finsight.rag.table_cell import Cell, SameName, find_cell
+from finsight.rag.table_cell import Cell, SameName, amount_of, find_cell, net_sales_apart
 from finsight.service import Passage
 
 HEAD = "(In millions)\n2025 | 2024 | 2023\n"
@@ -277,8 +277,74 @@ def test_how_much_an_item_changed_is_not_the_item() -> None:
     assert printed("purchases of marketable securities 2025", flows) == "100"  # after the changes
 
 
+@pytest.mark.parametrize(
+    ("row", "label"),
+    [
+        ("Operating lease liabilities", "Operating lease liabilities, long-term part"),
+        ("Long-term operating lease liabilities", "Long-term operating lease liabilities"),
+        ("Deferred income taxes", "Deferred income taxes"),
+    ],
+)
+def test_a_row_of_long_term_leases_is_named_as_a_part(row: str, label: str) -> None:
+    """Alphabet's "Operating lease liabilities" leave out what is due within a year."""
+    head = f"Consolidated Balance Sheets\n{HEAD}"
+    total = "Total current liabilities | 100 | 90 | 80\n"
+    year, asked = 2025, f"{row} 2025"
+    after = find_cell(asked, year, [passage(f"{head}{total}{row} | 12 | 11 | 10", item="8")])
+    assert isinstance(after, Cell) and (after.label, after.printed) == (label, "12")
+    before = find_cell(asked, year, [passage(f"{head}{row} | 12 | 11 | 10\n{total}", item="8")])
+    assert isinstance(before, Cell) and before.label == row
+
+
+@pytest.mark.parametrize(
+    ("row", "known", "amount"),
+    [
+        ("Free cash flow | 8,376 | 1 | 1", (18_434e6,), (8_376e6, 1e6)),
+        ("Free cash flow | 8,376 | 1 | 1", (18_434e3,), (8_376e3, 1e3)),
+        ("Free cash flow | 837.6 | 1 | 1", (18_434e6,), (837.6e6, 0.1e6)),
+        ("Free cash flow | (8,376) | 1 | 1", (18_434e6,), (-8_376e6, 1e6)),
+        ("Free cash flow | 8,376 | 1 | 1", (77e6,), None),  # an amount that is not there
+        ("Free cash flow | 8,376 | 1 | 1", (), None),
+    ],
+)
+def test_a_known_amount_in_the_table_tells_its_unit(
+    row: str, known: tuple[float, ...], amount: tuple[float, float] | None
+) -> None:
+    table = passage(f"2025 | 2024 | 2023\nCash from operations | 18,434 | 9 | 9\n{row}")
+    cell = find_cell("free cash flow 2025", 2025, [table])
+    assert isinstance(cell, Cell)
+    found = amount_of(cell, known)
+    assert found == (pytest.approx(amount) if amount else None)
+
+
 def test_interest_income_as_a_deduction_is_not_read_as_a_loss() -> None:
     deducted, earned = (f"{HEAD}Interest income | {x} | 1 | 1" for x in ("(490)", "490"))
     assert printed("interest income 2025", deducted) == ""
     assert printed("interest income 2025", earned) == "490"
     assert printed("interest income 2025", earned, report=(earned, deducted)) == ""
+
+
+@pytest.mark.parametrize(
+    ("rows", "figure"),
+    [
+        (
+            "Net sales | 192 | 163 | 149\nFees | 4 | 3 | 3\nTotal revenue | 196 | 166 | 152",
+            "192",
+        ),
+        ("Net sales | 706 | 674 | 642\nTotal revenues | 713 | 680 | 648", "706"),
+        ("Net sales | 192 | 163 | 149", ""),  # the total itself
+        ("Net sales | 192 | 163 | 149\nTotal revenue | 192 | 163 | 149", ""),
+        ("Net sales | 192 | 163 | 149\nTotal revenue | 96 | 83 | 72", ""),  # not its total
+        (
+            "Net sales | 192 | 163 | 9\nNet sales | 19 | 16 | 1\nTotal revenue | 196 | 166 | 152",
+            "",
+        ),
+        ("Total revenue | 196 | 166 | 152", ""),
+    ],
+)
+def test_net_sales_beside_a_larger_total(rows: str, figure: str) -> None:
+    statement = f"Consolidated Statements of Income\n{HEAD}{rows}"
+    found = net_sales_apart([passage(statement, item="8")], 2025)
+    assert (found.printed if found else "") == figure
+    assert net_sales_apart([passage(f"Segments\n{HEAD}{rows}")], 2025) is None
+    assert net_sales_apart([passage(statement, item="8")], 2019) is None

@@ -179,6 +179,18 @@ def test_a_calculation_shows_its_inputs_and_marks_them_in_the_source(page: Page)
     assert set(page.locator(".sources mark").all_inner_texts()) == {"29,915", "383,285"}
 
 
+def test_the_companys_own_free_cash_flow_stands_under_the_calculated_one(page: Page) -> None:
+    ask(page, "Apple free cash flow 2023")
+    expect(page.locator(".calc")).to_contain_text("99,584")
+    own = page.locator(".own")
+    expect(own).to_contain_text("As the company reports it: $98,000 million.")
+    page.get_by_text("Show the source passage").click()
+    marks = page.locator(".sources mark").all_inner_texts()
+    assert "98,000" in marks and "111,443" not in marks
+    page.reload()
+    expect(own).to_contain_text("$98,000 million")
+
+
 def test_the_source_shows_the_row_of_the_figure_as_a_table(page: Page) -> None:
     """The passage was once cut after 400 characters, before the figure that it proves."""
     ask(page, "What did Apple spend on distribution and transportation in fiscal 2023?")

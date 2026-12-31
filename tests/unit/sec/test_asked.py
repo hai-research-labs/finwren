@@ -153,3 +153,17 @@ def test_growth_needs_two_consecutive_years() -> None:
 def test_an_item_may_be_typed_in_the_singular(question: str, key: str) -> None:
     asked = asked_item(question, "BA", {"BA": "BOEING CO"})
     assert asked is not None and (asked.key, asked.year) == (key, 2022)
+
+
+@pytest.mark.parametrize(
+    ("question", "key"),
+    [
+        ("Waste Management waste revenue 2025", None),  # one of its parts
+        ("Waste Management revenue 2025", "revenue"),
+        ("Waste Management (WM) revenue 2025", "revenue"),
+        ("WM: what was Waste Management's revenue in 2025?", "revenue"),
+    ],
+)
+def test_a_word_of_the_name_that_is_said_again_is_a_part(question: str, key: str | None) -> None:
+    asked = asked_item(question, "WM", {"WM": "WASTE MANAGEMENT INC"})
+    assert (asked.key if asked else None) == key

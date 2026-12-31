@@ -6,7 +6,7 @@ import pytest
 
 from finsight.evals.traps import Trap, judge, load
 from finsight.paths import PROJECT_ROOT
-from finsight.schemas import AskResponse, Verification
+from finsight.schemas import AskResponse, CalculationInfo, Verification
 
 
 def trap(right: str) -> Trap:
@@ -52,6 +52,22 @@ def test_remarks_and_empty_lines_are_not_questions() -> None:
 )
 def test_only_the_right_figure_may_carry_the_label(right: str, text: str, outcome: str) -> None:
     assert judge(answer(text), trap(right)) == outcome
+
+
+def test_both_free_cash_flows_count() -> None:
+    both = answer("A = Cash: $9 million\nAnswer: $1 million")
+    both.calculation = CalculationInfo(
+        inputs={},
+        formula="A - B",
+        result="$1 million",
+        model_answer=None,
+        model_was_right=True,
+        as_reported="$2 million [Source 1]",
+    )
+    assert judge(both, trap("1+2")) == "labelled"
+    assert judge(both, trap("1")) == "mislabelled"
+    both.calculation.as_reported = None
+    assert judge(both, trap("1+2")) == "mislabelled"
 
 
 def test_an_answer_without_the_label_promises_nothing() -> None:
