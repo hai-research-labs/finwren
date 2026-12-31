@@ -64,6 +64,8 @@ the page smaller for the keyboard, so the field itself could lie behind it.
 **Change.** Up to a width of 600 px the button stands in the header, between the logo and the theme, where it covers nothing and is always visible.
 The window fills the part of the screen that the keyboard leaves free (`visualViewport`), and the page behind it does not scroll. The keyboard opens
 only when the visitor taps the field, and closes after sending. The starter questions are full-width buttons. Tablets and laptops stay as they were.
+**Afterwards.** The browser tests on GitHub failed at 390 px with the label of staging ("Staging 0.6.0"): their font is wider, so the header needed one
+line more. The label now stands under the logo on a phone, and the test uses a wide font on every machine.
 **Limits.** The keyboard is simulated in the test; it was not tried on a real iPhone or Android phone here.
 **Tests.** `test_on_a_phone_the_button_stands_in_the_header`, `test_on_a_phone_the_window_fills_what_the_keyboard_leaves_free`,
 `test_the_button_moves_when_the_phone_is_turned`.

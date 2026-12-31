@@ -229,13 +229,16 @@ def test_the_button_steps_aside_for_a_control_under_it(page: Page, size: tuple[i
 
 LABEL = """document.querySelector(".logo").insertAdjacentHTML(
   "beforeend", '<span class="label">Staging 0.6.0</span>')"""
+# Each phone and each test machine has its own font; this is as wide as the widest of them.
+WIDE = "* { font-family:'DejaVu Sans', Verdana, sans-serif !important; }"
 
 
-@pytest.mark.parametrize(("width", "staging"), [(320, 0), (360, 0), (375, 0), (390, 1), (600, 0)])
+@pytest.mark.parametrize(("width", "staging"), [(320, 1), (360, 0), (375, 0), (390, 1), (600, 0)])
 def test_on_a_phone_the_button_stands_in_the_header(page: Page, width: int, staging: int) -> None:
     page.set_viewport_size({"width": width, "height": 640})
     for path in PAGES:
         page.goto(path)
+        page.add_style_tag(content=WIDE)
         if staging:
             page.evaluate(LABEL)
         page.evaluate("scrollTo(0, 700)")
