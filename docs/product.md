@@ -38,10 +38,11 @@ The analyst has to find what changed, compare companies, and trust the numbers.
 
 R1 is served today for figures: citations, the calculator, the SEC cross-check, multi-year tables, and three labels:
 
-- **SEC verified:** the result equals what the company filed for the item and year asked.
+- **SEC verified:** the result equals what the company filed for the item and year asked. This covers standard items of
+  the whole company, ratios of them, and figures of a segment, product or region that the report tags.
 - **Found in the filing, not SEC verified:** each figure is in the passage it cites, but the result was not
-  compared with SEC data: the item is not a standard one, the question was not recognized as asking for it,
-  or the SEC could not be reached. The reader should check the passage.
+  compared with SEC data: the item is neither a standard one nor a tagged figure of a part of the company,
+  the question was not recognized as asking for it, or the SEC could not be reached. The reader should check the passage.
 - **Withheld:** an answer was written but failed a check.
 
 Its measurements are in the [README](../README.md#results). The features to come have a number each. They are built in this

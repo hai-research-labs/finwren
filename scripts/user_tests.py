@@ -101,6 +101,16 @@ CASES: tuple[Case, ...] = (
     # A year that ends in January has the company's own name (finsight.sec.fiscal).
     Case("figure", "What was Ulta Beauty's net income in fiscal 2025?", "verified", "1,153"),
     Case("figure", "What was Best Buy's net income in fiscal 2025?", "verified", "927"),
+    # Standard figures of one year, from the filed data. The model declined them or took 20 s.
+    Case(
+        "figure",
+        "What was 3M's net property, plant and equipment in fiscal 2018?",
+        "verified",
+        "8,738",
+        at_once=True,
+    ),
+    Case("figure", "Boeing total assets 2022", "verified", "137,100", at_once=True),
+    Case("figure", "Pfizer inventory 2021", "verified", "9,059", at_once=True),
     # The unit is the one of the row, not the "in millions" of the statement.
     Case(
         "figure",
@@ -458,6 +468,9 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
         return f"labelled {label}"
     if case.has not in answer:
         return f"no {case.has}"
+    links = [c["url"] for c in reply.get("citations") or [] if c.get("url")]
+    if any(not re.search(r"^https://www\.sec\.gov/.+[^/]$", link) for link in links):
+        return f"links to {links}"
     cited = [c["text"] for c in reply.get("citations") or []]
     if case.expect == "shown" and cited and not reply.get("calculation"):
         return "" if case.has in " ".join(cited) else f"the source shown does not hold {case.has}"
@@ -542,11 +555,15 @@ def check_site(site: Site) -> list[tuple[str, str]]:
         ("the theme, the help chat, the logo, the icon and the picture for shared links", wrong)
     )
 
-    question = "What was Boeing's total revenue in 2022?"
-    first, again = (site.ask(question)[1] for _ in range(2))
+    # Pasted text, because a filed figure is looked up and needs no stored answer.
+    question = "What were total net sales in 2023?"
+    text = "Total net sales were $383,285 million in 2023 and $394,328 million in 2022."
+    first, again = (site.ask(question, text)[1] for _ in range(2))
     same = again.get("cached") and again.get("answer") == first.get("answer")
     found.append(("a repeated question gets the stored answer", "" if same else "it does not"))
 
+    question = "What was Boeing's total revenue in 2022?"
+    first = site.ask(question)[1]
     status, text = site.call("/ask/stream", {"question": question})  # what the page uses
     site.metered += 1
     streamed = json.loads(text.splitlines()[-1]).get("result", {}) if status == 200 else {}
@@ -569,7 +586,6 @@ def check_site(site: Site) -> list[tuple[str, str]]:
     table = [site.ask("Boeing revenue from 2018 to 2022")[1] for _ in range(2)][1]
     points = (table.get("series") or {}).get("points", [])
     urls = [str(p["filing_url"]) for p in points if p["value_usd"] is not None]
-    urls += [str(c.get("url")) for c in first.get("citations") or []]
     wrong = ", ".join(u for u in urls if not re.search(r"^https://www\.sec\.gov/.+[^/]$", u))
     found.append(("links open the report itself", wrong or ("" if urls else "no links")))
 

@@ -129,8 +129,8 @@ class Sec:
         return 320193, "Apple Inc."
 
     def company_facts(self, cik: int) -> dict[str, Any]:
-        rows = [
-            {
+        def row(year: int, millions: float) -> dict[str, Any]:
+            return {
                 "val": millions * 1e6,
                 "start": f"{year - 1}-10-01",
                 "end": f"{year}-09-30",
@@ -138,9 +138,14 @@ class Sec:
                 "accn": f"0000320193-{year % 100}-000106",
                 "form": "10-K",
             }
-            for year, millions in SALES.items()
-        ]
-        return {"cik": cik, "facts": {"us-gaap": {"Revenues": {"units": {"USD": rows}}}}}
+
+        # With two amounts for 2023, the model has to read the report of that year.
+        filed = {
+            "Revenues": [row(year, millions) for year, millions in SALES.items()],
+            "SalesRevenueNet": [row(2023, 383_000)],
+        }
+        facts = {tag: {"units": {"USD": rows}} for tag, rows in filed.items()}
+        return {"cik": cik, "facts": {"us-gaap": facts}}
 
 
 class Filings:

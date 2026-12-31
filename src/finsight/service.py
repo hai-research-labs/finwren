@@ -804,15 +804,18 @@ class AnswerService:
     def _from_sec_data(
         self, req: AskRequest, tracer: Tracer, step: Callable[[str, str], None]
     ) -> tuple[str, dict[str, Any]] | None:
-        """The answer without the model, when the question asks for a standard item over
+        """The answer without the model, when the question asks for a standard item of one or
         several years or for a ratio of standard items: its text and the fields of the
         response that show it. None: read the report instead."""
         from finsight.sec.ratios import calculation_info, calculation_text, table_info
         from finsight.sec.series import series_text
 
         assert self.series is not None
-        table = self.series.match(req.question)
         ticker = req.filters.ticker if req.filters else None
+        year = req.filters.year if req.filters else None
+        table = self.series.match(req.question) or self.series.match_year(
+            req.question, ticker, year
+        )
         formula = None if table else self.series.match_formula(req.question, ticker)
         query = table or formula
         if query is None:
@@ -823,6 +826,10 @@ class AnswerService:
             try:
                 if table is not None:
                     info = self.series.fetch(table)
+                    if info is None:
+                        t.ok = False
+                        t.detail = f"Not one certain figure of {table.ticker}; reading the report"
+                        return None
                     label = table.metric.label
                 else:
                     assert formula is not None

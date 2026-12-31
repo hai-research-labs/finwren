@@ -9,7 +9,7 @@ import pytest
 from finsight.llm import FakeLLM
 from finsight.schemas import AskRequest
 from finsight.sec.facts import METRICS
-from finsight.sec.series import SeriesLookup, annual_values
+from finsight.sec.series import SeriesLookup, annual_values, certain_value
 from finsight.service import AnswerService
 
 
@@ -217,3 +217,61 @@ def test_without_sec_data_a_later_year_is_searched_in_the_reports() -> None:
 
 def held_lookup(edgar: type[FakeEdgar]) -> SeriesLookup:
     return SeriesLookup(edgar, lambda: {"WMT": "Walmart Inc."}, lambda: {"WMT": {2021, 2022}})
+
+
+@pytest.mark.parametrize(
+    ("question", "found"),
+    [
+        ("What was Walmart's total revenue in fiscal 2019?", "$514,000 million"),
+        ("walmart sales fy2020", "$524,000 million"),
+        ("Explain Walmart's revenue in 2019", None),  # wants words
+        ("Compare Walmart's revenue in 2019", None),
+        ("Walmart revenue in China in 2019", None),
+        ("Walmart adjusted revenue 2019", None),
+        ("Walmart revenue", None),  # no year
+        ("Walmart's gross margin in 2019", None),
+        ("Walmart net income 2019", None),  # not in the SEC data of this test
+        ("Walmart and Apple revenue 2019", None),
+        ("Walmart revenue " + "in 2019 " * 100, "$514,000 million"),
+    ],
+)
+def test_one_year_of_a_report_that_is_held_comes_from_the_filed_data(
+    question: str, found: str | None
+) -> None:
+    held = {"WMT": {2019, 2020}}
+    series = SeriesLookup(
+        FakeEdgar, lambda: {"WMT": "Walmart Inc.", "AAPL": "Apple Inc."}, lambda: held
+    )
+    llm = FakeLLM(reply="no")
+    result = AnswerService(llm, series=series).answer(AskRequest(question=question))
+    assert (result.series is not None) is (found is not None), result.answer
+    if found:
+        assert found in result.answer and result.verification == "sec_verified"
+        assert llm.calls == []
+
+
+@pytest.mark.parametrize(
+    ("key", "tags"),
+    [
+        # Sales beside a total with membership fees: the words of the report decide.
+        ("revenue", {"Revenues": 514e9, "SalesRevenueNet": 510e9}),
+        # All receivables, which is more than "accounts receivable".
+        ("accounts_receivable", {"ReceivablesNetCurrent": 6e9}),
+        ("accounts_receivable", {}),
+    ],
+)
+def test_the_report_is_read_when_the_filed_figure_leaves_a_doubt(
+    key: str, tags: dict[str, float]
+) -> None:
+    facts = {
+        "cik": 1,
+        "facts": {
+            "us-gaap": {
+                tag: {"units": {"USD": [row(value, "2019-01-31", "2019-03-28", "x")]}}
+                for tag, value in tags.items()
+            }
+        },
+    }
+    assert certain_value(facts, METRICS[key], 2019) is False
+    assert certain_value(FACTS, METRICS["revenue"], 2019) is True
+    assert certain_value(FACTS, METRICS["revenue"], 2035) is False

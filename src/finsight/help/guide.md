@@ -23,7 +23,7 @@ It cannot compare companies side by side yet, such as Apple with Microsoft: ask 
 Link: /architecture#limits
 
 ## The labels: SEC verified, not SEC verified, withheld
-"SEC verified" means that the figure equals what the company itself filed as data with the SEC for the item and year asked. "Found in the filing, not SEC verified" means that the figure stands in the passage shown, but was not compared with SEC data, so please check the passage. "Withheld" means that an answer was written but failed a check, so it is not shown.
+"SEC verified" means that the figure equals what the company itself filed as data with the SEC for the item and year asked. It is given to standard figures of the whole company, such as revenue, net income, total assets and cash flow, and to ratios and growth rates calculated from them. It is also given to figures of a segment, product or region, such as Apple's iPhone revenue, when the company marked the figure as data inside its report; most large companies do so since 2019. "Found in the filing, not SEC verified" means that the figure stands in the passage shown, but was not compared with SEC data, so please check the passage. "Withheld" means that an answer was written but failed a check, so it is not shown.
 Link: {{repo_url}}/blob/main/docs/product.md#features
 
 ## Why a question was declined or withheld

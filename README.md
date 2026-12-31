@@ -35,8 +35,8 @@ It runs on a 2-core CPU server without a GPU.
      **Withheld** with the reason. When the passages do not hold a standard figure, the filed
      value is given instead, named as SEC data. Requests for investment advice and attempts to change the
      instructions are refused.
-4. **Answers ranges and ratios from filed data.** A question about several years of a standard item, or
-   for a ratio, growth rate or average of standard items, is answered from the SEC's XBRL company
+4. **Answers standard figures and ratios from filed data.** A question about one or several years of a
+   standard item, or for a ratio, growth rate or average of standard items, is answered from the SEC's XBRL company
    facts, without the model. The page shows the inputs, the formula and a link to each 10-K. A
    definition in the question ("DPO is defined as ...") is followed as written.
 
