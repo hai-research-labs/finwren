@@ -10,11 +10,17 @@ read by a person: scripts/eval_help.py writes the answers next to the sections t
 
 from __future__ import annotations
 
+import re
 from collections import Counter
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from finsight.help.bot import Reply
+
+_UNSEEN = re.compile(
+    r"\bthe (?:sections|guide|help (?:material|text))\b|\byou(?:'ve| have) (?:shared|provided)\b",
+    re.IGNORECASE,
+)
 
 
 @dataclass(frozen=True)
@@ -45,8 +51,8 @@ def problem(asked: HelpQuestion, reply: Reply) -> str:
         return f"{reply.kind} ({reply.reason or 'no reason'}), not {'/'.join(asked.kinds)}"
     if reply.kind != "answer":
         return ""
-    if "the sections" in reply.text.lower():  # the visitor sees none
-        return 'speaks of "the sections"'
+    if unseen := _UNSEEN.search(reply.text):  # the visitor sees none of it
+        return f'speaks of "{unseen[0].lower()}"'
     return missing(asked, reply.text)
 
 

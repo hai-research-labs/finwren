@@ -83,13 +83,30 @@
     save();
     box.hidden = !open;
     opener.hidden = open;
-    if (open) { newest(); input.focus(); } else opener.focus();
+    if (open) { newest(); input.focus(); } else { stepAside(); opener.focus(); }
   }
   function newest() {
     // The start of the last answer, not its end: it may be longer than the window.
     const last = log.lastElementChild;
     if (last) log.scrollTop = last.offsetTop - log.offsetTop - 8;
   }
+
+  // On a phone the page scrolls under the bird. It steps aside while it would lie on the middle
+  // of a control, where a finger goes; the corner of the text field does not count.
+  const CONTROLS = "main :is(button, input, textarea, select, summary)";
+  const NEAR = 6; // px around the bird
+  let looking = 0;
+  function stepAside() {
+    looking = 0;
+    const b = opener.getBoundingClientRect();
+    const covers = b.width && [...document.querySelectorAll(CONTROLS)].some((control) => {
+      const c = control.getBoundingClientRect();
+      const x = c.left + c.width / 2, y = c.top + c.height / 2;
+      return c.width && x > b.left - NEAR && x < b.right + NEAR && y > b.top - NEAR && y < b.bottom + NEAR;
+    });
+    opener.classList.toggle("aside", Boolean(covers));
+  }
+  function look() { looking ||= requestAnimationFrame(stepAside); }
 
   function link(to, cls, text) {
     const a = el("a", cls, text);
@@ -116,7 +133,7 @@
     const div = el("div", "help-a");
     div.append(written(reply.text, reply.links));
     if (reply.kind === "main_chat") {
-      div.append(button("help-hand", "Ask in the main chat", () => handOver(question)));
+      div.append(button("help-hand", "Ask in the main chat", () => handOver(reply.ask || question)));
     }
     const list = el("ul", "help-links");
     for (const to of reply.links) {
@@ -201,5 +218,9 @@
     opener.hidden = state.open;
     document.body.append(opener, box); // last, so the page's own controls come first
     if (state.open) newest();
+    look();
+    addEventListener("scroll", look, { capture: true, passive: true }); // also inside the chat
+    addEventListener("resize", look);
+    new ResizeObserver(look).observe(document.body); // an answer moves what is below it
   });
 })();

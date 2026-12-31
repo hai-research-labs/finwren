@@ -93,7 +93,10 @@ def test_the_script_asks_and_keeps_every_answer(
     with ModelServer(answer=answer) as server:
         run(monkeypatch, tmp_path, server.url, "--model", "a/b")
         follow_ups = [b for _, _, b in server.requests if "Your last answer" in str(b)]
-    assert len(follow_ups) == sum(bool(q.previous) for q in QUESTIONS)
+    assert len(follow_ups) == sum(
+        bool(q.previous) and q.group != "company"
+        for q in QUESTIONS  # that needs no model
+    )
     lines = (tmp_path / "eval" / "r" / "predictions.jsonl").read_text("utf-8").splitlines()
     rows = [json.loads(line) for line in lines]
     assert (

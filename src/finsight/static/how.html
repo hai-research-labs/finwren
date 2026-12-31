@@ -8,7 +8,7 @@
 {{head}}
 <link rel="stylesheet" href="/site.css">
 <style>
-  main { padding:26px 0 10px; }
+  main.wrap { padding-top:22px; padding-bottom:10px; }
   h1 { font-size:28px; letter-spacing:-.02em; margin:0 0 8px; }
   h2 { font-size:20px; margin:38px 0 8px; letter-spacing:-.01em; }
   h3 { font-size:15.5px; margin:22px 0 6px; }
@@ -100,14 +100,40 @@
 <main class="wrap narrow">
   <h1>Architecture and evaluation</h1>
   <p class="lead">General-purpose chatbots often state financial figures that are slightly wrong or entirely invented, and give no way to check them. {{product}} is built so that every figure it shows can be traced to the company's own annual report, and so that it declines rather than guesses. It runs on one small server without a graphics card, with a language model that was fine-tuned on a single laptop.</p>
+  <!-- The whole system on one screen. A new part is one more block here and a page of its own. -->
+  <div class="map" role="navigation" aria-label="Map of the system">
+    <p class="layer">What people use</p>
+    <div class="parts three">
+      <a class="part" href="/"><b>Main chat</b><span>Questions about a company&rsquo;s annual report</span><i>Ask &rarr;</i></a>
+      <a class="part" href="/architecture/help"><b>{{help_name}}</b><span>Questions about {{product}} itself</span><i>Open &rarr;</i></a>
+      <a class="part" href="/integrations"><b>AI assistants</b><span>The same answers inside Claude, Cursor or VS Code, over MCP</span><i>Open &rarr;</i></a>
+    </div>
+    <div class="down" aria-hidden="true">&darr;</div>
+    <p class="layer">What does the work</p>
+    <div class="parts three">
+      <a class="part main" href="#flow"><b>Answers</b><span>Reads the question, picks the source, writes and checks</span><i>Open &rarr;</i></a>
+      <a class="part main" href="/architecture/help"><b>Help</b><span>Chooses what a large model may read, and checks what it writes</span><i>Open &rarr;</i></a>
+      <div class="part planned"><b>Agent</b><span>Several steps for one task, such as comparing companies</span><i>Planned</i></div>
+    </div>
+    <div class="down" aria-hidden="true">&darr;</div>
+    <p class="layer">What they rely on</p>
+    <div class="parts four">
+      <a class="part" href="#search"><b>Search</b><span>Finds the right passages of a report</span><i>Open &rarr;</i></a>
+      <a class="part" href="#model"><b>Models</b><span>A small one for reports, a large one for help</span><i>Open &rarr;</i></a>
+      <a class="part" href="#checks"><b>Checks</b><span>Numbers, years, rows and SEC data</span><i>Open &rarr;</i></a>
+      <a class="part" href="#routing"><b>Data</b><span>Reports and figures filed with the SEC</span><i>Open &rarr;</i></a>
+    </div>
+    <div class="down" aria-hidden="true">&darr;</div>
+    <p class="layer">What it runs on</p>
+    <div class="parts three">
+      <a class="part" href="#system"><b>Server</b><span>One server, each part in its own container</span><i>Open &rarr;</i></a>
+      <a class="part" href="#releases"><b>Releases</b><span>Tests, a staging site, and a way back</span><i>Open &rarr;</i></a>
+      <a class="part" href="#monitoring"><b>Monitoring</b><span>A trace of each answer, and live counts</span><i>Open &rarr;</i></a>
+    </div>
+  </div>
   <ul class="toc">
+    <li>More on this page:</li>
     <li><a href="#terms">Terms</a></li>
-    <li><a href="#system">The system</a></li>
-    <li><a href="#flow">From question to answer</a></li>
-    <li><a href="#routing">Two sources</a></li>
-    <li><a href="#model">The model</a></li>
-    <li><a href="#search">The search</a></li>
-    <li><a href="#operations">Running it and measuring it</a></li>
     <li><a href="#results">Results at each stage</a></li>
     <li><a href="#studies">Comparative studies and ablations</a></li>
     <li><a href="#limits">Known limits</a></li>
@@ -363,7 +389,7 @@
   </div>
 
   <h2 id="search">The search: finding the right passage</h2>
-  <p>The model can only be as good as the passages it is given. When the right passage is supplied, the fine-tuned model answers 33 of 51 numeric FinanceBench questions correctly (FinanceBench is a public set of questions about 10-K filings); when it must rely on the search, 18 with the first search design and 19 with the current one (below). The search is therefore the main lever for further improvement.</p>
+  <p>The model can only be as good as the passages it is given. When the right passage is supplied, the fine-tuned model answers 33 of 51 numeric FinanceBench questions correctly (FinanceBench is a public set of questions about 10-K filings); when it must rely on the search, 18 with the first search design and 20 with the current one (below). The search is therefore the main lever for further improvement.</p>
   <h3>A bug that a standard metric could not see</h3>
   <p>Questions such as Alphabet's or Tesla's total revenue were declined although the figure is in the report. Each report is split into passages of about 300 words, and the split often fell inside a financial statement: the title, the row of years and the first lines stayed in one passage, the rest of the table went to the next without any year. The model then could not tell which column belonged to which year. Now a passage boundary inside a statement repeats the statement's title and year row. Both questions are answered correctly since ($402,836 million and $94,827 million).</p>
   <p>The usual retrieval metric, &ldquo;is the evidence page among the passages found&rdquo;, did not change (45% before and after), because it checks that text overlaps with the page, not that the figure and its year are present. A new test that checks for the answer figure itself is the next step (below).</p>
@@ -388,7 +414,7 @@
   <p>End to end, with the model: 24 of 51 numeric FinanceBench questions correct with the second design against 18 with the first. Six questions changed from wrong or declined to correct and none the other way (McNemar p = 0.031). Declined answers fell from 17 to 8; wrong answers rose from 16 to 19, which led to the next safeguard, a check of each figure against the company's XBRL data.</p>
   <p>The current design helps loosely worded questions: of 87 facts asked in six wordings, 364 of 522 answers are correct against 326 before. On FinanceBench it lost three questions (21 against 24, p = 0.25), because the statement pages it needs print the company's name. The larger tests decided for the change. An everyday wording written after the change gives the fairest estimate: 25 of 87 correct against 19, a difference that may be chance (p = 0.24).</p>
 
-  <h3>Checking each number against what the company filed</h3>
+  <h3 id="checks">Checking each number against what the company filed</h3>
   <p>The answer checks prove that every number is printed in the passage it cites, but not that it is the right number: a value from the previous year's column or from a neighbouring row passes. Companies also file every reported value in XBRL, tagged with its line item and period. Before an answer is shown, each standard line item it uses (revenue, net income, payables, cost of goods sold and 11 more) is compared with the value the company reported to the SEC for that fiscal year; a mismatch declines the answer and names the reported value. The final result is then compared with the item the question asks for. Only a result that matches is labelled &ldquo;SEC verified&rdquo;; one that could not be compared is labelled &ldquo;Found in the filing, not SEC verified&rdquo;.</p>
   <div class="card tbl scroll">
     <table class="abl">
@@ -397,13 +423,13 @@
       <tr class="ours"><td>With the XBRL check</td><td class="num">28</td><td class="num">23</td><td class="num">5</td></tr>
     </table>
   </div>
-  <p class="muted">Every answer the check declined was wrong; no correct answer was declined. The share of shown answers that are correct rose from 70% to 82%. In a later run, with a newer search and the comparison of the final result, 24 answers were shown and 19 are scored correct. Twelve of the 24 are labelled SEC verified: ten are scored correct, and the other two are within 1% of the reference ($381.6 million against $382 million, and $4,625 million against $4.60 billion). With the report library in use today, 26 answers are shown, 19 are scored correct and 11 are labelled SEC verified.</p>
+  <p class="muted">Every answer the check declined was wrong; no correct answer was declined. The share of shown answers that are correct rose from 70% to 82%. In a later run, with a newer search and the comparison of the final result, 24 answers were shown and 19 are scored correct. Twelve of the 24 are labelled SEC verified: ten are scored correct, and the other two are within 1% of the reference ($381.6 million against $382 million, and $4,625 million against $4.60 billion). With the report library and the search in use today, 27 answers are shown, 20 are scored correct and 11 are labelled SEC verified.</p>
 
   <h2 id="operations">Running it and measuring it</h2>
   <dl>
-    <dt>Automatic, verified releases</dt>
+    <dt id="releases">Automatic, verified releases</dt>
     <dd>Every change merged into the code is tested, built into a container image and delivered to a staging copy of the site. A published version sends the same image to this site. In both cases the server picks up the image within two minutes, checks that it answers, and returns to the previous version by itself if it does not. No cloud credentials are stored in the code repository.</dd>
-    <dt>Observability: traces and live metrics</dt>
+    <dt id="monitoring">Observability: traces and live metrics</dt>
     <dd>Every answer is recorded as a trace, a timed record of each step, in the OpenTelemetry standard: the passages found and their scores, the exact prompt, the model's raw output and the result of each check. The same trace is shown to visitors under each answer as &ldquo;How this answer was made&rdquo;, and is sent to Phoenix, where every request can be inspected. A wrong answer can thus be traced to the step that failed without running it again. The traces are also aggregated into live metrics on the <a href="/performance">performance page</a>: answers, declines by reason, failures, answers blocked by the checks, calculations corrected, and the median and 95th-percentile time of each step.</dd>
     <dt>Protection against abuse</dt>
     <dd>Requests per visitor are limited, questions and pasted text have size limits, and attempts to override the model's instructions are declined.</dd>
@@ -437,12 +463,12 @@
       <tr><td>FinanceBench, 112 questions (first model): correct answers shown</td><td class="num">9</td><td class="num">14</td><td>Computed figures accepted; uncited figures attributed to the source that holds them</td></tr>
       <tr><td rowspan="3"><b>End to end</b></td><td>FinanceBench, 51 numeric questions, right page given: correct</td><td class="num">22</td><td class="num">33</td><td>Llama 3.2 3B replaced by the fine-tuned Gemma 4 E2B</td></tr>
       <tr><td>Same, with the search: correct / wrong</td><td class="num">14 / 31</td><td class="num">15 / 13</td><td>Same; wrong answers fell by more than half</td></tr>
-      <tr><td>Same, current search and checks: correct / shown answers that are correct</td><td class="num">15</td><td class="num">19 / 19 of 26</td><td>Search redesigned twice; long tables keep their years; results compared with SEC data</td></tr>
+      <tr><td>Same, current search and checks: correct / shown answers that are correct</td><td class="num">15</td><td class="num">20 / 20 of 27</td><td>Search redesigned twice; rows found by their name; long tables keep their years; results compared with SEC data</td></tr>
       <tr><td rowspan="2"><b>Speed</b></td><td>Time per new answer on the server</td><td class="num">30&ndash;33 s</td><td class="num">about 21 s</td><td>Model server built for the processor's AVX-512 and AMX units</td></tr>
       <tr><td>Prompt reading speed</td><td class="num">79 tokens/s</td><td class="num">151 tokens/s</td><td>Same</td></tr>
     </table>
   </div>
-  <p class="muted" style="margin-top:8px">The gap between 33 correct with the right page and 19 with the search shows where the next gain lies: finding the right passage. Live figures from the running server are on the <a href="/performance">performance page</a>.</p>
+  <p class="muted" style="margin-top:8px">The gap between 33 correct with the right page and 20 with the search shows where the next gain lies: finding the right passage. Live figures from the running server are on the <a href="/performance">performance page</a>.</p>
 
   <h2 id="studies">Comparative studies and ablations</h2>
   <p>An ablation changes one part of the system and keeps everything else fixed, so that the effect of that part can be measured. All comparisons below use the same questions, prompts and decoding settings; where two results are compared question by question, McNemar's exact test gives the probability <i>p</i> that a difference this large arises by chance.</p>
@@ -537,7 +563,7 @@
       <tr><td>4 passages, second search design</td><td class="num">24</td><td class="num">19</td></tr>
     </table>
   </div>
-  <p class="muted">Shortening each passage to the lines that share words with the question was also tested on the server setup: 19 correct with whole passages, 13, 6 and 5 at 1,200, 800 and 500 characters. Both speed-ups were rejected. The search in use today gives 19 correct answers; the difference to 24 may be chance, and the larger tests above decided for it.</p>
+  <p class="muted">Shortening each passage to the lines that share words with the question was also tested on the server setup: 19 correct with whole passages, 13, 6 and 5 at 1,200, 800 and 500 characters. Both speed-ups were rejected. The search in use today gives 20 correct answers; the difference to 24 may be chance, and the larger tests above decided for it.</p>
 
   <h3>7. Speed of the model on the processor</h3>
   <div class="card tbl scroll">

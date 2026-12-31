@@ -473,6 +473,25 @@ def test_the_end_of_a_long_table_reaches_the_model_with_its_years(
     assert result["refused"] is not shown
 
 
+def test_the_table_row_that_is_asked_for_reaches_the_model(start: Start) -> None:
+    """Eight long passages repeat the words of the row, and only the table holds the figure."""
+    row, prompts = "Battery storage deployed | 31,407 | 14,724", []
+
+    def model(messages: Sequence[Message]) -> str:
+        prompts.append(messages[-1]["content"])
+        for number in re.findall(r"\[Source (\d+)\]\n", prompts[-1]):
+            passage = prompts[-1].split(f"[Source {number}]\n")[1].split("[Source ")[0]
+            if row in passage:
+                return f"Battery storage deployed, 2024: 31,407 [Source {number}]"
+        return "Insufficient verified data in the provided sources."
+
+    client = start(model)
+    add_tesla(client)
+    result = ask(client, "What does Tesla report for battery storage deployed in fiscal 2024?")
+    assert row in prompts[-1] and prompts[-1].count("[Source ") >= 4
+    assert "31,407" in result["answer"] and not result["refused"]
+
+
 def test_a_visitor_adds_a_company_and_asks_about_it(start: Start, settings: Settings) -> None:
     client = start()
     assert client.get("/companies").json() == {"enabled": True}
@@ -737,7 +756,14 @@ def test_the_operators_page_needs_the_password(
         assert "noindex" in page.headers["x-robots-tag"]
         assert client.get("/admin/data", auth=OPERATOR).json()["on"] is True
         assert "/admin" not in client.get("/openapi.json").text
-        for path in ("/", "/architecture", "/development", "/integrations", "/performance"):
+        for path in (
+            "/",
+            "/architecture",
+            "/architecture/help",
+            "/development",
+            "/integrations",
+            "/performance",
+        ):
             assert "/admin" not in client.get(path).text
         for _ in range(10):
             assert client.get("/admin", auth=("me", "wrong")).status_code == 401

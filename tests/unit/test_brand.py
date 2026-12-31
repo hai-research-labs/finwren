@@ -14,7 +14,14 @@ from finsight.config import Settings
 from finsight.llm import FakeLLM
 from finsight.service import NoRetriever
 
-PATHS = ("/", "/architecture", "/development", "/integrations", "/performance")
+PATHS = (
+    "/",
+    "/architecture",
+    "/architecture/help",
+    "/development",
+    "/integrations",
+    "/performance",
+)
 
 
 def test_one_setting_renames_every_page() -> None:

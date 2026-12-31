@@ -7,7 +7,7 @@ It is built for an analyst at a small investment firm who follows 20 to 40 compa
 Link: {{repo_url}}/blob/main/docs/product.md#customer
 
 ## What it costs, and whether an account is needed
-{{product}} is free to use. There is no account, no sign-in and no installation: open the page and ask. Paid plans and accounts do not exist.
+{{product}} is free to use. There is no account, no sign-in and no installation: open the page and ask. There is no paid plan: no Pro, Premium or Team plan exists, and no accounts.
 Link: /
 
 ## How to ask a question
@@ -18,7 +18,7 @@ Link: /
 Standard figures (revenue, net income, assets, debt, cash flow, dividends), ratios and growth (margins, return on assets, growth between years), the figures of a segment, product or region (such as revenue in Greater China), and other figures printed in the report. Questions about text, such as risk factors, can be asked but are often declined.
 Link: /architecture#flow
 
-## What it cannot do
+## What it cannot do and does not know, such as share prices
 It cannot compare companies side by side yet, such as Apple with Microsoft: ask about each one separately. It does not know share prices, market values, news or forecasts. It does not cover quarterly reports (10-Q) or companies that file no 10-K, such as most foreign companies. It does not give investment advice and does not say whether to buy or sell. The search sometimes misses the right passage, and then the question is declined.
 Link: /architecture#limits
 
@@ -31,7 +31,7 @@ Usual reasons: the company or the year is not in the list, the report does not g
 Link: /performance#checks-at-work
 
 ## How to add a company, such as Tesla, or an older report
-In the Companies panel beside the chat, type the stock ticker (such as TSLA for Tesla), and a fiscal year for an older report, and press Add. The report is fetched from the SEC in one to two minutes, and covers that year and the two before it. When it is ready, the chat says so and offers questions to start with, also if you left the page meanwhile. The {{max_added}} most recently added reports are kept; older additions are removed. Each visitor can add {{loads_per_hour}} reports an hour.
+In the Companies panel beside the chat, type the stock ticker (such as TSLA for Tesla), and a fiscal year for an older report, and press Add. The report is fetched from the SEC in one to two minutes, and covers that year and the two before it: 2015 brings 2013, 2014 and 2015. When it is ready, the chat says so and offers questions to start with, also if you left the page meanwhile. The {{max_added}} most recently added reports are kept; older additions are removed. Each visitor can add {{loads_per_hour}} reports an hour.
 Link: /
 
 ## Where the figures come from
@@ -43,7 +43,7 @@ Every number of an answer must stand in the passage it cites, or be calculated f
 Link: /architecture#flow
 
 ## How accurate it is, with the numbers
-With the right passages given, the model answered 429 of 530 number questions (81%) correctly, on 40 companies that were not in its training data. When the passages did not hold the answer, it invented a number in 13 of 93 cases (14%), against 70 of 93 (75%) before the training. Finding the right passage is the weaker part: on FinanceBench, a public test set, the whole path from search to answer got 19 of 51 number questions (37%) right, and declined or withheld 25 of 51 (49%). Of the answers shown, 19 of 26 (73%) were right. Questions about text are often declined. All results, also the weak ones, are published on the Performance and Architecture pages.
+On a test set of 623 questions, with the right passages given, the model answered 429 of 530 number questions (81%) correctly, on 40 companies that were not in its training data. When the passages did not hold the answer, it invented a number in 13 of 93 cases (14%), against 70 of 93 (75%) before the training. Finding the right passage is the weaker part: on FinanceBench, a public test set, the whole path from search to answer got 20 of 51 number questions (39%) right, and declined or withheld 24 of 51 (47%). Of the answers shown, 20 of 27 (74%) were right. Questions about text are often declined. All results, also the weak ones, are published on the Performance and Architecture pages.
 Link: /performance
 
 ## How long an answer takes

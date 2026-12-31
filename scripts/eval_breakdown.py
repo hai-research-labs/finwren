@@ -10,6 +10,7 @@ The questions (scripts/build_breakdown.py development) are answered from the rep
 made from, with the search, the checks and the SEC data of the live site. The first run
 builds a search index of the reports in data/library/breakdown/, which takes some minutes. After
 a change to how reports are split into passages, --rebuild is needed to measure the change.
+--everyday asks for figures of the discussion as people type it (docs/everyday-questions.tsv).
 A run that stopped goes on where it was when it is started again with the same name.
 
 Writes data/eval/<run>/predictions.jsonl, summary.json and failures.md, in which every failure
@@ -29,7 +30,7 @@ from typing import Any
 
 from finsight.api import build_retriever, build_series
 from finsight.config import Settings, get_settings
-from finsight.evals.breakdown import Question
+from finsight.evals.breakdown import Question, in_everyday_words
 from finsight.evals.diagnosis import Result, cause, names_printed, outcome, summarize
 from finsight.evals.scoring import index_fingerprint
 from finsight.llm import LLM, DecodingParams, Generation, build_llm
@@ -46,6 +47,7 @@ from finsight.service import AnswerService, Passage, Retriever
 QUESTIONS_DIR = DATA_DIR / "eval" / "breakdown"
 REPORTS_DIR = DATA_DIR / "reports"
 INDEX_DIR = DATA_DIR / "library" / "breakdown"
+EVERYDAY = PROJECT_ROOT / "docs" / "everyday-questions.tsv"
 
 
 class RecordingLLM:
@@ -188,6 +190,7 @@ def main() -> None:
     parser.add_argument(
         "--rebuild", action="store_true", help="build the search index again with the code of today"
     )
+    parser.add_argument("--everyday", action="store_true", help="60 questions in everyday words")
     args = parser.parse_args()
 
     settings = get_settings().model_copy(update={"library_dir": INDEX_DIR, "qdrant_url": ""})
@@ -206,6 +209,8 @@ def main() -> None:
     scored = names_printed(questions, {t: "\n".join(texts) for t, texts in reports.items()})
     left_out = len(questions) - len(scored)
     print(f"{left_out} questions are not scored: the report prints another name for the part")
+    if args.everyday:
+        scored = in_everyday_words(scored, EVERYDAY.read_text("utf-8"))
     questions = scored[: args.limit]
 
     out_dir = DATA_DIR / "eval" / args.run_name
@@ -219,6 +224,7 @@ def main() -> None:
         "retrieval_k": settings.retrieval_k,
         "index": index_fingerprint(INDEX_DIR),
         "not_scored": left_out,
+        "everyday": args.everyday,
     }
     setup_file, predictions = out_dir / "setup.json", out_dir / "predictions.jsonl"
     if setup_file.exists() and json.loads(setup_file.read_text("utf-8")) != setup:

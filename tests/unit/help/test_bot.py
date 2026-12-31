@@ -64,10 +64,27 @@ def test_an_answer_that_the_pages_do_not_support_is_not_shown(says: str) -> None
     assert "evil" not in reply.text and reply.links[0].url == "/performance"
 
 
-def test_an_address_and_a_number_of_the_pages_or_the_question_may_be_shown() -> None:
-    question = "How do I paste it in Claude 4?"
-    assert ask("Paste https://site.test/mcp. [1]", question).kind == "answer"
-    assert ask("In Claude 4, paste the address [1].", question).kind == "answer"
+def test_an_address_of_the_cited_page_may_be_shown() -> None:
+    llm = Recorder("Paste https://site.test/mcp. [3]")
+    assert bot(llm).reply("How do I connect Claude?").kind == "answer"
+    assert ask("Paste https://site.test/mcp. [1]", "How do I connect Claude?").kind == "sections"
+
+
+@pytest.mark.parametrize(
+    ("says", "kind"),
+    [
+        ("Yes, 95 seconds is right [3].", "sections"),  # only the visitor says so
+        ("Yes, 95 seconds [3]. It is not free [1].", "sections"),
+        ("No, it does not take 95 seconds. It takes 21 [3].", "answer"),
+        ("It isn\u2019t 95 seconds, but 21 [3].", "answer"),
+        ("It does not take 95 seconds, but 22 [3].", "sections"),
+        ("Yes, it takes less than 95 seconds [3].", "sections"),  # a claim, no denial
+        ("It takes 21 seconds [1].", "sections"),  # a true number with the wrong source
+        ("It is free [1] and takes 21 seconds [3].", "answer"),
+    ],
+)
+def test_a_number_stands_in_the_section_that_is_cited(says: str, kind: str) -> None:
+    assert ask(says, "Does an answer take 95 seconds?").kind == kind
 
 
 def test_the_log_is_not_offered_when_the_pages_hold_no_answer() -> None:
@@ -89,6 +106,68 @@ def test_a_company_figure_goes_to_the_main_chat_without_the_model(question: str)
     llm = FakeLLM("no")
     assert bot(llm).reply(question).kind == "main_chat"
     assert llm.calls == []
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Do you know Apple's net income?",
+        "can you tell me boeing revenue",
+        "Could you please show me Apple's revenue in 2023?",
+        "Can I get Apple's revenue?",
+    ],
+)
+def test_a_polite_question_for_a_figure_goes_to_the_main_chat(question: str) -> None:
+    llm = FakeLLM("no")
+    assert (bot(llm).reply(question).kind, llm.calls) == ("main_chat", [])
+
+
+def test_a_company_that_the_library_does_not_hold_goes_to_the_main_chat_too() -> None:
+    llm = FakeLLM("It is free [1].")
+    assert bot(llm).reply("Do you know Tesla's net income?").kind == "main_chat"
+    assert llm.calls == []
+    for question in ("Can you tell me what's the revenue it knows?", "do you know share prices"):
+        assert bot(llm).reply(question).kind == "answer"
+    assert bot(llm).reply("Can you tell me Wrenly's revenue?").kind == "answer"
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Where can I find Apple's revenue?",
+        "How do I get Apple's revenue?",
+        "Can you tell me how to ask for Apple's revenue?",
+        "Can it compare the revenue of Apple and Boeing?",
+    ],
+)
+def test_a_question_about_the_way_to_a_figure_is_answered_here(question: str) -> None:
+    assert ask("Ask for the revenue of a company [2].", question).kind == "answer"
+
+
+def test_a_follow_up_about_a_company_goes_to_the_main_chat_complete() -> None:
+    llm = FakeLLM("no")
+    first = "What was the revenue of Boeing?"
+    reply = bot(llm).reply("and in 2024?", [first])
+    assert (reply.kind, reply.ask) == (
+        "main_chat",
+        "What was the revenue of Boeing in fiscal 2024?",
+    )
+    again = bot(llm).reply("and 2023?", ["Is it free?", first, "and in 2024?"])
+    assert again.ask == "What was the revenue of Boeing in fiscal 2023?"
+    assert llm.calls == []
+
+
+@pytest.mark.parametrize(
+    ("question", "previous"),
+    [
+        ("is it free?", ["What was the revenue of Boeing?"]),
+        ("and in 2024?", ["Is it free?"]),
+        ("and in 2024?", ["How do I ask for Apple's revenue?"]),
+    ],
+)
+def test_other_follow_ups_stay_here(question: str, previous: list[str]) -> None:
+    reply = bot(FakeLLM("It is free [1].")).reply(question, previous)
+    assert (reply.kind, reply.ask) == ("answer", None)
 
 
 def test_a_question_about_asking_for_a_figure_stays_here() -> None:
@@ -156,6 +235,21 @@ def test_the_last_answer_explains_a_follow_up_and_supports_nothing() -> None:
     reply = bot(llm).reply("what does that mean?", before, "It takes 99 seconds.")
     assert "not a source:\nIt takes 99 seconds." in llm.calls[0][-1]["content"]
     assert (reply.kind, reply.reason) == ("sections", "unchecked")
+
+
+def test_the_citations_of_the_last_answer_are_not_shown_to_the_model() -> None:
+    # The model copied them, and its answer then cited another section.
+    llm = Recorder("About 21 seconds [3].")
+    bot(llm).reply(
+        "in short?", ["How many seconds?"], "About 21 seconds [1]. Reading takes 18 [1][2]."
+    )
+    assert "not a source:\nAbout 21 seconds. Reading takes 18.\n" in llm.prompt
+
+
+def test_the_years_that_a_report_of_the_asked_year_covers_may_be_named() -> None:
+    question = "Can I ask about a report from 2015?"
+    assert ask("Yes, it also brings 2013 and 2014 [1].", question).kind == "answer"
+    assert ask("Yes, it also brings 2012 [1].", question).kind == "sections"
 
 
 def test_no_more_than_a_few_calls_at_one_time() -> None:
@@ -226,3 +320,23 @@ def test_a_follow_up_in_many_words_keeps_the_sections_of_the_question_before() -
 def test_the_visitor_reads_of_pages_and_not_of_sections() -> None:
     reply = ask("The sections name 21 seconds, and the sections say no more [3].")
     assert reply.text == "Our pages name 21 seconds, and our pages say no more [1]."
+
+
+@pytest.mark.parametrize(
+    ("says", "shown"),
+    [
+        ("The help material says it is free [1].", "Our help page says it is free [1]."),
+        ("It is free, as the guide describes [1].", "It is free, as our help page describes [1]."),
+        ("The text you have shared with me says so [1].", "Our help page says so [1]."),
+        ("The sections you've provided say so [1].", "Our pages say so [1]."),
+        ("It reads the text of the report [1].", "It reads the text of the report [1]."),
+    ],
+)
+def test_the_answer_does_not_speak_of_what_the_model_was_given(says: str, shown: str) -> None:
+    assert ask(says).text == shown
+
+
+def test_a_section_named_by_its_number_becomes_a_link() -> None:
+    reply = ask("Section 3 names 21 seconds, as section 3 says [3].")
+    assert reply.kind == "answer"
+    assert reply.text == "Our page [1] names 21 seconds, as our page [1] says [1]."

@@ -130,11 +130,11 @@ class CompositeIndex:
             out.update(index.companies)
         return out
 
-    def texts(self, ticker: str, year: int) -> list[str]:
+    def report(self, ticker: str, year: int) -> list[Chunk]:
         return [
-            text
+            chunk
             for index in (self.base, *self._added.values())
-            for text in index.texts(ticker, year)
+            for chunk in index.report(ticker, year)
         ]
 
     def search(

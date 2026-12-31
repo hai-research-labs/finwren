@@ -9,6 +9,7 @@ from typing import Any, Protocol
 
 from finsight.rag.index import Hit, HybridIndex
 from finsight.rag.query import expand_keywords, wants_figures
+from finsight.rag.row_names import passages_with_row
 from finsight.schemas import Filters
 from finsight.service import Passage
 
@@ -198,6 +199,10 @@ def detect_year(question: str) -> int | None:
 LATER_REPORTS = 2
 
 
+# How many hits are ranked to choose among several passages with the row asked for.
+RANKED = 60
+
+
 class Reranker(Protocol):
     name: str
 
@@ -275,14 +280,15 @@ class LibraryRetriever:
         searches that company's latest filing, instead of mixing passages from
         several years (user test: an undated Apple question cited FY2018 and FY2022)."""
         k = k or self.k
-        n = max(k, self.candidates) if self.reranker else k
+        n = max(k, self.candidates) if self.reranker else max(k, RANKED)
         tickers = [filters.ticker] if filters and filters.ticker else None
         tickers = tickers or detect_tickers(question, self.index.companies) or None
         year = filters.year if filters and filters.year else detect_year(question)
         if year is None and latest_by_default and tickers and len(tickers) == 1:
             year = self.latest_year(tickers[0])
 
-        keywords = expand_keywords(without_names(question, tickers or (), self.index.companies))
+        asked = without_names(question, tickers or (), self.index.companies)
+        keywords = expand_keywords(asked)
         figures = wants_figures(question)
         boost = self.table_boost if figures else 0.0
         w = self.figure_dense_weight
@@ -316,7 +322,21 @@ class LibraryRetriever:
                 fused = {i: 1 / (60 + i) + 1 / (60 + rerank_rank[i]) for i in range(len(hits))}
                 order = sorted(fused, key=lambda i: fused[i], reverse=True)
             hits = [hits[i] for i in order]
-        return hits[:k]
+        return self._with_row(asked, hits, k)
+
+    def _with_row(self, asked: str, hits: list[Hit], k: int) -> list[Hit]:
+        """The best k hits. When a table of the report has a row named as asked and none of
+        them holds it, the passage with that row takes the last place."""
+        top = hits[:k]
+        reports = {(h.chunk.ticker, h.chunk.fiscal_year) for h in top}
+        if len(reports) != 1 or len(top) < k:
+            return top
+        named = passages_with_row(asked, self.index.report(*reports.pop()))
+        ids = {chunk.id for chunk in named}
+        if not named or any(h.chunk.id in ids for h in top):
+            return top
+        ranked = (h for h in hits if h.chunk.id in ids)
+        return [*top[:-1], next(ranked, Hit(named[0], 0.0, 0.0))]
 
     def retrieve(self, question: str, filters: Filters | None) -> list[Passage]:
         # No company named: searching all filings returns some company's passage,

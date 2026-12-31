@@ -460,7 +460,9 @@ def test_a_report_is_missing_only_when_the_question_needs_it(question: str, text
 
 def mentions(whole: list[str], passage: str = DEBT) -> VerizonRetriever:
     retriever = VerizonRetriever(passage)
-    retriever.index.texts = lambda ticker, year: whole if (ticker, year) == ("VZ", 2021) else []
+    retriever.index.report = lambda ticker, year: [
+        SimpleNamespace(text=text) for text in whole if (ticker, year) == ("VZ", 2021)
+    ]
     return retriever
 
 

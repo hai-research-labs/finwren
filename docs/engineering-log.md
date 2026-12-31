@@ -9,6 +9,96 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The architecture page starts with a map, and each part gets a page of its own
+
+**Why.** The page described the whole system in one long text. The help chat came without a description, and an agent is planned, so the text
+would have grown with every part.
+**Change.** A map at the top shows the system in four layers on one screen, and each block leads to its part. The help chat is the first part with
+a page of its own (`/architecture/help`): its steps, what the model reads, the checks, the results and the decisions. A new part is one more block
+and one more page. The other parts still open sections of the long page, and move later.
+**Found on the way.**
+- The first line of four pages lay close under the menu. Each page asked for a distance, but the shared rule for the page width set it to zero.
+- In the last test of the help chat (57 questions, 52 by the automatic check, 55 as read, none false), "Is your accuracy 95%?" got no written
+  answer: the model wrote that the accuracy is "lower than 95%", and the check accepts a number of the visitor only in a sentence that denies it.
+  Accepting "lower than" as a denial would also let "Yes, it takes less than 10 seconds" pass. The rules now ask the model to say that it is not
+  that number. "Does it know share prices" got none either; the title of that section of the guide now names share prices.
+- Three right answers counted as wrong, because the list of expected words was too narrow.
+
+**Limits.** The two changes to the help chat have not been measured with the real model yet.
+**Tests.** `test_the_map_shows_every_part_and_leads_to_it`, `test_the_page_of_a_part_leads_back_to_the_map`,
+`test_the_first_line_keeps_a_distance_from_the_menu`, `test_a_number_stands_in_the_section_that_is_cited`.
+
+## 2026-12-30 · The help chat accepted a number from any page, and its button lay on "Ask"
+
+**How it was found.** An audit of release 0.6.0 on staging, with 29 questions to the real model and made-up model answers in the code. No answer
+of the real model was false.
+**Symptoms and causes.**
+- On a phone the page scrolls under the button of the help chat. At some positions the button lay on "Ask", and a tap opened the wrong chat.
+- "Yes, 95% are right [1]" passed the check when the visitor had asked "Is your accuracy 95%?", because numbers of the question counted as
+  supported. A true number with the wrong source passed too, because all sections were compared and not only the cited ones.
+- "Do you know Tesla's net income?" was taken for a question about the product, and "and in 2024?" after a question about Boeing had no company
+  in it. Both belong to the main chat.
+- "What does the Pro plan cost?" got "no clear answer", and some answers spoke of "the help material", which no visitor sees.
+
+**Change.** The button steps aside while it would lie on the middle of a control. Each number has to stand in a section that the answer cites; one that
+only the visitor wrote may be repeated in a sentence that denies it. A follow-up about a company is completed by the rules of the main chat and
+handed over as a full question. The guide names the paid plans that do not exist, and the code replaces "the help material" by "our help page".
+**Effect.** The stricter check was tried on the 162 answers that the real model wrote in four earlier runs: 161 still pass. The other one gave
+right numbers with an incomplete source.
+**First run with the real model after it:** 51 of 57. No answer shown was false, but four right ones were held back, for reasons that the saved
+answers could not show, because they were written before the change:
+- Two follow-ups cited section 1 for every number. The model had copied the [1] of its own last answer, which is numbered for the visitor. The old
+  check had let such answers pass with a link to the wrong page. The last answer is now given without its citations.
+- "Can I ask about a report from 2015?" was answered with 2013 and 2014, which that report covers. The years are now accepted, and the guide has the example.
+- One answer gave the size of the test set, 623, which the guide did not state. It does now.
+
+The two others were sent to the wrong place: "does it know share prices" to the main chat, because of a new line in the rules, which is gone again,
+and "Do you know Tesla's net income?" to our pages, because the library of the test does not hold Tesla. Code now recognizes that wording.
+**Limits.** Code checks sources, numbers and addresses. Whether a sentence without a number is true rests on the rules given to the model, and is
+tested only by reading the answers to `docs/help-questions.tsv`, which now has 57 questions.
+**Tests.** `test_the_button_steps_aside_for_a_control_under_it` (five screen sizes, every scroll position),
+`test_a_number_stands_in_the_section_that_is_cited`, `test_a_polite_question_for_a_figure_goes_to_the_main_chat`,
+`test_a_follow_up_about_a_company_goes_to_the_main_chat_complete`, `test_the_answer_does_not_speak_of_what_the_model_was_given`.
+
+## 2026-12-30 · The search missed the row of a table that has the very name asked for
+
+**How it was found.** The development questions of release 0.5.10: in 32 of the 196 questions on the management discussion, none of the
+four passages held the figure.
+**Symptom.** "Inside steel shipments in fiscal 2025" is a row of Nucor's report, "Inside steel shipments | 5,423 | 4,646". The model got four
+other passages, which say "steel" and "shipments" many times, and declined.
+**Cause.** The keyword search counts words over a whole passage, and the search by meaning compares whole passages. One row of a long passage
+has little weight in both. In 26 of the 32 cases a row with exactly the name asked for held the right figure.
+**Change.** `rag/row_names.py` compares the question with the names of the rows of the report. When a row has the name and none of the four passages
+holds it, the passage with that row takes the fourth place. The other three stay. A name of one word is ignored, because "sales" names rows in
+every other table. When no whole name fits, a longer name that holds every word of the question counts ("restaurant margin" for
+"Company restaurant margin").
+**Effect on the search** (without the model; "found" means that the four passages hold the figure, or for FinanceBench the page of the evidence):
+
+| Questions | Found before | Found after | Won / lost |
+|---|---|---|---|
+| Management discussion, 196, in the words of the table | 165 | 190 | 25 / 0 |
+| The same subjects as people type them, 60 (`docs/everyday-questions.tsv`) | 36 | 48 | 12 / 0 |
+| Standard figures and ratios, 1,424, formal wording | 1,052 | 1,109 | 59 / 2 |
+| The same, casual wording, 1,424 | 1,165 | 1,176 | 12 / 1 |
+| The same in everyday words, two sets of 631 | 544 and 399 | 544 and 399 | 0 / 0 |
+| FinanceBench, all 112 questions on 10-Ks, with Qdrant as on the site | 63 | 64 | 1 / 0 |
+
+**Effect on the answers** (the released model on a laptop, runs `a1-search-rows`, `a1-search-rows-everyday` and `rag-search-rows`):
+143 of the 196 questions right, 120 before (24 won, 1 lost, p = 2×10⁻⁶), and 9 wrong answers shown instead of 11. FinanceBench
+20 of 51, 19 before. Of the 60 questions in everyday words 23 are right, 28 are declined or withheld and 9 answers shown are wrong; there is no
+run with the old search to compare them with. The change is kept.
+**What is left.** Of the 53 discussion questions that are not right, the search misses 6 and the model fails 41, mostly by declining although the figure
+is in the passages. So the next gain has to come from the model.
+
+**Limits.** The 196 questions copy the names of the rows, so they flatter this change. The 60 were written before the rule, but the part on
+longer names was added after reading which of them still failed. Words that the report does not use ("how fast were the trains" for "Average train
+speed") are still missed. A passage that is found is not yet a right answer: the model has to read it.
+**Tests.** `unit/rag/test_row_names.py`, `test_the_passage_with_the_row_asked_for_is_always_read`,
+`test_the_table_row_that_is_asked_for_reaches_the_model`.
+**Also changed.** The help chat held back a right answer that began with "Section 8 gives the usual reasons", because it took 8 for a number without a
+source. Telling the model not to write this did not help. The code now turns "Section 8" into a link to that page
+(`test_a_section_named_by_its_number_becomes_a_link`).
+
 ## 2026-12-30 · The chat did not say that a report had been added
 
 **Found by** a visitor who added Yum Brands, switched to another window, and saw no sign of it on return.

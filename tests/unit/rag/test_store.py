@@ -144,10 +144,9 @@ def test_all_passages_of_one_report(library: Path) -> None:
     memory = HybridIndex.load(library, HashEmbedder())
     index = make(library)
     report = memory.chunks[0]
-    expected = memory.texts(report.ticker, report.fiscal_year)
+    expected = {c.id: c for c in memory.report(report.ticker, report.fiscal_year)}
     assert expected
-    assert sorted(index.texts(report.ticker, report.fiscal_year)) == sorted(expected)
-    assert sorted(CompositeIndex(memory).texts(report.ticker, report.fiscal_year)) == sorted(
-        expected
-    )
-    assert index.texts(report.ticker, 1999) == memory.texts("NONE", report.fiscal_year) == []
+    for one in (index, CompositeIndex(memory)):
+        found = one.report(report.ticker, report.fiscal_year)
+        assert {c.id: c for c in found} == expected and len(found) == len(expected)
+    assert index.report(report.ticker, 1999) == memory.report("NONE", report.fiscal_year) == []

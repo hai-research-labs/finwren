@@ -62,6 +62,15 @@ def report(ticker: str, year: int) -> str:
         f"<td><p>{i},{year % 100 - 1}0</p></td></tr>"
         for i in range(1, 61)
     )
+    # Many passages that repeat the words of one row of the long table.
+    storage = "".join(
+        f"<p>{f'Battery storage deployed in region {i} grew. ' * 45}</p>" for i in range(8)
+    )
+    row = "<tr><td><p>Battery storage deployed</p></td><td><p>31,407</p></td>"
+    row += "<td><p>14,724</p></td></tr>"
+    middle = plants.index("<tr><td><p>Cars built in plant number 30<")
+    if ticker == "TSLA":
+        plants = plants[:middle] + row + plants[middle:]
     unit = '<xbrli:unit id="usd"><xbrli:measure>iso4217:USD</xbrli:measure></xbrli:unit>'
     parts = f"<div>{contexts}{unit}</div><p>iPhone sales {tagged}</p>" if ticker == "AAPL" else ""
     return f"""<html><body>
@@ -69,7 +78,7 @@ def report(ticker: str, year: int) -> str:
 <p>Item 7. Management's Discussion and Analysis</p>
 <p>Total net sales were ${rows[year]:,} million in fiscal {year} compared to
 ${rows[year - 1]:,} million in fiscal {year - 1}.</p>{parts}
-<p>Cars by plant</p>
+{storage if ticker == "TSLA" else ""}<p>Cars by plant</p>
 <table><tr><td></td><td><p>{year}</p></td><td><p>{year - 1}</p></td></tr>{plants}</table>
 <p>Item 8. Financial Statements</p>
 <p>Net income was ${income[year]:,} million in fiscal {year}.</p>
