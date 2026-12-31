@@ -1348,6 +1348,10 @@ def _around_the_figure(text: str, answer: str) -> str:
 _STATE_SUFFIX = re.compile(r"\s*/[A-Za-z]+/?$")  # EDGAR's "/DE/", "/NEW/"
 
 
+def _capital(word: str) -> str:
+    return f"O'{word[2:].capitalize()}" if word.startswith("O'") else word.capitalize()
+
+
 def display_name(name: str) -> str:
     """EDGAR's all-caps company names in normal case ("3M CO" -> "3M Co").
 
@@ -1355,11 +1359,12 @@ def display_name(name: str) -> str:
     digit or "&" stay as they are, since they are usually abbreviations."""
     if name != name.upper():
         return name
+    name = re.sub(r"^O (?=[A-Z]{3})", "O'", name)  # the SEC writes "O REILLY AUTOMOTIVE INC"
     words = []
     for word in _STATE_SUFFIX.sub("", name).split(" "):
         letters = re.sub(r"[^A-Za-z]", "", word)
         keep = not letters or not re.search(r"[AEIOUY]", letters) or re.search(r"[0-9&]", word)
-        words.append(word if keep else "-".join(p.capitalize() for p in word.split("-")))
+        words.append(word if keep else "-".join(_capital(p) for p in word.split("-")))
     return " ".join(words)
 
 

@@ -94,7 +94,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #25 | Public MCP address | `test_mcp_gives_the_same_answer_as_the_page` |
 | #26 | A fine-tune that beats the base model | none: measured, see [data.md](data.md) |
 | #27 | Another prompt in training than in use | `test_render_gemma4_matches_the_training_template` `test_llama_server_sends_the_raw_gemma4_prompt` |
-| #41 | Wrong or no company found in a question | `test_detect_tickers_by_symbol_and_name` `test_detect_tickers_handles_edgar_names_and_aliases` |
+| #41 | Wrong or no company found in a question | `test_a_name_with_an_apostrophe_is_found_however_it_is_typed` `test_a_company_is_known_with_and_without_its_apostrophe` `test_detect_tickers_by_symbol_and_name` `test_detect_tickers_handles_edgar_names_and_aliases` |
 | #87 | "Net income" was declined when the report says "net loss" | `test_losses_and_other_periods` `test_a_value_not_found_in_the_passages_is_given_from_the_sec_data` |
 | #91 | No margin for a year without a report in the library | `test_result` |
 | #99 | A table did not say which years are missing | `test_a_list_of_years_gives_those_years_and_says_which_are_missing` |

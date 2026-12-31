@@ -162,6 +162,14 @@ def test_a_figure_is_read_from_its_table_without_the_model(start: Start) -> None
         assert "model" in {s["name"] for s in ask(client, question)["trace"]["steps"]}
 
 
+@pytest.mark.parametrize("name", ["O'Reilly", "o\u2019reilly automotive", "oreilly", "O Reilly"])
+def test_a_company_is_known_with_and_without_its_apostrophe(start: Start, name: str) -> None:
+    client, question = start(refuses), f"{name} mexico store count in 2022"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert "42" in result["answer"] and not result["refused"], result
+    assert "O'Reilly Automotive Inc" in {c["company"] for c in client.get("/library").json()}
+
+
 def test_rows_with_one_name_and_other_figures_are_asked_about(start: Start) -> None:
     client = start(refuses)
     question = "Boeing simulator hours in 2022"

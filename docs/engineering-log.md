@@ -9,6 +9,18 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · A company was not known when its name was typed with the apostrophe
+
+**How it was found.** Seven of the 23 everyday questions that failed after the change below ask about O'Reilly, and none of them was understood.
+**Cause.** The SEC lists names without apostrophes: "O REILLY AUTOMOTIVE INC", "MCDONALDS CORP", "LOWES COMPANIES INC". The question was compared
+with the name as it is listed. So a visitor who added McDonald's could ask about "mcdonalds", but not about "McDonald's". "Macy's", which is listed
+with the apostrophe, was not known without it.
+**Change.** `rag/retriever.py` accepts each such name with a straight or a curved apostrophe and without one, and "O'Reilly" also as "oreilly".
+The pages show "O'Reilly Automotive Inc".
+**Effect.** Of the seven questions, code alone now reads the right figure for four. The others go to the model, which has not been measured on them yet.
+**Limits.** Names that are listed without their final "s" are not changed.
+**Tests.** `test_a_name_with_an_apostrophe_is_found_however_it_is_typed`, `test_a_company_is_known_with_and_without_its_apostrophe`.
+
 ## 2026-12-31 · The model declined figures that stood in the table in front of it
 
 **How it was found.** Of the 196 development questions on the management discussion, 53 were not right, and in 41 of them the figure was among the
@@ -28,17 +40,18 @@ income, also has to agree with the SEC's data.
 - *Coca-Cola.* "Average diluted shares" becomes "weighted average diluted shares outstanding". Without the last word the model divided net income
   by the shares.
 
-**Effect without the model** (what code alone reads; the answers of the model come from the run `a1-search-rows`):
+**Effect** (the released model on a laptop, runs `a1-table-reader` and `a1-table-reader-everyday`, against `a1-search-rows` and
+`a1-search-rows-everyday`; the last two rows are code alone):
 
-| Questions | Right before | Right with the reader | Wrong shown |
+| Questions | Right before | Right with the reader | Wrong answers shown |
 |---|---|---|---|
-| Management discussion, 196 | 143 | 183 | 9 to 6 |
-| Everyday words, 60 | 23 | 37 | 9 to 7 |
+| Management discussion, 196 | 143 | 183 (40 won, 0 lost) | 9 to 6 |
+| Everyday words, 60 | 23 | 37 (14 won, 0 lost) | 9 to 7 |
 | Other rows of the same reports, 77, not used for the rules that find the cell | - | 67, and 10 left to the model | 0 |
 | Rows of other companies, 197, which the report does not have | - | - | 0 |
 
 **Limits.** The rules were written with the 196 and the 60 questions in view, and all of these copy names of rows more or less exactly, so the 77 are
-the fairer measure. They come from the same reports, and the rules for units were corrected after reading them. The effect in the whole app has to be measured with the model. The Netflix figure is not fixed:
+the fairer measure. They come from the same reports, and the rules for units were corrected after reading them. The Netflix figure is not fixed:
 "paid net membership additions" is not the name of the row, so the model answers it. Amounts are shown without "$" when only the first line of the
 table has the sign.
 **Tests.** `unit/rag/test_table_cell.py`, `test_a_figure_is_read_from_its_table_without_the_model`,

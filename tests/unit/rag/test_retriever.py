@@ -280,3 +280,44 @@ def test_a_row_that_is_already_found_moves_nothing(monkeypatch: pytest.MonkeyPat
     ids = [h.chunk.id for h in retriever.search(question, None)]
     monkeypatch.setattr("finsight.rag.retriever.passages_with_row", lambda *_: [])
     assert ids == [h.chunk.id for h in retriever.search(question, None)]
+
+
+APOSTROPHES = {
+    "ORLY": "O REILLY AUTOMOTIVE INC",
+    "MCD": "MCDONALDS CORP",
+    "LOW": "LOWES COMPANIES INC",
+    "DPZ": "DOMINOS PIZZA INC",
+    "M": "Macy's, Inc.",
+    "DKS": "DICK'S SPORTING GOODS, INC.",
+}
+
+
+@pytest.mark.parametrize(
+    ("question", "ticker"),
+    [
+        ("O'Reilly revenue 2025", "ORLY"),
+        ("o\u2019reilly automotive\u2019s stores", "ORLY"),  # the apostrophe of a phone
+        ("oreilly revenue", "ORLY"),
+        ("O REILLY AUTOMOTIVE INC revenue", "ORLY"),
+        ("O'Reilly Automotive Inc's revenue", "ORLY"),
+        ("McDonald's sales", "MCD"),
+        ("mcdonalds sales", "MCD"),
+        ("lowe\u2019s sales", "LOW"),
+        ("domino's sales", "DPZ"),
+        ("macys sales", "M"),
+        ("dicks sporting goods sales", "DKS"),
+        # Not one of them.
+        ("who are the reilly brothers", None),
+        ("o'really, revenue of whom?", None),
+        ("Tim O'Brien, revenue", None),
+        ("the lowest sales", None),
+        ("", None),
+    ],
+)
+def test_a_name_with_an_apostrophe_is_found_however_it_is_typed(
+    question: str, ticker: str | None
+) -> None:
+    assert detect_tickers(question, APOSTROPHES) == ([ticker] if ticker else [])
+    if ticker:
+        rest = without_names(f"{question} in 2025", [ticker], APOSTROPHES)
+        assert not any(w in rest.lower() for w in ("reilly", "donald", "lowe", "macy", "dick"))

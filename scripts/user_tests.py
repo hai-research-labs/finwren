@@ -85,6 +85,7 @@ CASES: tuple[Case, ...] = (
     Case("company", "What was Chipotle's revenue in 2025?", "choice", "(CMG)", at_once=True),
     Case("company", "domnio's pizza sales 2024", "choice", "(DPZ)", at_once=True),
     Case("company", "How much did Target earn in 2024?", "choice", "(TGT)", at_once=True),
+    Case("company", "O'Reilly revenue 2025", "choice", "(ORLY)", at_once=True),
     Case("company", "what is the target for revenue", "refused", at_once=True),
     Case("company", "Yum revenue 2025", "filed", "8,214"),
     Case("company", "Taco Bell revenue 2025", "verified", "3,095", never=("8,214",)),

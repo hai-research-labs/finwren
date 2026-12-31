@@ -69,6 +69,14 @@ PASSAGES = [
             start=2,
         )
     ),
+    Chunk(
+        "o1",
+        "ORLY",
+        "O REILLY AUTOMOTIVE INC",
+        2022,
+        "Item 7. MD&A",
+        "2022 | 2021\nMexico store count | 42 | 25",
+    ),
     Chunk("a2", "AAPL", "Apple Inc.", 2023, "Item 1A. Risk Factors", "Supply chain risk in Asia."),
 ]
 

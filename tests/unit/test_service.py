@@ -342,6 +342,8 @@ def test_display_name_puts_edgar_names_in_normal_case() -> None:
     )
     assert display_name("CVS HEALTH CORP") == "CVS Health Corp"
     assert display_name("3M CO") == "3M Co"
+    assert display_name("O REILLY AUTOMOTIVE INC") == "O'Reilly Automotive Inc"
+    assert display_name("O I GLASS INC") == "O I Glass Inc"
     assert display_name("MICROSOFT CORP /WA/") == "Microsoft Corp"
     assert display_name("Walmart Inc.") == "Walmart Inc."
 
