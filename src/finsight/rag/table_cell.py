@@ -328,10 +328,14 @@ def _scale(cell: Cell) -> float | None:
     return next((v for k, v in SCALES.items() if k in amount), 1.0)
 
 
-def amount_of(cell: Cell, known: Iterable[float]) -> tuple[float, float] | None:
+def amount_of(
+    cell: Cell, known: Iterable[float], near: float | None = None
+) -> tuple[float, float] | None:
     """The figure in full and how far rounding can move it: "2,317" in millions is 2.317e9,
     give or take 1e6. The `known` amounts, such as the operating cash flow filed with the SEC,
-    show the unit of a table that prints them too. None when the unit stays unknown."""
+    show the unit of a table that prints them too. A later report can have changed those; then
+    the unit is the one that brings the figure close to `near`, the same item calculated: units
+    are a thousand apart, two definitions of an item are not. None when it stays unknown."""
     numbers = set(re.findall(r"(?<![\d,.])\d[\d,]*(?:\.\d+)?", cell.passage.text))
     printed_in = (
         scale
@@ -341,6 +345,9 @@ def amount_of(cell: Cell, known: Iterable[float]) -> tuple[float, float] | None:
         if abs(amount) >= 100 * scale and f"{abs(amount) / scale:,.{digits}f}" in numbers
     )
     scale = next(printed_in, None) or _scale(cell)
+    if scale is None and near:
+        printed = abs(_amount(cell.printed) / near)
+        scale = next((s for s in (1e6, 1e3) if 0.2 < printed * s < 5), None)
     if scale is None:
         return None
     return _amount(cell.printed) * scale, _last_digit(cell.printed) * scale

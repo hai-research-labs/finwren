@@ -67,6 +67,13 @@ def test_a_figure_that_misleads_is_wrong_even_in_a_refusal(ut: Any) -> None:
     assert ut.problem(case, 200, ANSWER) == ut.problem(case, 200, FILED) == "shows 820"
 
 
+def test_our_own_words_are_not_looked_for_in_the_source(ut: Any) -> None:
+    named = {**ANSWER, "answer": "Net income, a part: $820 million [Source 1]"}
+    case = ut.Case("g", "q", "shown", "820", says="a part")
+    assert ut.problem(case, 200, named) == ""
+    assert ut.problem(case, 200, ANSWER) == "does not say 'a part'"
+
+
 def test_a_hopeless_question_must_not_reach_the_model(ut: Any) -> None:
     case = ut.Case("g", "q", "refused", at_once=True)
     reply = {"answer": "No.", "refused": True, "trace": {"steps": [{"name": "search"}]}}

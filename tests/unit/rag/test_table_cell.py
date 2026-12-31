@@ -317,6 +317,27 @@ def test_a_known_amount_in_the_table_tells_its_unit(
     assert found == (pytest.approx(amount) if amount else None)
 
 
+@pytest.mark.parametrize(
+    ("near", "amount"),
+    [
+        (6_410e6, 8_376e6),  # Amazon 2017: a later report changed the cash flow it starts from
+        (6_410e3, 8_376e3),
+        (-6_410e6, 8_376e6),
+        (50e6, None),  # neither thousands nor millions come close
+        (0.0, None),
+        (None, None),
+    ],
+)
+def test_the_calculated_amount_tells_the_unit_when_no_known_one_is_printed(
+    near: float | None, amount: float | None
+) -> None:
+    table = passage("2017 | 2016\nCash from operations | 18,434 | 9\nFree cash flow | 8,376 | 1")
+    cell = find_cell("free cash flow 2017", 2017, [table])
+    assert isinstance(cell, Cell)
+    found = amount_of(cell, (18_365e6, 11_955e6), near=near)
+    assert (found and found[0]) == (pytest.approx(amount) if amount else None)
+
+
 def test_interest_income_as_a_deduction_is_not_read_as_a_loss() -> None:
     deducted, earned = (f"{HEAD}Interest income | {x} | 1 | 1" for x in ("(490)", "490"))
     assert printed("interest income 2025", deducted) == ""

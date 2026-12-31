@@ -9,6 +9,20 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Amazon's own free cash flow was missing on staging
+
+**Found by.** The user test on staging: "Amazon free cash flow 2017" gave only the calculation, $6,410 million, without the $8,376 million that the
+company reports. On the stored SEC data of the tests both had been shown.
+**Cause.** Many of these tables name no unit, so it was accepted only when a filed figure stood in the same table. The report for 2018 changed the cash
+flow of 2017 from 18,434 to 18,365, and the calculation takes the newer one, which the table of 2017 does not print.
+**Change.** When no filed figure is found in the table, the unit is the one that brings the company's figure within a factor of five of the
+calculation. Thousands and millions are a thousand apart, so two definitions of one item cannot be mistaken for another unit.
+**Limits.** Nothing is added when both units miss, or when the calculation gives zero.
+**Tests.** `test_the_calculated_amount_tells_the_unit_when_no_known_one_is_printed` and the question as a visitor.
+
+**Also found.** The user test for Alphabet's lease liabilities failed on a right answer: it looked for our own words "long-term part" in the
+report. What we add in our own words is now checked apart (`says`). Test: `test_our_own_words_are_not_looked_for_in_the_source`.
+
 ## 2026-12-31 · A brand or a word of the name beside the company, again
 
 **Found by.** The audit of the 0.6.1 changes. The rule below for "Waste Management waste revenue" compared the second name only with the full name.
