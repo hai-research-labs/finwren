@@ -98,6 +98,79 @@ def test_of_rows_with_one_name_none_is_picked_when_they_do_not_add_up() -> None:
     assert found == SameName("Billed business", 2025, ("553.0", "499.5"))
 
 
+def rows_of(name: str, *tables: str) -> tuple[str, ...]:
+    """One passage for each row, its heading before the "/"."""
+    return tuple(
+        f"({head})\n2025 | 2024 | 2023\n{name} | {row}"
+        for head, _, row in (table.partition("/") for table in tables)
+    )
+
+
+@pytest.mark.parametrize(
+    ("tables", "figure"),
+    [
+        # Every year adds up, though a small part is missing: American Express.
+        (
+            (
+                "In billions/90.0 | 80 | 70",
+                "In billions/60.0 | 50 | 40",
+                "In billions/150.8 | 131 | 111",
+            ),
+            "150.8",
+        ),
+        # Seven tables on North America at one bank: 2025 adds up by chance, 2024 does not.
+        (
+            ("In millions/39 | 80 | 70", "In millions/406 | 50 | 40", "In millions/446 | 90 | 90"),
+            "asks",
+        ),
+        # Net earnings with and without a part of them, and earnings per share.
+        (
+            ("In millions/2,693 | 9 | 8", "In millions/2,691 | 7 | 6", "In millions/4.81 | 1 | 1"),
+            "asks",
+        ),
+        # Only one year, and it adds up within the rounding, or not.
+        (("In millions/90 | — | —", "In millions/61 | — | —", "In millions/152 | — | —"), "152"),
+        (
+            ("In millions/900 | — | —", "In millions/600 | — | —", "In millions/1,507 | — | —"),
+            "asks",
+        ),
+        # Two parts and no total; a loss among the parts.
+        (("In millions/90 | 80 | 70", "In millions/90.1 | 81 | 71"), "asks"),
+        (
+            ("In millions/90 | 80 | 70", "In millions/(10) | 5 | 5", "In millions/80 | 85 | 75"),
+            "asks",
+        ),
+    ],
+)
+def test_a_sum_that_happens_to_fit_does_not_make_a_total(
+    tables: tuple[str, ...], figure: str
+) -> None:
+    report = rows_of("Billed business", *tables)
+    for found in report:
+        assert printed("billed business 2025", found, report=report) == figure
+
+
+@pytest.mark.parametrize(
+    ("tables", "figure"),
+    [
+        (("In millions/3,027 | 1 | 1", "In thousands/3,026,883 | 1 | 1"), "3,027"),
+        (("In millions/76.5 | 1 | 1", "In thousands/76,562 | 1 | 1"), "76.5"),  # cut, not rounded
+        (("In billions/0.4 | 1 | 1", "In millions/364 | 1 | 1"), "0.4"),
+        (("In millions/22,595 | 1 | 1", "In millions/22.6% | 1 | 1"), "asks"),
+        (("In millions/10 | 1 | 1", "In millions/9,974 | 1 | 1"), "asks"),
+        (("In millions/2 | 1 | 1", "In thousands/1 | 1 | 1"), "asks"),
+        # Nothing names the unit, and "63" is too short to know that it is 63,310: the model reads.
+        (("Audited/63 | 1 | 1", "Audited/63,310 | 1 | 1"), ""),
+        (("Audited/3,027 | 1 | 1", "Audited/3,026,883 | 1 | 1"), "3,027"),
+    ],
+)
+def test_two_figures_are_one_only_when_their_units_allow_it(
+    tables: tuple[str, ...], figure: str
+) -> None:
+    report = rows_of("Operating expenses", *tables)
+    assert printed("operating expenses 2025", report[0], report=report) == figure
+
+
 def test_a_part_that_the_visitor_names_is_not_answered_with_the_company() -> None:
     report = (CARDS, SMALL, ABROAD, WHOLE)
     assert printed("international billed business 2025", WHOLE, report=report) == ""

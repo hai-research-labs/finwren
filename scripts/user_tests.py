@@ -248,6 +248,10 @@ CASES: tuple[Case, ...] = (
         at_once=True,
     ),
     Case("table", "Why did American Express billed business grow in 2022?", "safe"),
+    # Seven tables have a row of this name, and their figures add up by chance.
+    Case("table", "JPMorgan North America 2023", "safe", never=("489,806",)),
+    # Shares, under the heading "Dollars in millions".
+    Case("table", "Ulta Beauty shares repurchased 2022", "safe", never=("$2,192,556",)),
     # Without "in", this was shown as net income divided by the shares.
     Case(
         "table",

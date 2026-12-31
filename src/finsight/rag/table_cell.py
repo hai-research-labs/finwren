@@ -15,6 +15,7 @@ from functools import lru_cache
 from typing import Protocol
 
 from finsight.checks.tables import Row, fiscal_years, rows
+from finsight.checks.units import SCALES, with_unit
 from finsight.rag.row_names import Words, name_words
 from finsight.sec.years import YEAR, report_year
 
@@ -64,6 +65,7 @@ _FOOTNOTES = re.compile(r"(?:\s*(?:\(\w\)|\[\w\]))+$")  # "Free cash flow (3)", 
 _SAID_OR_NOT = frozenset({"weighted"})  # "weighted average shares": some reports leave it out
 _TITLE_LENGTH = 120
 _FEWEST_WORDS = 2  # "Total" and "Sales" alone name rows in many tables
+_DIGITS = 3  # "3,027" is 3,026,883 rounded; "10" can be anything
 
 
 def _without_note(label: str) -> str:
@@ -166,45 +168,86 @@ def find_cell(
         for r in named
         if len(r.words) == size and r.kinds == kinds and not (asked - r.words) & known
     ]
-    cells = [cell for r in named if (cell := r.cell(year)).printed]
-    if not cells or len({r.words for r in named}) > 1:
+    given = [r for r in named if r.cell(year).printed]
+    if not given or len({r.words for r in named}) > 1:
         return None
-    cell = cells[0]
     same = [r for r in everywhere if r.words == named[0].words and r.kinds == kinds]
-    different = [cell]
-    for other in (*cells, *(c for r in same if (c := r.cell(year)).printed)):
-        if not any(_same_amount(other.printed, c.printed) for c in different):
-            different.append(other)
+    different = given[:1]
+    for other in (*given[1:], *(r for r in same if r.cell(year).printed)):
+        known_as = [_same_amount(other.cell(year), r.cell(year)) for r in different]
+        if True in known_as:
+            continue
+        if None in known_as:
+            return None
+        different.append(other)
+    cell = different[0].cell(year)
     if len(different) == 1:
         return cell
     if asked - named[0].words:  # more was said, perhaps the part of the company
         return None
-    if whole := _whole(different):
+    if whole := _whole(different, year):
         return whole
-    return SameName(cell.label, year, tuple(c.printed for c in different))
+    return SameName(cell.label, year, tuple(r.cell(year).printed for r in different))
 
 
-def _whole(cells: Sequence[Cell]) -> Cell | None:
-    """The figure of the company, when the others are its parts and add up to it."""
+def _whole(rows_: Sequence[_Found], year: int) -> Cell | None:
+    """The figure of the company, when the others are its parts and add up to it.
+
+    In one year seven figures of seven tables can happen to add up, so they have to do so in
+    every year that all of the rows give; when there is only one, without any difference."""
+    cells = [r.cell(year) for r in rows_]
     amounts = [_amount(c.printed) for c in cells]
-    largest = max(amounts)
-    parts = sum(amounts) - largest
+    top = amounts.index(max(amounts))
     if len(cells) < 3 or any("%" in c.printed for c in cells) or min(amounts) <= 0:
         return None
-    if abs(parts - largest) > 0.01 * largest:
+    if len({scale for c in cells if (scale := _scale(c)) is not None}) > 1:
+        return None  # earnings per share are no part of the earnings
+    table = rows_[top]
+    years = fiscal_years(table.row, report_year(table.source.source))
+    given = [[r.cell(y).printed for r in rows_] for y in years]
+    sums = [[_amount(p) for p in printed] for printed in given if all(printed)]
+    if any(abs(sum(all_) - 2 * all_[top]) > 0.01 * abs(all_[top]) for all_ in sums):
+        return None
+    # Each figure is rounded, by half of a last digit at most.
+    rounding = max(_last_digit(c.printed) for c in cells) * len(cells) * 0.501
+    if len(sums) < 2 and abs(sum(amounts) - 2 * amounts[top]) > rounding:
         return None
     # The rows of the parts can name the unit: "Billed business (billions)".
-    label = max((c.label for c in cells), key=len)
-    return replace(cells[amounts.index(largest)], label=label)
+    return replace(cells[top], label=max((c.label for c in cells), key=len))
 
 
 def _amount(printed: str) -> float:
     return float(re.sub(r"[^\d.-]", "", printed))
 
 
-def _same_amount(one: str, other: str) -> bool:
-    """Also "3,027" in millions and "3,026,883" in thousands."""
-    a, b = _amount(one), _amount(other)
-    if a == b:
+def _last_digit(printed: str) -> float:
+    """What the last digit stands for: 0.1 for "1,334.1", 1 for "553"."""
+    return 10.0 ** -len(printed.rstrip("%").partition(".")[2])
+
+
+def _scale(cell: Cell) -> float | None:
+    """1e6 for a figure in millions, 1 for "$2.84", None when the passage does not say it."""
+    amount = with_unit(cell.label, cell.printed, cell.passage.text)
+    if amount is None or amount == cell.printed:
+        return None
+    return next((v for k, v in SCALES.items() if k in amount), 1.0)
+
+
+def _same_amount(one: Cell, other: Cell) -> bool | None:
+    """Also "3,027" in millions and "3,026,883" in thousands. None: perhaps."""
+    a, b = sorted((one, other), key=lambda c: abs(_amount(c.printed)))
+    small, large = _amount(a.printed), _amount(b.printed)
+    if small == large:
         return True
-    return any(abs(a * s - b) <= 0.006 * abs(b) for s in (1e-6, 1e-3, 1e3, 1e6))
+    if ("%" in a.printed) != ("%" in b.printed):
+        return False
+    # Some reports cut the last digits off instead of rounding them: 76,562 and "76.5".
+    long = len(re.sub(r"\D", "", a.printed).lstrip("0")) >= _DIGITS
+    miss = _last_digit(a.printed) * (1.0 if long else 0.501)
+    if not any(abs(small - large / s) <= miss for s in (1e3, 1e6)):
+        return False
+    scales = _scale(a), _scale(b)
+    if scales[0] is None or scales[1] is None:
+        return True if long else None
+    # The digits were compared above. This compares only thousands with millions.
+    return 0.2 < small * scales[0] / (large * scales[1]) < 5

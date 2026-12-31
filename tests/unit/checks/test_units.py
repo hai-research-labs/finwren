@@ -217,6 +217,33 @@ SALES = "(In millions)\n2025 | 2024"
         ("Free cash flow", "3,990", "2025 | 2024\nFree cash flow | 3,990 | 9", None),
         ("Client assets", "130,000", "($ in billions)\nClient assets | 130,000 | 9", None),
         ("Net sales", "1,144", "Another table", None),
+        # Ulta Beauty: "Dollars in millions" stands over a row of shares, each one counted.
+        (
+            "Shares repurchased",
+            "2,192,556",
+            "(Dollars in millions)\n2025 | 2024\nShares repurchased | 2,192,556 | 9",
+            None,
+        ),
+        # Boeing means dollars with this name and other companies shares, so it is not certain.
+        (
+            "Common shares repurchased",
+            "9,000",
+            "(Dollars in millions)\n2025 | 2024\nCommon shares repurchased | 9,000 | 9",
+            None,
+        ),
+        (
+            "Shares repurchased",
+            "2,193",
+            "(In thousands)\n2025 | 2024\nShares repurchased | 2,193 | 9",
+            "2,193 thousand",
+        ),
+        # Walmart: only its dollars and square feet are in millions.
+        (
+            "Retail unit counts",
+            "10,955",
+            "(Dollars and square feet in millions)\n2025 | 2024\nRetail unit counts | 10,955 | 9",
+            None,
+        ),
     ],
 )
 def test_a_figure_of_a_table_gets_a_unit_only_when_it_is_certain(

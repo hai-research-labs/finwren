@@ -172,6 +172,10 @@ _SHARES = re.compile(
     r"|\baverage (?:[a-z]+ ){0,3}shares\b|\bdenominator\b|\banti-?dilutive\b",
     re.IGNORECASE,
 )
+# "Shares repurchased" is a number of shares in one report and dollars in the next.
+_SHARES_OR_DOLLARS = re.compile(
+    r"\bshares (?:re)?(?:purchased|issued|acquired|retired|sold|withheld)\b", re.IGNORECASE
+)
 _AMOUNT_OF = re.compile(
     r"\b(?:from|to|with|by|for|on|value|sales|revenues?(?! (?:ton|passenger)[- ])|costs?"
     r"|expenses?|fees|price|payments?|compensation|proceeds|dividends?|income|profit|loss(?:es)?"
@@ -191,6 +195,14 @@ _CELL_NUMBER = re.compile(r"[-($\s]*(\d[\d,]*(?:\.\d+)?)[)%\s]*")
 _WITH_AMOUNT = re.compile(r"\([^()]*\d[^()]*\)")  # "Dividends ($2.80 per ordinary share)"
 _YEAR = re.compile(r"(?:FY ?)?(?:19|20)\d{2}\*?")
 _LARGEST = 2e13  # dollars; no company has more of anything, so the heading is for other rows
+# The same for shares, and for shops and people: "Retail unit counts | 10,955" in millions?
+_MOST_SHARES, _MOST_PLACES = 1e11, 1e8
+_PLACES = re.compile(
+    r"\bunit counts?\b"
+    r"|\b(?:number|count) of (?:[a-z]+ )?(?:stores|restaurants|hotels|employees)\b"
+    r"|\b(?:store|restaurant|hotel|warehouse|employee|head) ?count\b",
+    re.IGNORECASE,
+)
 
 
 NO_UNIT = "The passage does not say whether this is in thousands or millions."
@@ -226,7 +238,7 @@ def as_printed(answer: str, sources: Sequence[str], question: str = "") -> str:
         elif scale is None:
             scale = ""
             unknown.append(not row.columns)
-        if scale and float(m["num"].replace(",", "")) * SCALES[scale] > _LARGEST:
+        if scale and _too_large(m["num"], scale, m["label"]):
             money, scale = row.money, ""
         cur = m["cur"] if money else ""
         if (cur, scale) == (m["cur"], written):
@@ -264,10 +276,21 @@ def with_unit(label: str, printed: str, passage: str) -> str | None:
     dollars = money and (row.money or any(map(_IN_DOLLARS.search, (label, *row.headings))))
     if money and not scale and not (dollars and scale == ""):
         return None
-    if scale and float(re.sub(r"[^\d.]", "", printed)) * SCALES[scale] > _LARGEST:
+    if scale and _too_large(printed, scale, label):
         return None  # "$130,000 billion": the "billion" belongs to another row
+    if dollars and not row.money and _SHARES_OR_DOLLARS.search(label):
+        return None  # only the heading says "dollars"
     amount = printed.replace("-", "-$") if printed.startswith("-") else f"${printed}"
     return f"{amount if dollars else printed}{f' {scale}' if scale else ''}"
+
+
+def _too_large(printed: str, scale: str, label: str) -> bool:
+    most = _LARGEST
+    if _SHARES_OR_DOLLARS.search(label):
+        most = _MOST_SHARES
+    elif _PLACES.search(label):
+        most = _MOST_PLACES
+    return float(re.sub(r"[^\d.]", "", printed)) * SCALES[scale] > most
 
 
 def _unit(label: str, row: _Row, question: str) -> tuple[bool, str | None]:

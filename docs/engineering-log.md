@@ -9,6 +9,31 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Figures that happened to add up were taken for a total
+
+**How it was found.** An outside review of `rag/table_cell.py` named two risks: a total was recognized by its sum alone, and two figures were
+compared in thousands and millions without looking at their units. Both were tried on every row of 115 reports whose name stands there more than
+once with different figures (8,168 cases of a row and a year).
+**Symptoms.** "JPMorgan's North America in 2023" gave 489,806 million, one of seven figures of seven tables, whose sum is 0.4% off by chance.
+Emerson's "earnings from continuing operations 2024" gave 1,624, although the report also has 1,611. "10 million" and "9,974 million" counted as one
+figure, and so did "22,595" and "22.6%". Ulta's 2,192,556 repurchased shares got the unit "$ million" from the heading "Dollars in millions", and
+Walmart's 10,955 stores the unit "million". None of this was released.
+**Cause.** A sum within 1% was enough. With many rows of one name, some sums fit by chance.
+**Change.**
+- *Total.* The parts have to add up within 1% in every year that all of the rows give. When there is only one such year, they have to add up without
+  any difference beyond rounding. Figures in different units are never added.
+- *Same figure.* A share is no amount, and known units have to agree. Where a unit is not known, a figure of one or two digits is too short to tell, so
+  the model reads the passages.
+- *Units.* A company has fewer than 100 billion shares and 100 million shops or employees, so a heading that says more is about other rows. A row named
+  "shares repurchased" gets no "$" from a heading alone: Boeing means dollars with that name, and Ulta shares.
+
+**Effect.** In 417 of the cases the app gave one figure. 377 stay as they were, or lose only a wrong unit. In 35 the app now asks which part is meant, and in
+5 the model reads the passages. Some of the 35 totals were right, such as Tesla's cost of revenues, where another row of the same name does not fit.
+No other figure is given in any case. American Express's billed business is still read correctly. The saved answers to the 196 and the 60 development questions stay at 183 and 37 right.
+**Limits.** The rules were corrected while looking at these reports. Parts that add up in every year are still no proof that they are parts.
+**Tests.** `test_a_sum_that_happens_to_fit_does_not_make_a_total`, `test_two_figures_are_one_only_when_their_units_allow_it`,
+`test_a_figure_of_a_table_gets_a_unit_only_when_it_is_certain`.
+
 ## 2026-12-31 · A test of the help chat failed now and then on the phone size
 
 **Found.** `test_the_help_chat_works_with_the_keyboard_and_without_storage` failed in 4 of 9 runs in a row. The product was right.
