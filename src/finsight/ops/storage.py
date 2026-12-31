@@ -250,7 +250,7 @@ class Store:
         with self._lock:
             rows = self._db.execute(
                 f"""
-                SELECT at, outcome, total_ms,
+                SELECT at, outcome, source, total_ms, small_model_ms,
                        small_model_ms > 0 OR (source = 'shared' AND EXISTS (
                            SELECT 1 FROM requests AS run WHERE run.at >= :since - 3600
                            AND run.run_id = requests.run_id AND run.small_model_ms > 0

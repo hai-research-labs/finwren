@@ -165,6 +165,13 @@ def test_only_the_questions_of_visitors_count() -> None:
     assert found["days"][-1] == {"day": "2026-12-31", "code": 0, "model": 2, "declined": 0}
 
 
+def test_deleted_data_stays_in_the_counts_without_its_ids() -> None:
+    store = Store()
+    store.add_request(Tenant("a", "a"), READ, NOW)
+    store.delete_tenant(Tenant("a", "a"))
+    assert visitor_results(store, NOW)["questions"] == 1
+
+
 def test_a_declined_question_is_counted_by_what_it_means() -> None:
     declined = [replace(FILED, outcome="declined", reason=r.value) for r in Reason]
     unknown = replace(FILED, outcome="declined", reason="a reason of an older release")
@@ -196,9 +203,16 @@ def test_each_day_and_the_typical_wait_of_each_way() -> None:
     ]
     assert found["median_wait_ms"] == {"code": 400, "model": 21_000, "declined": None}
     assert found["since"].startswith("2026-12-17")
+    took = found["answer_ms"]
+    assert took["answered"] == {"n": 6, "p50": 600, "p95": 21_000}
+    assert took["model"] == {"n": 3, "p50": 21_000, "p95": 21_000}
+    assert took["read"] == {"n": 2, "p50": 20_000, "p95": 20_000}  # one joined
+    assert took["code"] == {"n": 2, "p50": 400, "p95": 600}
+    assert took["stored"] == {"n": 1, "p50": 2, "p95": 2}
 
 
 def test_before_the_first_question_everything_is_zero() -> None:
     found = results()
     assert found["since"] is None and found["questions"] == 0
     assert set(found["median_wait_ms"].values()) == {None}
+    assert found["answer_ms"]["model"] == {"n": 0, "p50": None, "p95": None}

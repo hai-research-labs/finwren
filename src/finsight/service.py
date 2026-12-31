@@ -955,7 +955,7 @@ class AnswerService:
                 cell = find_cell(f"{name} {year}", year, texts, texts, company)
                 if not isinstance(cell, Cell):
                     continue
-                found = amount_of(cell, known)
+                found = amount_of(cell, known, near=calculated)
                 if found is None or calculated is None or abs(found[0] - calculated) <= found[1]:
                     return None
                 return money(found[0]), Passage(cell.passage.text, cell.passage.source)

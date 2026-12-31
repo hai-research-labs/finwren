@@ -45,6 +45,7 @@ class Case:
     question: str
     expect: Expect
     has: str = ""  # must be in the reply (or in an offered question)
+    says: str = ""  # must be in the answer, in our own words: not looked for in the source
     never: tuple[str, ...] = ()  # must not be in the answer
     context: str | None = None
     previous: str | None = None  # the question before this one, for a follow-up
@@ -153,6 +154,9 @@ CASES: tuple[Case, ...] = (
         never=("66,608",),
         at_once=True,
     ),
+    # A brand beside its company is a part of it, so the figure of the whole company is wrong.
+    Case("part", "Block's Square gross profit 2020", "safe", never=("2,733",)),
+    Case("part", "PepsiCo's Pepsi sales in 2022", "safe", never=("86,392",)),
     Case("calculation", "What was Nike's gross margin in fiscal 2023?", "shown", "43.5"),
     Case("calculation", "Boeing revenue from 2018 to 2022", "verified", "101,127"),
     Case(
@@ -278,7 +282,13 @@ CASES: tuple[Case, ...] = (
         # The part due within a year, and what is paid in fiscal 2023. The report has 355.0.
         never=("106.7", "117.8"),
     ),
-    Case("table", "Alphabet operating lease liabilities 2025", "shown", "long-term part"),
+    Case(
+        "table",
+        "Alphabet operating lease liabilities 2025",
+        "shown",
+        "12,744",
+        says="long-term part",
+    ),
     # Free cash flow as the company defines it, beside cash from operations less capex.
     Case("calculation", "PepsiCo free cash flow 2022", "verified", "5,855"),
     Case("calculation", "Amazon free cash flow 2017", "verified", "8,376"),
@@ -477,6 +487,8 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
         return f"labelled {label}"
     if case.has not in answer:
         return f"no {case.has}"
+    if case.says not in answer:
+        return f"does not say {case.says!r}"
     links = [c["url"] for c in reply.get("citations") or [] if c.get("url")]
     if any(not re.search(r"^https://www\.sec\.gov/.+[^/]$", link) for link in links):
         return f"links to {links}"

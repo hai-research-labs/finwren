@@ -9,6 +9,52 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The live numbers on the Performance page were hard to find, and some were empty
+
+**Found by.** The owner, on staging: "we dont have live metrics".
+**Cause.** The counts of the visitors stood halfway down the page, below the results of the tests. The table of response times started from zero at
+each restart, so after every release it was empty. The table "Checks at work" mixed two counts: 70 blocked answers, with our own tests, beside 13 held
+back, without them.
+**Change.** The page starts with "Live now": questions of the last 14 days, the share answered, the share of the answers that needed no language model, and the
+typical waits, all renewed every 30 seconds. The response times come from the meter (`answer_ms` in `GET /stats`), which survives a restart, and now also show answers
+without the model. The line on blocked answers is gone, because "Held back by a check" says the same for visitors; the two lines on calculations say
+that they include our own tests. After an outside review of the page the lines of the chart are called "external benchmark" and "our own development
+questions", the caption says that the last point is partly worked out from saved answers, and the share answered is also given without the questions
+outside the task of the app. Answers stored from before are left out of the share without the model, since the model may have made them. Not taken
+over: "81% accuracy" as the first number of the page, because it holds only when the right page is given; with the search it is 39% of
+FinanceBench. The small tiles of "Your session" had a box around each line, from a style meant for another page; it is gone.
+**Limits.** The time of the search alone is no longer in the table, since the meter does not store it; `GET /stats` still gives it since the last
+restart. The accuracy of answers to visitors can't be shown live, because nobody knows the right answers.
+**Tests.** `test_the_page_starts_with_the_live_numbers`, `test_each_day_and_the_typical_wait_of_each_way`,
+`test_deleted_data_stays_in_the_counts_without_its_ids`, `test_the_performance_page_shows_the_counts`.
+
+## 2026-12-31 · Amazon's own free cash flow was missing on staging
+
+**Found by.** The user test on staging: "Amazon free cash flow 2017" gave only the calculation, $6,410 million, without the $8,376 million that the
+company reports. On the stored SEC data of the tests both had been shown.
+**Cause.** Many of these tables name no unit, so it was accepted only when a filed figure stood in the same table. The report for 2018 changed the cash
+flow of 2017 from 18,434 to 18,365, and the calculation takes the newer one, which the table of 2017 does not print.
+**Change.** When no filed figure is found in the table, the unit is the one that brings the company's figure within a factor of five of the
+calculation. Thousands and millions are a thousand apart, so two definitions of one item cannot be mistaken for another unit.
+**Limits.** Nothing is added when both units miss, or when the calculation gives zero.
+**Tests.** `test_the_calculated_amount_tells_the_unit_when_no_known_one_is_printed` and the question as a visitor.
+
+**Also found.** The user test for Alphabet's lease liabilities failed on a right answer: it looked for our own words "long-term part" in the
+report. What we add in our own words is now checked apart (`says`). Test: `test_our_own_words_are_not_looked_for_in_the_source`.
+
+## 2026-12-31 · A brand or a word of the name beside the company, again
+
+**Found by.** The audit of the 0.6.1 changes. The rule below for "Waste Management waste revenue" compared the second name only with the full name.
+With the ticker, the revenue of the whole company was still shown as SEC verified: "WM waste revenue", "ADI analog revenue", "BSX Boston revenue". The
+same held for a brand that is also a name of its company: "Block's Square gross profit", "Alphabet's Google revenue", "PepsiCo's Pepsi sales".
+**Cause.** Every name of the company was taken out of the question before it was read, however often and in whatever form it stood there.
+**Change.** "waste", "analog" and "boston" alone no longer name a company, so in these questions they stay as words that ask for a part. Two
+different names of one company are read as the company and its part, for ratios too. Not when one is the symbol ("VZ Verizon revenue"), when the
+second stands in brackets or after a colon or slash ("Alphabet (Google)"), or when it is the same name again.
+**Limits.** "Google revenue" alone still means Alphabet. "GOOGL Google revenue" does too, since the symbol usually only repeats the name.
+**Tests.** `test_a_brand_beside_the_company_is_a_part`, `test_a_word_of_the_name_that_is_said_again_is_a_part`, 5 trap questions (679, 0 wrong
+labels), two questions as a visitor.
+
 ## 2026-12-31 · The Performance page gave numbers without their reasons
 
 **Found by.** The owner: the page said "57% declined", which looks bad and explains nothing, and the results of the releases stood on another page.

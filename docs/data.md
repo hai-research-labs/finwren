@@ -146,7 +146,7 @@ A second rule came later: a year that ends in January is now named as the compan
 questions on companies that name it otherwise are not scored for either version, and their number is reported.
 
 **Trap questions for the label "SEC verified".** The label promises that a figure is the one asked for, so a wrong figure under it is the worst fault this
-app can have. [`label-traps.tsv`](label-traps.tsv) holds 674 questions written to provoke it, on the reports of the 42 development companies: a part named like its
+app can have. [`label-traps.tsv`](label-traps.tsv) holds 679 questions written to provoke it, on the reports of the 42 development companies: a part named like its
 company, two parts with similar names, a measure that is given twice, a year that ends in January, another year, a word that changes what is asked, a company outside
 the library. The right figures were typed from the printed tables, not taken from the tags that the app reads. Where the app would ask the language model, it gets a
 wrong answer that is written beside the question. `scripts/eval_traps.py` asks them all, without a network or a model.
@@ -161,10 +161,11 @@ The pass mark was written before the first run: **no question may show a wrong f
 | With parts within a part (2026-12-29), after the fixes | 662 | 0 |
 | Again before 0.6.1 (2026-12-31) | 662 | 3, from a change in 0.6.0 |
 | With free cash flow as the company reports it, after the fixes | 674 | 0 |
+| With the ticker beside a word of the name ("WM waste revenue"), after the fix | 679 | 0 |
 
 The corrected right figures are named at the top of the file, each with its place in the report. The second row is the fairest number: 2 of 126 new questions still found a
 fault. The last row says only that known faults are gone. The questions and the fixes have the same author, so it does not show that no other fault exists. Of
-the 674 answers, 221 were right and SEC verified; the others came without the label, as a question back or a refusal.
+the 679 answers, 221 were right and SEC verified; the others came without the label, as a question back or a refusal.
 
 **Year and row of a figure.** `scripts/eval_tables.py` measures the check in `checks/tables.py`. It draws 70 tagged figures from each of the 42 development reports and writes each into a
 made-up answer, once with its own year and once with the year beside it.

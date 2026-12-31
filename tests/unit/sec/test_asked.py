@@ -7,6 +7,7 @@ import pytest
 from finsight.data.companies import FINANCEBENCH_TICKERS
 from finsight.evals.search import EVERYDAY, label_of
 from finsight.sec.asked import Asked, asked_item, future_result, one_year
+from finsight.sec.formulas import read
 from finsight.service import display_name
 
 COMPANIES = {ticker: name for name, ticker in FINANCEBENCH_TICKERS.items()}
@@ -162,8 +163,39 @@ def test_an_item_may_be_typed_in_the_singular(question: str, key: str) -> None:
         ("Waste Management revenue 2025", "revenue"),
         ("Waste Management (WM) revenue 2025", "revenue"),
         ("WM: what was Waste Management's revenue in 2025?", "revenue"),
+        ("WM waste revenue 2025", None),
+        ("WM revenue 2025", "revenue"),
     ],
 )
 def test_a_word_of_the_name_that_is_said_again_is_a_part(question: str, key: str | None) -> None:
     asked = asked_item(question, "WM", {"WM": "WASTE MANAGEMENT INC"})
     assert (asked.key if asked else None) == key
+
+
+@pytest.mark.parametrize(
+    ("ticker", "company", "question", "whole"),
+    [
+        ("XYZ", "Block, Inc.", "Block's Square revenue 2020", False),
+        ("XYZ", "Block, Inc.", "Block (Square) revenue 2020", True),
+        ("XYZ", "Block, Inc.", "XYZ Square revenue 2020", True),
+        ("GOOGL", "Alphabet Inc.", "Alphabet\u2019s Google revenue 2025", False),
+        ("GOOGL", "Alphabet Inc.", "GOOGL's Google revenue 2025", False),
+        ("GOOGL", "Alphabet Inc.", "Google revenue 2025", True),
+        ("GOOGL", "Alphabet Inc.", "Alphabet/Google revenue 2025", True),
+        ("PEP", "PEPSICO INC", "PepsiCo's Pepsi revenue in 2022", False),
+        ("RTX", "RTX Corp", "RTX's Raytheon revenue 2024", False),
+        ("VZ", "VERIZON COMMUNICATIONS INC", "VZ Verizon revenue 2024", True),
+        ("VZ", "VERIZON COMMUNICATIONS INC", "Verizon's (VZ) revenue 2024", True),
+        ("MMM", "3M CO", "3M revenue 2024, for 3M", True),  # the same name again
+        ("BSX", "BOSTON SCIENTIFIC CORP", "BSX Boston revenue 2025", False),
+        ("ADI", "ANALOG DEVICES INC", "ADI analog revenue 2025", False),
+    ],
+)
+def test_a_brand_beside_the_company_is_a_part(
+    ticker: str, company: str, question: str, whole: bool
+) -> None:
+    companies = {ticker: company}
+    asked = asked_item(question, ticker, companies)
+    assert (asked is not None and asked.key == "revenue") == whole
+    margin = question.replace("revenue", "net profit margin")
+    assert (read(margin, ticker, companies) is not None) == whole

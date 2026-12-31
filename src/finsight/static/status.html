@@ -101,14 +101,23 @@
   <p class="lead">How accurate {{product}} is, how that changed from release to release, and what visitors get, counted live on this server. Only the outcome, timing and model use of each question are counted, under an anonymous id kept in a cookie; the counts hold no question text. Diagnostic traces, which include the question and any pasted text, may be kept for about five weeks to find errors.</p>
   <p><span class="live" id="live">Loading&hellip;</span></p>
 
+  <h2 id="now">Live now</h2>
+  <p class="muted">Questions of visitors in the last 14 days, brought up to date every 30 seconds. <a href="#visitors">More about them</a> is further down.</p>
+  <div class="tiles">
+    <div class="card tile"><div class="n" id="n-questions">&ndash;</div><div class="l">questions</div><div class="x" id="n-today"></div></div>
+    <div class="card tile"><div class="n" id="n-answered">&ndash;</div><div class="l">answered with a source</div></div>
+    <div class="card tile"><div class="n" id="n-code">&ndash;</div><div class="l">of the answers needed no language model</div><div class="x" id="n-fast"></div></div>
+    <div class="card tile"><div class="n" id="n-model">&ndash;</div><div class="l">typical wait when the model reads the report</div></div>
+  </div>
+
   <h2 id="releases">From release to release</h2>
-  <p class="muted">Share of test questions answered correctly, in percent, drawn from the table below. FinanceBench is a public test, of which 51 questions ask for a number from an annual report. The thin line is our own test, on which we look for faults.</p>
+  <p class="muted">Share of test questions answered correctly, in percent, drawn from the table below. FinanceBench is a public benchmark made by others, of which 51 questions ask for a number from an annual report. The thin line is our own set of questions, on which we look for faults, so it rises faster. Its last point (0.6.0) is partly worked out from saved answers.</p>
   <div class="card">
-    <div class="keys"><span><i class="fb"></i>FinanceBench, a public test</span><span><i class="dv"></i>Questions we practise on</span></div>
+    <div class="keys"><span><i class="fb"></i>FinanceBench, external benchmark</span><span><i class="dv"></i>Our own development questions</span></div>
     <div id="release-chart"></div>
   </div>
 
-  <h3>Where the score stands, and why</h3>
+  <h3>Results and limitations</h3>
   <dl class="story">
     <dt>What holds it back</dt>
     <dd>On FinanceBench the model answers 20 of 51 questions when it has to find the page itself, and 33 when it is given the right page. So the search costs 13 questions. The other 18 are lost in reading and calculating: 33 of the 51 need a calculation, often with figures from different statements.</dd>
@@ -123,7 +132,7 @@
   <h3>What changed in each release</h3>
   <div class="card tbl">
     <table class="releases">
-      <tr><th>Release</th><th class="num">FinanceBench, of 51</th><th class="num">Practice, of 502</th><th>The problem, and what changed</th></tr>
+      <tr><th>Release</th><th class="num">FinanceBench, of 51</th><th class="num">Development, of 502</th><th>The problem, and what changed</th></tr>
       <tr><td>0.4.0</td><td class="num">15</td><td class="num none">&ndash;</td><td>The start: the fine-tuned model, tested for the first time with the search. Given the right page it answers 33, so the search was the weak part. <span class="links">Code: <a href="{{repo_url}}/pull/37">37</a></span></td></tr>
       <tr><td>0.5.0</td><td class="num">25 <span class="up">&#9650;&nbsp;10</span></td><td class="num none">&ndash;</td><td>The search compared meanings and missed tables of figures. Questions about figures are now searched by keywords (18 &rarr; 24 in a direct comparison), and margin questions look for the right rows. <span class="links">Code: <a href="{{repo_url}}/pull/55">55</a>, <a href="{{repo_url}}/pull/58">58</a></span></td></tr>
       <tr><td>0.5.1</td><td class="num">25 <span class="same">=</span></td><td class="num none">&ndash;</td><td>More answers are compared with SEC data. This withholds wrong answers and adds no right ones. <span class="links">Code: <a href="{{repo_url}}/pull/56">56</a>, <a href="{{repo_url}}/pull/61">61</a></span></td></tr>
@@ -140,7 +149,7 @@
     <summary>How to read these numbers</summary>
     <ul>
       <li>In the FinanceBench column the model reads every answer from the report. On the site many ratios are calculated from SEC data instead. Counted that way, release 0.5.10 answers 41 of 51, but the rules for ratios were written after these questions had been read, so 41 is not an independent result.</li>
-      <li>The 502 practice questions are on 42 reports: 306 on segments, products and regions, and 196 on the management discussion, the chapter in which a company explains its year.</li>
+      <li>The 502 development questions are on 42 reports: 306 on segments, products and regions, and 196 on the management discussion, the chapter in which a company explains its year.</li>
       <li>The count for 0.5.6 was corrected by reading the answers. The later ones are counted by a script that compares the figures, not their units.</li>
       <li>Release 0.5.7 was measured with one small correction of 0.5.8 already in it, and 0.5.8 shortly before its last corrections.</li>
     </ul>
@@ -152,7 +161,7 @@
   <p class="muted" style="margin-top:8px" id="visitors-more"></p>
 
   <h3 id="days-title">Day by day</h3>
-  <p class="muted">The last 14 days, live. The time is the median: half of the questions took less.</p>
+  <p class="muted">The last 14 days, live. The time is the median: half of the questions took less. An answer that is stored because it was asked for before counts as one without the model.</p>
   <div class="card">
     <div class="ways" id="ways"></div>
     <div id="day-chart"></div>
@@ -171,7 +180,7 @@
   </div>
 
   <h2>Response time</h2>
-  <p class="muted" id="lat-note">Since the last restart of the server, over the most recent answers. The median is the time within which half of the answers arrived; the 95th percentile, the time within which 95 of 100 arrived.</p>
+  <p class="muted" id="lat-note">Answers to visitors in the last 14 days. The median is the time within which half of the answers arrived; the 95th percentile, the time within which 95 of 100 arrived.</p>
   <div class="card tablecard">
     <table>
       <tr><th>Measured</th><th class="num">Median</th><th class="num">95th percentile</th><th class="num">Answers</th></tr>
@@ -181,7 +190,7 @@
   <p class="muted" style="margin-top:8px" id="speed"></p>
 
   <h2 id="checks-at-work">Checks at work</h2>
-  <p class="muted">All visitors. A declined question is one that was not answered, for one of the reasons listed here.</p>
+  <p class="muted">The questions of visitors, over all releases. A declined question is one that was not answered, for one of the reasons listed here. Only the two lines on calculations also count our own tests.</p>
   <div class="card tablecard">
     <table><tbody id="checks"></tbody></table>
   </div>
@@ -287,7 +296,7 @@
       draw(svg, "text", { x: 24, y: y(share) + 3.5, "text-anchor": "end" }, String(100 * share));
     }
     rows.forEach((r, i) => draw(svg, "text", { x: x(i), y: 219, "text-anchor": "middle" }, r[0]));
-    for (const [line, column, of, name] of [["dv", 2, 502, "practice questions"], ["fb", 1, 51, "FinanceBench"]]) {
+    for (const [line, column, of, name] of [["dv", 2, 502, "development questions"], ["fb", 1, 51, "FinanceBench"]]) {
       const points = rows.map((r, i) => [i, parseInt(r[column], 10)]).filter(([, n]) => !isNaN(n));
       draw(svg, "polyline", { class: line, points: points.map(([i, n]) => `${x(i)},${y(n / of)}`).join(" ") });
       points.forEach(([i, n], k) => {
@@ -308,6 +317,13 @@
     ["outside", "Outside its task, such as advice to buy or sell"],
     ["checked", "Held back by a check, because the figure was doubtful"],
   ];
+  const TOOK = [
+    ["answered", "All answers"],
+    ["code", "Without the model, from SEC data or a table"],
+    ["model", "By the model, from question to answer"],
+    ["read", "\u2026 of which the model reading and writing"],
+    ["stored", "Question asked before (stored answer)"],
+  ];
   const WAYS = [["code", "Without the model"], ["model", "By the model"], ["declined", "Not answered"]];
 
   function el(parent, name, text, className) {
@@ -318,12 +334,28 @@
     return e;
   }
 
+  function renderNow(V) {
+    const days = V ? V.days : [], sum = (key) => days.reduce((n, d) => n + d[key], 0);
+    const answered = sum("code") + sum("model"), all = answered + sum("declined");
+    const today = days.length ? days[days.length - 1] : null;
+    $("n-questions").textContent = V ? num(all) : "\u2013";
+    $("n-today").textContent = today ? `${num(today.code + today.model + today.declined)} today (UTC)` : "";
+    $("n-answered").textContent = all ? `${Math.round(100 * answered / all)}%` : "\u2013";
+    // An answer that was asked for before is left out: the model may have made it then.
+    const took = V ? V.answer_ms : null, fresh = took ? took.code.n + took.model.n : 0;
+    $("n-code").textContent = fresh ? `${Math.round(100 * took.code.n / fresh)}%` : "\u2013";
+    $("n-fast").textContent = fresh && took.code.n ? `typically after ${secs(took.code.p50)}` : "";
+    $("n-model").textContent = secs(V && V.median_wait_ms.model);
+  }
+
   function renderVisitors(V) {
     const groups = $("groups"), ways = $("ways");
     groups.replaceChildren(); ways.replaceChildren(); $("days").replaceChildren();
+    renderNow(V);
     if (!V) { el(groups, "span", "The counts can\u2019t be read at the moment."); return; }
     const since = V.since ? new Date(V.since).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" }) : "";
-    $("visitors-since").textContent = `${num(V.questions)} question${V.questions === 1 ? "" : "s"}${since ? " since " + since : " so far"}, over all releases and without our own automatic tests. When {{product}} is not sure of a figure, it says so instead of showing one.`;
+    $("visitors-since").textContent = `${num(V.questions)} question${V.questions === 1 ? "" : "s"}${since ? " since " + since : " so far"}, over all releases and without our own automatic tests. When {{product}} is not sure of a figure, it says so instead of showing one.`
+      + (V.outside && V.questions > V.outside ? ` Without the questions outside its task, ${Math.round(100 * V.answered / (V.questions - V.outside))}% were answered. An answer with a source can still be wrong; how often is measured in tests.` : "");
     for (const [key, name] of GROUPS) {
       const share = V.questions ? 100 * V[key] / V.questions : 0;
       el(groups, "span", name);
@@ -369,12 +401,11 @@
 
     const lat = $("lat");
     lat.replaceChildren();
-    const L = s.latency_ms;
-    row(lat, ["Answer from the model, total", secs(L.new_answer.p50), secs(L.new_answer.p95), num(L.new_answer.n)], true);
-    row(lat, ["Search", secs(L.search.p50), secs(L.search.p95), num(L.search.n)], true);
-    row(lat, ["Model reading and writing", secs(L.model.p50), secs(L.model.p95), num(L.model.n)], true);
-    row(lat, ["Question asked before (stored answer)", secs(L.stored_answer.p50), secs(L.stored_answer.p95), num(L.stored_answer.n)], true);
-    $("lat-note").textContent = `Since the last restart of the server, over the most recent ${num(s.latency_window)} answers at most. The median is the time within which half of the answers arrived; the 95th percentile, the time within which 95 of 100 arrived.`;
+    const took = s.visitors ? s.visitors.answer_ms : {};
+    for (const [key, name] of TOOK) {
+      const t = took[key] || { p50: null, p95: null, n: 0 };
+      row(lat, [name, secs(t.p50), secs(t.p95), num(t.n)], true);
+    }
     $("speed").textContent = s.model_reading_tokens_per_s
       ? `The model reads about ${num(s.model_reading_tokens_per_s)} tokens per second on this server (a token is about three quarters of a word).`
       : "";
@@ -383,7 +414,6 @@
     checks.replaceChildren();
     row(checks, ["Calculations recomputed by the calculator", num(A.calculations)], true);
     row(checks, ["\u2026 of which the model's own result was wrong and corrected", num(A.calculations_corrected)], true);
-    row(checks, ["Answers blocked because a number could not be traced to its source", num(A.blocked_by_checks)], true);
     const V = s.visitors || {};
     const reasons = Object.entries(V.declined_by_reason || {});
     if (!reasons.length) row(checks, ["Declined questions", "none yet"], true);

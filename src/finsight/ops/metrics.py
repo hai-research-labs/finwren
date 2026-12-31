@@ -93,6 +93,16 @@ def percentile(values: list[float], q: float) -> float | None:
     return ordered[rank - 1]
 
 
+def spread(values: list[float]) -> dict[str, Any]:
+    """How long something took: how often it was measured, its median and 95th percentile."""
+    p50, p95 = percentile(values, 50), percentile(values, 95)
+    return {
+        "n": len(values),
+        "p50": None if p50 is None else round(p50),
+        "p95": None if p95 is None else round(p95),
+    }
+
+
 def visitor_results(store: Store, now: float | None = None) -> dict[str, Any]:
     """What visitors got, over all releases and for each of the last days, from the meter
     (finsight.ops.meter). Our own tests are not in it."""
@@ -117,10 +127,22 @@ def visitor_results(store: Store, now: float | None = None) -> dict[str, Any]:
     days = [today - timedelta(days=back) for back in reversed(range(CHART_DAYS))]
     counts = {day: Counter({"code": 0, "model": 0, "declined": 0}) for day in days}
     waits: dict[str, list[float]] = {"code": [], "model": [], "declined": []}
+    took: dict[str, list[float]] = {
+        "answered": [],
+        "model": [],
+        "read": [],
+        "code": [],
+        "stored": [],
+    }
     since = datetime.combine(days[0], datetime.min.time(), UTC).timestamp()
     for row in store.visitor_waits(since):
         way = "declined" if row["outcome"] == "declined" else "model" if row["by_model"] else "code"
         waits[way].append(row["total_ms"])
+        if way != "declined":
+            took["answered"].append(row["total_ms"])
+            took["stored" if row["source"] == "stored" else way].append(row["total_ms"])
+            if row["small_model_ms"]:
+                took["read"].append(row["small_model_ms"])
         day = datetime.fromtimestamp(row["at"], UTC).date()
         if day in counts:
             counts[day][way] += 1
@@ -132,6 +154,8 @@ def visitor_results(store: Store, now: float | None = None) -> dict[str, Any]:
         "declined_by_reason": dict(reasons.most_common()),
         "days": [{"day": day.isoformat(), **counts[day]} for day in days],
         "median_wait_ms": {way: percentile(ms, 50) for way, ms in waits.items()},
+        # Of the same days, from the meter, so a restart does not empty them.
+        "answer_ms": {name: spread(ms) for name, ms in took.items()},
     }
 
 
@@ -228,14 +252,6 @@ class Metrics:
         # Answers the model worked on; quick declines and stored answers are apart.
         new = [s for s in samples if not s.cached and "model" in s.steps]
 
-        def stats(values: list[float]) -> dict[str, Any]:
-            p50, p95 = percentile(values, 50), percentile(values, 95)
-            return {
-                "n": len(values),
-                "p50": None if p50 is None else round(p50),
-                "p95": None if p95 is None else round(p95),
-            }
-
         def step(name: str) -> list[float]:
             return [s.steps[name] for s in new if name in s.steps]
 
@@ -258,10 +274,10 @@ class Metrics:
             "calculations_corrected": counts.get("calculations_corrected", 0),
             "latency_window": self.window,
             "latency_ms": {
-                "new_answer": stats([s.total_ms for s in new]),
-                "stored_answer": stats([s.total_ms for s in samples if s.cached]),
-                "search": stats(step("search")),
-                "model": stats(step("model")),
+                "new_answer": spread([s.total_ms for s in new]),
+                "stored_answer": spread([s.total_ms for s in samples if s.cached]),
+                "search": spread(step("search")),
+                "model": spread(step("model")),
             },
             "model_reading_tokens_per_s": None if speed is None else round(speed),
             # All-time totals (kept on disk when a state file is configured).

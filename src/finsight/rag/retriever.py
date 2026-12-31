@@ -64,7 +64,11 @@ BRANDS: dict[str, tuple[str, ...]] = {
     "YUM": ("taco bell", "kfc", "pizza hut"),
 }
 # First words too common to identify a company on their own.
-_GENERIC_FIRST = {"american", "general", "united", "international", "national", "first", "best"}
+# Also words that can stand for a part of the company: "WM waste revenue", "BSX Boston revenue".
+_GENERIC_FIRST = {
+    *("american", "general", "united", "international", "national", "first", "best"),
+    *("waste", "analog", "boston"),
+}
 
 
 def short_name(company: str) -> str:

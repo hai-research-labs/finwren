@@ -181,7 +181,7 @@ a.part:hover { border-color:var(--accent); }
 .context li b { display:block; color:var(--head); }
 .context .fixed { background:var(--accent-soft); }
 .tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; margin:10px 0; }
-.tiles div { padding:10px 14px; font-size:13px; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:12px; }
+.tiles > div { padding:10px 14px; font-size:13px; color:var(--muted); background:var(--card); border:1px solid var(--line); border-radius:12px; }
 .tiles b { display:block; font-size:21px; color:var(--head); }
 .more { margin:8px 0; padding:10px 14px; background:var(--card); border:1px solid var(--line); border-radius:10px; }
 .more summary { font-weight:600; color:var(--head); cursor:pointer; }
