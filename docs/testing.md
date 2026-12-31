@@ -79,7 +79,7 @@ Training data, test sets, scoring and delivery. Visitors never meet it, so it ha
 | No test data in the training data | `evals/leakage.py` | `unit/evals/test_leakage.py` |
 | Published experiments | `evals/experiments.py` | `unit/evals/test_experiments.py` |
 | Hugging Face: pages, and publishing the library | `scripts/publish_index.py` `scripts/build_experiments.py` | `unit/test_huggingface.py` |
-| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `test_the_watch_warns_before_the_disk_is_full` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
+| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `test_the_check_after_a_release_accepts_a_good_site` `test_the_watch_warns_before_the_disk_is_full` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
 
 ## Closed issues
 

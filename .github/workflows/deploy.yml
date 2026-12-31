@@ -120,8 +120,8 @@ jobs:
           compose="docker compose -f deploy/hai-lab/compose.yml -f deploy/hai-lab/compose.ci.yml"
           # Waits until the model server is healthy (model download + load), then starts the app.
           timeout 900 $compose up -d llama finsight
-          # Same checks as after the release: advice refused, one real answer with
-          # citation and the expected figure (scripts/verify_release.py).
+          # Same checks as after the release: advice refused, real answers with
+          # source and the expected figure (scripts/verify_release.py).
           python3 scripts/verify_release.py --url http://localhost:7860 --commit "$SHA" --timeout 300
 
       - name: Container logs

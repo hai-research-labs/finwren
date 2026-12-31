@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · A good release was rolled back by its own check
+
+**Symptom.** The deployment of the entry below started on staging, answered with the right figure, and was rolled back: "answer has no citation".
+**Cause.** `scripts/verify_release.py` asks for Apple's sales after each deployment and wanted a passage of the report as the source. The figure now
+comes from the SEC's data, whose source is the link to the filing. The unit tests used a made-up answer, so nothing compared the script with the
+app. The test of the image before it had passed, because there the SEC's data is not reached and the model answers.
+**Change.** A filing counts as a source as well. The question had also been the only one that made sure that the search and the model work, so there
+are three now: a figure from the SEC's data, one that is read from a table of the library, and pasted text, which always needs the model.
+**Tests.** `test_the_check_after_a_release_accepts_a_good_site` runs the script against the app, also with the SEC away;
+`test_each_way_to_an_answer_is_checked`, `test_a_figure_from_the_sec_needs_its_filing_instead_of_a_passage`.
+
 ## 2026-12-31 · The model was asked for figures that were already known
 
 **Found.** An outside review of staging asked for 3M's net property, plant and equipment in 2018. After 24 seconds the answer was withheld, and the

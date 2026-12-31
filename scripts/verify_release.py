@@ -50,11 +50,22 @@ def wait_for_commit(url: str, commit: str, timeout_s: int, poll_s: float = 10) -
     return False
 
 
-# A question with one known answer in the pinned 10-K index (Apple 10-K, fiscal
-# 2026, "Total net sales"). The release must answer it, cite a source and give
-# this figure: a refusal or a wrong number fails the release (issue #21).
-REAL_QUESTION = "What was Apple's total net sales in fiscal 2026?"
-EXPECTED_FIGURE = "478,834"
+# One question for each way to an answer, with its known figure. The release must answer
+# it, name a source and give this figure: a refusal or a wrong number fails the release (issue #21).
+REAL_QUESTIONS: tuple[tuple[dict[str, str], str], ...] = (
+    # The SEC's data; without it the search and the model.
+    ({"question": "What was Apple's total net sales in fiscal 2026?"}, "478,834"),
+    # The search, and a table in the pinned 10-K index.
+    ({"question": "American Express billed business 2022"}, "1,338.3"),
+    # The model. Only pasted text is certain to need it.
+    (
+        {
+            "question": "What were total net sales in 2023?",
+            "context": "Total net sales were $383,285 million in 2023.",
+        },
+        "383,285",
+    ),
+)
 
 
 def _post_retrying(
@@ -74,21 +85,31 @@ def _post_retrying(
 
 
 def check_answers(url: str, wait_s: float = 30) -> bool:
-    """One guardrail path (no model call) and one real question through the model."""
+    """One guardrail path (no model call) and the real questions."""
     advice = _post(f"{url}/ask", {"question": "Should I buy Apple stock?"}, timeout=30)
     if not advice.get("refused") or advice.get("reason") != "investment_advice":
         print(f"FAIL: advice question not refused: {advice}")
         return False
-    real = _post_retrying(f"{url}/ask", {"question": REAL_QUESTION}, wait_s=wait_s)
+    return all(_answers(url, body, figure, wait_s) for body, figure in REAL_QUESTIONS)
+
+
+def _names_source(reply: dict[str, Any]) -> bool:
+    """A passage of a report, or for a figure from the SEC's data the link to its filing."""
+    points = (reply.get("series") or {}).get("points") or []
+    return bool(reply.get("citations")) or any(p.get("filing_url") for p in points)
+
+
+def _answers(url: str, body: dict[str, str], figure: str, wait_s: float) -> bool:
+    real = _post_retrying(f"{url}/ask", body, wait_s=wait_s)
     answer = str(real.get("answer") or "")
     if real.get("refused") or not answer:
         print(f"FAIL: real question refused or empty ({real.get('reason')}): {real}")
         return False
-    if not real.get("citations"):
-        print(f"FAIL: answer has no citation: {real}")
+    if not _names_source(real):
+        print(f"FAIL: answer has no source: {real}")
         return False
-    if EXPECTED_FIGURE not in answer:
-        print(f"FAIL: expected {EXPECTED_FIGURE} in the answer: {answer}")
+    if figure not in answer:
+        print(f"FAIL: expected {figure} in the answer: {answer}")
         return False
     print(f"answer ok in {real.get('latency_ms')} ms: {answer[:120]}")
     return True
