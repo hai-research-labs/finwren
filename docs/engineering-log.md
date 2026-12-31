@@ -26,6 +26,15 @@ only the visitor wrote may be repeated in a sentence that denies it. A follow-up
 handed over as a full question. The guide names the paid plans that do not exist, and the code replaces "the help material" by "our help page".
 **Effect.** The stricter check was tried on the 162 answers that the real model wrote in four earlier runs: 161 still pass. The other one gave
 right numbers with an incomplete source.
+**First run with the real model after it:** 51 of 57. No answer shown was false, but four right ones were held back, for reasons that the saved
+answers could not show, because they were written before the change:
+- Two follow-ups cited section 1 for every number. The model had copied the [1] of its own last answer, which is numbered for the visitor. The old
+  check had let such answers pass with a link to the wrong page. The last answer is now given without its citations.
+- "Can I ask about a report from 2015?" was answered with 2013 and 2014, which that report covers. The years are now accepted, and the guide has the example.
+- One answer gave the size of the test set, 623, which the guide did not state. It does now.
+
+The two others were sent to the wrong place: "does it know share prices" to the main chat, because of a new line in the rules, which is gone again,
+and "Do you know Tesla's net income?" to our pages, because the library of the test does not hold Tesla. Code now recognizes that wording.
 **Limits.** Code checks sources, numbers and addresses. Whether a sentence without a number is true rests on the rules given to the model, and is
 tested only by reading the answers to `docs/help-questions.tsv`, which now has 57 questions.
 **Tests.** `test_the_button_steps_aside_for_a_control_under_it` (five screen sizes, every scroll position),
@@ -54,6 +63,13 @@ every other table. When no whole name fits, a longer name that holds every word 
 | The same, casual wording, 1,424 | 1,165 | 1,176 | 12 / 1 |
 | The same in everyday words, two sets of 631 | 544 and 399 | 544 and 399 | 0 / 0 |
 | FinanceBench, all 112 questions on 10-Ks, with Qdrant as on the site | 63 | 64 | 1 / 0 |
+
+**Effect on the answers** (the released model on a laptop, runs `a1-search-rows`, `a1-search-rows-everyday` and `rag-search-rows`):
+143 of the 196 questions right, 120 before (24 won, 1 lost, p = 2×10⁻⁶), and 9 wrong answers shown instead of 11. FinanceBench
+20 of 51, 19 before. Of the 60 questions in everyday words 23 are right, 28 are declined or withheld and 9 answers shown are wrong; there is no
+run with the old search to compare them with. The change is kept.
+**What is left.** Of the 53 discussion questions that are not right, the search misses 6 and the model fails 41, mostly by declining although the figure
+is in the passages. So the next gain has to come from the model.
 
 **Limits.** The 196 questions copy the names of the rows, so they flatter this change. The 60 were written before the rule, but the part on
 longer names was added after reading which of them still failed. Words that the report does not use ("how fast were the trains" for "Average train

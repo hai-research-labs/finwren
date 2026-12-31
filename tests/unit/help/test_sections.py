@@ -91,7 +91,7 @@ def test_the_results_in_the_guide_are_those_of_the_readme() -> None:
     assert len(shares) == guide.text.count("%") == 6
     assert all(round(100 * int(part) / int(of)) == int(share) for part, of, share in shares)
     stated = set(numbers_in(re.sub(r"\(\d+%\)", "", guide.text)))
-    assert {"429", "530", "19", "51"} <= stated <= set(numbers_in(readme.split("\n## ")[0]))
+    assert {"429", "530", "20", "51"} <= stated <= set(numbers_in(readme.split("\n## ")[0]))
 
 
 def test_a_question_that_fits_nothing_gets_the_introduction() -> None:

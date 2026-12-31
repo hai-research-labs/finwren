@@ -121,6 +121,15 @@ def test_a_polite_question_for_a_figure_goes_to_the_main_chat(question: str) -> 
     assert (bot(llm).reply(question).kind, llm.calls) == ("main_chat", [])
 
 
+def test_a_company_that_the_library_does_not_hold_goes_to_the_main_chat_too() -> None:
+    llm = FakeLLM("It is free [1].")
+    assert bot(llm).reply("Do you know Tesla's net income?").kind == "main_chat"
+    assert llm.calls == []
+    for question in ("Can you tell me what's the revenue it knows?", "do you know share prices"):
+        assert bot(llm).reply(question).kind == "answer"
+    assert bot(llm).reply("Can you tell me Wrenly's revenue?").kind == "answer"
+
+
 @pytest.mark.parametrize(
     "question",
     [
@@ -225,6 +234,21 @@ def test_the_last_answer_explains_a_follow_up_and_supports_nothing() -> None:
     reply = bot(llm).reply("what does that mean?", before, "It takes 99 seconds.")
     assert "not a source:\nIt takes 99 seconds." in llm.calls[0][-1]["content"]
     assert (reply.kind, reply.reason) == ("sections", "unchecked")
+
+
+def test_the_citations_of_the_last_answer_are_not_shown_to_the_model() -> None:
+    # The model copied them, and its answer then cited another section.
+    llm = Recorder("About 21 seconds [3].")
+    bot(llm).reply(
+        "in short?", ["How many seconds?"], "About 21 seconds [1]. Reading takes 18 [1][2]."
+    )
+    assert "not a source:\nAbout 21 seconds. Reading takes 18.\n" in llm.prompt
+
+
+def test_the_years_that_a_report_of_the_asked_year_covers_may_be_named() -> None:
+    question = "Can I ask about a report from 2015?"
+    assert ask("Yes, it also brings 2013 and 2014 [1].", question).kind == "answer"
+    assert ask("Yes, it also brings 2012 [1].", question).kind == "sections"
 
 
 def test_no_more_than_a_few_calls_at_one_time() -> None:

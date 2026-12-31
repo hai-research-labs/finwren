@@ -59,13 +59,14 @@ All test companies are absent from the training data.
 | Multi-step calculations (83 of the 530): correct | **61**; untrained model 13 with a plain prompt, 48 with the show-your-work prompt and calculator |
 | Search, 1,431 questions on 42 companies: all numbers of the answer in the 4 passages found | **71.4%** formal, **81.8%** casual wording (first search design 54.9% and 39.8%) |
 | 87 facts, each asked in six wordings, end to end: correct of 522 | **364** (326 before the latest search change) |
-| FinanceBench, 51 number questions, end to end with search: correct | **19** (21 with the library before 2026-12-29, 24 before the latest search change, 18 with the first search design; 33 with the right page given) |
-| Same: answers shown after every check that are correct | **19 of 26** (73%), with 25 of the 51 questions declined or withheld; 11 of the 26 are labelled SEC verified |
+| FinanceBench, 51 number questions, end to end with search: correct | **20** (19 before the search by row names, 21 with the library before 2026-12-29, 24 before the latest search change, 18 with the first search design; 33 with the right page given) |
+| Same: answers shown after every check that are correct | **20 of 27** (74%), with 24 of the 51 questions declined or withheld; 11 of the 27 are labelled SEC verified |
 | FinanceBench, 61 descriptive questions: answers shown / supported by the passages (local judge) | **15** now; judged with the library before 2026-12-29: 20 / 0.71, agreement with the reference answer 0.18 |
 | Time per answer on the 2-vCPU server | about 21 s |
 
 - The fine-tune's gain is significant against the released model with the same prompt (365, McNemar's
   exact test, p = 8×10⁻⁸) and against an untrained model built the same way (308, p = 2×10⁻¹⁹).
+- The 530 and the 93 questions are one test set of 623.
 - Between the fine-tune and Gemma 4 E4B, a model twice its size, the test finds no significant
   difference (p = 0.85). That does not prove that they are equal.
 - The latest search change helps the wording test and lost three FinanceBench questions
@@ -73,6 +74,9 @@ All test companies are absent from the training data.
 - The library of 2026-12-29 keeps the years on every part of a long table. In the A1 development questions
   109 of 196 about management discussion were right with this change, 97 before. On FinanceBench it lost two number
   questions and won none (p = 0.50). The search and wording tests above were not repeated with it.
+- The search now also compares the question with the names of the table rows. Of the 196 questions about management
+  discussion, 143 are right with this change and 120 before (24 won, 1 lost, p = 2×10⁻⁶). These questions use the
+  words of the table. Of 60 questions in everyday words, only 23 are right. On FinanceBench it won one question.
 - FinanceBench is scored strictly. Four of the seven shown answers scored wrong differ from the
   reference mainly by rounding: $381.6 million against $382 million, $4,625 million against
   $4.60 billion, $0.389 billion against $0.40 billion, and a return on assets of 1.42% against 0.01.

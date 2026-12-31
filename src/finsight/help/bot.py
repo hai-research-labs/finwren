@@ -27,6 +27,7 @@ from finsight.prompts import Message
 from finsight.rag.followup import complete
 from finsight.rag.query import wants_figures
 from finsight.rag.retriever import detect_tickers
+from finsight.sec.years import years_in
 
 log = logging.getLogger("finsight")
 
@@ -67,9 +68,9 @@ Visitors do not see the sections: say "our pages", never "the sections" or "sect
 4. If the sections do not answer the question, reply with only: NOT_FOUND. When they say that \
 something does not exist or cannot be done, that is the answer.
 5. If the question asks for a figure or a fact about a certain company, or what its report \
-says, reply with only: MAIN_CHAT, also when it begins with "do you know" or "can you tell me", \
-or is a follow-up to such a question. But whether {product} can do, knows or covers something, \
-such as comparing companies or share prices, is a question about {product}: answer it from the \
+says, reply with only: MAIN_CHAT, also when it is a follow-up to such a question. But whether \
+{product} can do, knows or covers something, such as \
+comparing companies or share prices, is a question about {product}: answer it from the \
 sections, also when it names a company as an example.
 6. Earlier questions and your last answer only show what a follow-up question means. Take no \
 fact from them. "Summarize that" or "in short?" asks for the subject of your last answer again, \
@@ -128,6 +129,12 @@ _ABOUT_US = re.compile(
 _TELL_ME = re.compile(
     r"(?<!how )(?<!where )\b(?:do|does|can|could|would) (?:you|it|i|we) (?:please )?"
     r"(?:know|tell|give|show|find|get|say)\b(?! how)(?! me how to)",
+    re.IGNORECASE,
+)
+
+_WHOSE = re.compile(
+    r"\b(?!(?:it|what|that|this|who|here|there|let|how|year|company|report)['\u2019])"
+    r"[a-z][\w&.-]+['\u2019]s\b",
     re.IGNORECASE,
 )
 
@@ -202,8 +209,16 @@ class HelpBot:
         return (
             wants_figures(question)
             and not _ABOUT_US.search(_TELL_ME.sub(" ", question))
-            and bool(detect_tickers(question, self._companies()))
+            and (
+                bool(detect_tickers(question, self._companies()))
+                or self._names_another_company(question)
+            )
         )
+
+    def _names_another_company(self, question: str) -> bool:
+        """ "Do you know Tesla's net income?" when the library does not hold Tesla."""
+        whose = _TELL_ME.search(question) and _WHOSE.search(question)
+        return bool(whose) and self._product.lower() not in question.lower()
 
     def _company_follow_up(self, question: str, previous: Sequence[str]) -> str | None:
         """ "and in 2024?" after "Boeing's revenue?" as a complete question, by the rules of the
@@ -231,6 +246,8 @@ class HelpBot:
         if previous:
             parts.append("Questions before this one:\n" + "\n".join(f"- {q}" for q in previous))
         if last_answer:
+            # Its [1] was numbered for the visitor and is another section here.
+            last_answer = re.sub(r"\s*\[\d+\]", "", last_answer)
             parts.append(f"Your last answer, which is not a source:\n{last_answer}")
         parts.append(f"Question: {question}")
         return [
@@ -264,8 +281,10 @@ def _checked(text: str, found: Sequence[Section], question: str) -> Reply | None
 
 def _numbers_supported(text: str, evidence: str, question: str) -> bool:
     """Each number stands in the cited sections. One that only the visitor wrote may be repeated
-    in a sentence that denies it: "No, it is not 95%", but not "Yes, 95% are right"."""
+    in a sentence that denies it: "No, it is not 95%", but not "Yes, 95% are right". A year that
+    the visitor names is one of a report, which covers the two years before it as well."""
     held, asked = set(numbers_in(evidence)), set(numbers_in(question))
+    held |= {str(year - back) for year in years_in(question) for back in range(3)}
     for sentence in re.split(r"(?<=[.!?])\s+", text):
         new = set(numbers_in(sentence)) - held
         if new and not (new <= asked and _NEGATED.search(sentence)):

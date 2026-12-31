@@ -363,7 +363,7 @@
   </div>
 
   <h2 id="search">The search: finding the right passage</h2>
-  <p>The model can only be as good as the passages it is given. When the right passage is supplied, the fine-tuned model answers 33 of 51 numeric FinanceBench questions correctly (FinanceBench is a public set of questions about 10-K filings); when it must rely on the search, 18 with the first search design and 19 with the current one (below). The search is therefore the main lever for further improvement.</p>
+  <p>The model can only be as good as the passages it is given. When the right passage is supplied, the fine-tuned model answers 33 of 51 numeric FinanceBench questions correctly (FinanceBench is a public set of questions about 10-K filings); when it must rely on the search, 18 with the first search design and 20 with the current one (below). The search is therefore the main lever for further improvement.</p>
   <h3>A bug that a standard metric could not see</h3>
   <p>Questions such as Alphabet's or Tesla's total revenue were declined although the figure is in the report. Each report is split into passages of about 300 words, and the split often fell inside a financial statement: the title, the row of years and the first lines stayed in one passage, the rest of the table went to the next without any year. The model then could not tell which column belonged to which year. Now a passage boundary inside a statement repeats the statement's title and year row. Both questions are answered correctly since ($402,836 million and $94,827 million).</p>
   <p>The usual retrieval metric, &ldquo;is the evidence page among the passages found&rdquo;, did not change (45% before and after), because it checks that text overlaps with the page, not that the figure and its year are present. A new test that checks for the answer figure itself is the next step (below).</p>
@@ -397,7 +397,7 @@
       <tr class="ours"><td>With the XBRL check</td><td class="num">28</td><td class="num">23</td><td class="num">5</td></tr>
     </table>
   </div>
-  <p class="muted">Every answer the check declined was wrong; no correct answer was declined. The share of shown answers that are correct rose from 70% to 82%. In a later run, with a newer search and the comparison of the final result, 24 answers were shown and 19 are scored correct. Twelve of the 24 are labelled SEC verified: ten are scored correct, and the other two are within 1% of the reference ($381.6 million against $382 million, and $4,625 million against $4.60 billion). With the report library in use today, 26 answers are shown, 19 are scored correct and 11 are labelled SEC verified.</p>
+  <p class="muted">Every answer the check declined was wrong; no correct answer was declined. The share of shown answers that are correct rose from 70% to 82%. In a later run, with a newer search and the comparison of the final result, 24 answers were shown and 19 are scored correct. Twelve of the 24 are labelled SEC verified: ten are scored correct, and the other two are within 1% of the reference ($381.6 million against $382 million, and $4,625 million against $4.60 billion). With the report library and the search in use today, 27 answers are shown, 20 are scored correct and 11 are labelled SEC verified.</p>
 
   <h2 id="operations">Running it and measuring it</h2>
   <dl>
@@ -437,12 +437,12 @@
       <tr><td>FinanceBench, 112 questions (first model): correct answers shown</td><td class="num">9</td><td class="num">14</td><td>Computed figures accepted; uncited figures attributed to the source that holds them</td></tr>
       <tr><td rowspan="3"><b>End to end</b></td><td>FinanceBench, 51 numeric questions, right page given: correct</td><td class="num">22</td><td class="num">33</td><td>Llama 3.2 3B replaced by the fine-tuned Gemma 4 E2B</td></tr>
       <tr><td>Same, with the search: correct / wrong</td><td class="num">14 / 31</td><td class="num">15 / 13</td><td>Same; wrong answers fell by more than half</td></tr>
-      <tr><td>Same, current search and checks: correct / shown answers that are correct</td><td class="num">15</td><td class="num">19 / 19 of 26</td><td>Search redesigned twice; long tables keep their years; results compared with SEC data</td></tr>
+      <tr><td>Same, current search and checks: correct / shown answers that are correct</td><td class="num">15</td><td class="num">20 / 20 of 27</td><td>Search redesigned twice; rows found by their name; long tables keep their years; results compared with SEC data</td></tr>
       <tr><td rowspan="2"><b>Speed</b></td><td>Time per new answer on the server</td><td class="num">30&ndash;33 s</td><td class="num">about 21 s</td><td>Model server built for the processor's AVX-512 and AMX units</td></tr>
       <tr><td>Prompt reading speed</td><td class="num">79 tokens/s</td><td class="num">151 tokens/s</td><td>Same</td></tr>
     </table>
   </div>
-  <p class="muted" style="margin-top:8px">The gap between 33 correct with the right page and 19 with the search shows where the next gain lies: finding the right passage. Live figures from the running server are on the <a href="/performance">performance page</a>.</p>
+  <p class="muted" style="margin-top:8px">The gap between 33 correct with the right page and 20 with the search shows where the next gain lies: finding the right passage. Live figures from the running server are on the <a href="/performance">performance page</a>.</p>
 
   <h2 id="studies">Comparative studies and ablations</h2>
   <p>An ablation changes one part of the system and keeps everything else fixed, so that the effect of that part can be measured. All comparisons below use the same questions, prompts and decoding settings; where two results are compared question by question, McNemar's exact test gives the probability <i>p</i> that a difference this large arises by chance.</p>
@@ -537,7 +537,7 @@
       <tr><td>4 passages, second search design</td><td class="num">24</td><td class="num">19</td></tr>
     </table>
   </div>
-  <p class="muted">Shortening each passage to the lines that share words with the question was also tested on the server setup: 19 correct with whole passages, 13, 6 and 5 at 1,200, 800 and 500 characters. Both speed-ups were rejected. The search in use today gives 19 correct answers; the difference to 24 may be chance, and the larger tests above decided for it.</p>
+  <p class="muted">Shortening each passage to the lines that share words with the question was also tested on the server setup: 19 correct with whole passages, 13, 6 and 5 at 1,200, 800 and 500 characters. Both speed-ups were rejected. The search in use today gives 20 correct answers; the difference to 24 may be chance, and the larger tests above decided for it.</p>
 
   <h3>7. Speed of the model on the processor</h3>
   <div class="card tbl scroll">
