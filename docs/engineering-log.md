@@ -9,6 +9,30 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The table reader changes nothing on FinanceBench
+
+**Measured** with the released model on a laptop and Qdrant, as on the site: 20 of 51 number questions right (run `rag-table-reader`), and all 112
+answers have the same text as before the table reader (run `rag-search-rows`).
+**Cause.** Most of the 51 ask for a calculation. The others name the row inside a long instruction ("Base your judgments on the information provided
+primarily in the balance sheet"), where the reader is not certain which row is meant, so the model answers. "What was Netflix's total current
+liabilities in fiscal 2017?" is read by code; the same question as FinanceBench words it is not.
+**Limits.** The gain of the table reader is measured only on short questions. Leaving such instructions out before the row is looked for is a possible
+next step.
+
+## 2026-12-31 · The help chat was awkward on a phone
+
+**Found.** By the owner, on a phone.
+**Symptoms.** The bird at the bottom right lay on the text and on the example questions, and vanished and came back while the page scrolled. Its window
+was a small box over the page. Opening it put the cursor in the field, so the keyboard came up and hid half of the window. An iPhone does not make
+the page smaller for the keyboard, so the field itself could lie behind it.
+**Cause.** The phone got the layout of a laptop. A phone has no free corner beside the text.
+**Change.** Up to a width of 600 px the button stands in the header, between the logo and the theme, where it covers nothing and is always visible.
+The window fills the part of the screen that the keyboard leaves free (`visualViewport`), and the page behind it does not scroll. The keyboard opens
+only when the visitor taps the field, and closes after sending. The starter questions are full-width buttons. Tablets and laptops stay as they were.
+**Limits.** The keyboard is simulated in the test; it was not tried on a real iPhone or Android phone here.
+**Tests.** `test_on_a_phone_the_button_stands_in_the_header`, `test_on_a_phone_the_window_fills_what_the_keyboard_leaves_free`,
+`test_the_button_moves_when_the_phone_is_turned`.
+
 ## 2026-12-31 · Figures that happened to add up were taken for a total
 
 **How it was found.** An outside review of `rag/table_cell.py` named two risks: a total was recognized by its sum alone, and two figures were
@@ -49,7 +73,7 @@ one after the other, and its "Next" list still announced the help chat, which ex
 **Change.** The timeline is grouped by phase and only the current one is open. A table gives the results of each measured release, with the
 change and the reason, also where a score fell. The steps on wording, row names, the table reader and the help chat are added.
 **Which run belongs to which release.** FinanceBench: `rag-xbrl` (0.5.0), `rag-xbrl-label` (0.5.1), `rag-search-v3` (0.5.3), `rag-qdrant-fixed`
-(0.5.8), `rag-release-0510`, `rag-search-rows` (next). Development questions: `a1-baseline` (0.5.6), `a1-headings-before` (0.5.7, with the fix of
+(0.5.8), `rag-release-0510`, `rag-table-reader` (next). Development questions: `a1-baseline` (0.5.6), `a1-headings-before` (0.5.7, with the fix of
 issue #132), `a1-part-figures` (0.5.8, before its last corrections), `a1-release-0510`, `a1-table-reader` (next). 0.4.0 is the first run of the
 fine-tuned model with the search.
 **Limits.** Early releases have no full measurement. The development questions are read to find faults, so their score flatters the changes.
