@@ -78,7 +78,10 @@ All test companies are absent from the training data.
   questions and won none (p = 0.50). The search and wording tests above were not repeated with it.
 - The search now also compares the question with the names of the table rows. Of the 196 questions about management
   discussion, 143 are right with this change and 120 before (24 won, 1 lost, p = 2×10⁻⁶). These questions use the
-  words of the table. Of 60 questions in everyday words, only 23 are right. On FinanceBench it won one question.
+  words of the table. On FinanceBench it won one question.
+- Since 0.6.0 code reads the cell when one row and one year fit the question. With it 179 of the 196 are right, and 33
+  of 60 questions in everyday words (23 before). Both were worked out from the saved answers of a run with a wider
+  version of this reader, not measured again. On FinanceBench it changes nothing, because its questions are long.
 - FinanceBench is scored strictly. Four of the seven shown answers scored wrong differ from the
   reference mainly by rounding: $381.6 million against $382 million, $4,625 million against
   $4.60 billion, $0.389 billion against $0.40 billion, and a return on assets of 1.42% against 0.01.

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from typing import Any
 
 import pytest
 from playwright.sync_api import Page, expect
@@ -18,7 +19,7 @@ PAGES = [
     "/integrations",
     "/performance",
 ]
-STATS = {
+STATS: dict[str, Any] = {
     "all_visitors": {
         "since": "2026-12-23T00:00:00Z",
         "questions": 1200,
@@ -33,6 +34,25 @@ STATS = {
         "rate_limited": 11,
         "busy": 2,
         "stopped": 4,
+    },
+    "visitors": {
+        "since": "2026-12-25T03:00:00+00:00",
+        "questions": 1000,
+        "answered": 700,
+        "not_found": 180,
+        "asked_back": 60,
+        "outside": 40,
+        "checked": 20,
+        "failed": 7,
+        "rate_limited": 11,
+        "busy": 2,
+        "stopped": 4,
+        "declined_by_reason": {"ungrounded_numbers": 20, "share_price": 5},
+        "days": [
+            {"day": f"2026-12-{day}", "code": code, "model": model, "declined": declined}
+            for day, code, model, declined in ((29, 0, 0, 0), (30, 9, 3, 1), (31, 1, 0, 0))
+        ],
+        "median_wait_ms": {"code": 420, "model": 21_400, "declined": None},
     },
     "latency_ms": {
         "new_answer": {"p50": 21_400, "p95": 33_000, "n": 80},
@@ -49,11 +69,12 @@ def test_the_performance_page_shows_the_counts(page: Page, site: Site) -> None:
     page.route("**/stats", lambda route: route.fulfill(json=STATS))
     page.goto(f"{site.url}/performance")
     expect(page.locator("#live")).to_contain_text("Live")
-    expect(page.locator("#t-questions")).to_have_text("1,200")
-    expect(page.locator("#t-stored")).to_have_text("200 asked before")
-    expect(page.locator("#t-answered-x")).to_have_text("75% of 1,200 answered or declined")
-    expect(page.locator("#all-since")).to_contain_text("also those turned away or stopped")
-    expect(page.locator("#t-failed")).to_have_text("7")
+    expect(page.locator("#visitors-since")).to_contain_text("1,000 questions since December")
+    expect(page.locator("#g-answered")).to_have_text("700 \u00b7 70%")
+    expect(page.locator("#g-checked")).to_have_text("20 \u00b7 2%")
+    more = page.locator("#visitors-more")
+    expect(more).to_contain_text("7 failed")
+    expect(more).to_contain_text("13 turned away")
     expect(page.locator("#lat tr").first).to_contain_text("21.4 s")
     expect(page.locator("#lat tr").last).to_contain_text("\u2013")  # none yet
     expect(page.locator("#speed")).to_contain_text("130 tokens per second")
@@ -62,6 +83,54 @@ def test_the_performance_page_shows_the_counts(page: Page, site: Site) -> None:
     expect(checks).to_contain_text("Asked for a share price")
     expect(checks.locator("tr", has_text="Stopped by the visitor")).to_contain_text("4")
     expect(checks).not_to_contain_text("ungrounded_numbers")
+
+
+def test_the_chart_of_the_days_agrees_with_its_table(page: Page, site: Site) -> None:
+    page.route("**/stats", lambda route: route.fulfill(json=STATS))
+    page.goto(f"{site.url}/performance")
+    expect(page.locator("#w-code")).to_contain_text("10")
+    expect(page.locator("#w-code")).to_contain_text("typically 420 ms")
+    expect(page.locator("#w-model")).to_contain_text("typically 21.4 s")
+    expect(page.locator("#w-declined")).to_contain_text("no time yet")
+    # Three parts on December 30, one on the 31st, and none for a day without questions.
+    bars = page.locator("#day-chart rect[class]")
+    expect(bars).to_have_count(4)
+    heights = [float(bar.get_attribute("height") or 0) for bar in bars.all()]
+    assert heights[0] > 2 * heights[1] > 2 * heights[2] > 0
+    page.get_by_text("Show as a table").click()
+    rows = [line.inner_text().split() for line in page.locator("#days tr").all()]
+    assert rows == [["Dec", *r] for r in (["29", *"000"], ["30", *"931"], ["31", *"100"])]
+
+
+def test_the_chart_of_the_releases_shows_every_measurement(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/performance")
+    for line, column in (("fb", 1), ("dv", 2)):
+        cells = [
+            c.inner_text() for c in page.locator(f".releases td:nth-child({column + 1})").all()
+        ]
+        measured = sum(cell.strip() != "\u2013" for cell in cells)
+        assert measured >= 5
+        expect(page.locator(f"#release-chart circle.{line}")).to_have_count(measured)
+    # The public test is the main line, our own the thin one.
+    widths = [
+        float(
+            page.locator(f"#release-chart polyline.{line}").evaluate(
+                "e => parseFloat(getComputedStyle(e).strokeWidth)"
+            )
+        )
+        for line in ("fb", "dv")
+    ]
+    assert widths[0] >= 2 * widths[1]
+
+
+@pytest.mark.parametrize("visitors", [None, {**STATS["visitors"], "questions": 0, "since": None}])
+def test_the_performance_page_works_without_counts(page: Page, site: Site, visitors: Any) -> None:
+    page.route("**/stats", lambda route: route.fulfill(json={**STATS, "visitors": visitors}))
+    page.goto(f"{site.url}/performance")
+    expect(page.locator("#live")).to_contain_text("Live")
+    words = "0 questions so far" if visitors else "The questions of all visitors"
+    expect(page.locator("#visitors-since")).to_contain_text(words)
+    expect(page.locator("#lat tr")).to_have_count(4)
 
 
 def test_no_page_counts_the_tests(page: Page, site: Site) -> None:
@@ -127,14 +196,19 @@ def test_the_results_of_each_release_agree_with_their_arrows(page: Page, site: S
     page.goto(f"{site.url}/performance")
     row = page.locator("tr", has_text="FinanceBench, 51 numeric questions, search included")
     current = re.search(r"(\d+) correct", row.inner_text())
-    page.goto(f"{site.url}/development")
     last: dict[int, int] = {}
     rows = page.locator(".releases tr").all()[1:]
     assert len(rows) >= 9
     for line in rows:
         cells = [cell.inner_text().strip() for cell in line.locator("td").all()]
         assert len(cells) == 4
-        assert cells[3].endswith((".", ")."))
+        reason, _, links = cells[3].partition("Code: ")
+        assert reason.strip().endswith((".", ").")) and re.match(
+            r"\d+(, \d+)*( \u00b7 Issue|$)", links
+        )
+        for link in line.locator("a").all():
+            number = link.inner_text()
+            assert re.search(rf"/(pull|issues)/{number}$", link.get_attribute("href") or "")
         assert re.search(r"\d", cells[1] + cells[2])
         for column, most in ((1, 51), (2, 502)):
             found = re.fullmatch(r"(\d+)(?:\s*([\u25b2\u25bc=])\s*(\d*))?", cells[column])
@@ -194,7 +268,8 @@ def test_the_page_of_a_part_leads_back_to_the_map(page: Page, site: Site) -> Non
 def test_the_performance_page_works_with_the_real_counts(page: Page, site: Site) -> None:
     page.goto(f"{site.url}/performance")
     expect(page.locator("#live")).to_contain_text("Live")
-    expect(page.locator("#t-questions")).to_have_text(re.compile(r"^[\d,]+$"))
+    expect(page.locator("#visitors-since")).to_have_text(re.compile(r"^[\d,]+ questions? "))
+    expect(page.locator("#days tr")).to_have_count(14)
     expect(page.locator("#lat tr")).to_have_count(4)
 
 

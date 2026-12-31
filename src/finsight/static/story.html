@@ -61,19 +61,6 @@
   tr:last-child td { border-bottom:0; }
   td.num, th.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
   tr.ours td { font-weight:600; }
-  .releases .ours td:last-child { font-weight:400; }
-  .releases .up { color:var(--accent); font-weight:600; }
-  .releases .down { color:var(--head); font-weight:600; }
-  .releases .same, .releases .none { color:var(--muted); }
-  @media (max-width:600px) {
-    /* The reason takes a line of its own, so nothing has to be scrolled sideways. */
-    .releases tr { display:grid; grid-template-columns:4.2em repeat(2, minmax(0, 1fr)); border-bottom:1px solid var(--line); }
-    .releases tr:last-child { border-bottom:0; }
-    .releases th.num { white-space:normal; }
-    .releases th:last-child { display:none; }
-    .releases td { border-bottom:0; }
-    .releases td:last-child { grid-column:1 / -1; padding-top:0; font-weight:400; }
-  }
   .tools td { font-size:13.5px; }
   .tools td:first-child { white-space:nowrap; }
   .scroll { overflow-x:auto; }
@@ -436,31 +423,7 @@
   </details>
 
   <h2 id="releases">Results of each release</h2>
-  <p>Two tests are repeated when a release changes how answers are found. <b>FinanceBench</b> is a public test, of which 51 questions ask for a number. The <b>development questions</b> are 502 questions of our own on 42 reports: 306 on segments, products and regions, and 196 on the management discussion, the chapter in which a company explains its year. The table shows how many were answered correctly, also where a score fell.</p>
-  <div class="card tbl">
-    <table class="releases">
-      <tr><th>Release</th><th class="num">FinanceBench, of 51</th><th class="num">Development, of 502</th><th>Reason</th></tr>
-      <tr><td>0.4.0</td><td class="num">15</td><td class="num none">&ndash;</td><td>The fine-tuned model, tested for the first time with the search. With the right passages given it answers 33.</td></tr>
-      <tr><td>0.5.0</td><td class="num">25 <span class="up">&#9650;&nbsp;10</span></td><td class="num none">&ndash;</td><td>The search uses keywords only for questions about figures (18 &rarr; 24 in a direct comparison), and margin questions look for the right rows.</td></tr>
-      <tr><td>0.5.1</td><td class="num">25 <span class="same">=</span></td><td class="num none">&ndash;</td><td>More answers are compared with SEC data. This withholds wrong answers and adds no right ones.</td></tr>
-      <tr><td>0.5.3</td><td class="num">21 <span class="down">&#9660;&nbsp;4</span></td><td class="num none">&ndash;</td><td>The search was changed for everyday wording. That test rose from 326 to 364 of 522. Here three questions were lost, and one more when the library was rebuilt.</td></tr>
-      <tr><td>0.5.6</td><td class="num none">&ndash;</td><td class="num">175</td><td>The first measurement of the larger test. No change before this release was aimed at these questions.</td></tr>
-      <tr><td>0.5.7</td><td class="num none">&ndash;</td><td class="num">403 <span class="up">&#9650;&nbsp;228</span></td><td>Figures of segments, products and regions are read from the tags inside the report.</td></tr>
-      <tr><td>0.5.8</td><td class="num">19 <span class="down">&#9660;&nbsp;2</span></td><td class="num">428 <span class="up">&#9650;&nbsp;25</span></td><td>Each part of a long table keeps its headings, which helps tables in the discussion. Two questions on financial statements were lost.</td></tr>
-      <tr><td>0.5.10</td><td class="num">19 <span class="same">=</span></td><td class="num">426 <span class="down">&#9660;&nbsp;2</span></td><td>Suggestions, faster replies and a Stop button. None of these was meant to change the score.</td></tr>
-      <tr class="ours"><td>Next</td><td class="num">20 <span class="up">&#9650;&nbsp;1</span></td><td class="num">485 <span class="up">&#9650;&nbsp;59</span></td><td>The search looks for the name of the table row, and code reads the cell (449 &rarr; 485, the last step worked out from the saved answers of the run before). The second change alters no answer of FinanceBench, whose long questions with instructions are left to the model.</td></tr>
-    </table>
-  </div>
-  <p class="muted">&#9650; and &#9660; compare with the measurement before; &ndash; means not measured. &ldquo;Next&rdquo; is the release in preparation. Releases that are not listed were not measured. A difference of two or three questions can be chance.</p>
-  <details class="more">
-    <summary>How to read these numbers</summary>
-    <ul>
-      <li>In the FinanceBench column the model reads every answer from the report. On the site many ratios are calculated from SEC data instead. Counted that way, release 0.5.10 answers 41 of 51, but the rules for ratios were written after these questions had been read, so 41 is not an independent result.</li>
-      <li>The development questions are used to find faults, so the score on them rises faster than on questions that nobody has read. A sealed test is kept for the final measurement.</li>
-      <li>The count for 0.5.6 was corrected by reading the answers. The later ones are counted by a script that compares the figures, not their units.</li>
-      <li>Release 0.5.7 was measured with one small correction of 0.5.8 already in it, and 0.5.8 shortly before its last corrections.</li>
-    </ul>
-  </details>
+  <p>Two tests are repeated when a release changes how answers are found. How the score moved, why, and the code that did it are on <a href="/performance#releases">Performance</a>, also where it fell.</p>
 
   <h2 id="experiments">Experiments</h2>
   <p>These tests decided how the model, the prompt and the search work, also the ones that failed. The <a href="{{experiments_url}}">published data</a> holds the answer to every question, the settings, the training logs and checksums, so each count can be checked. FinanceBench questions are given by their number only, because that test has its own licence.</p>

@@ -10,6 +10,7 @@ import asyncio
 import json
 import logging
 import shutil
+import sqlite3
 import threading
 import time
 import uuid
@@ -40,8 +41,8 @@ from finsight.llm import LLM, DecodingParams, build_llm, stop_signal
 from finsight.ops import identity
 from finsight.ops.identity import Identity, Tenant, load_secret
 from finsight.ops.limits import Gate, RateLimiter
-from finsight.ops.meter import Entry, Meter, MeteredLLM
-from finsight.ops.metrics import Metrics
+from finsight.ops.meter import Entry, Meter, MeteredLLM, is_own_test
+from finsight.ops.metrics import Metrics, visitor_results
 from finsight.ops.storage import Outcome, Store
 from finsight.schemas import AddCompanyRequest, AskRequest, AskResponse
 from finsight.service import (
@@ -245,6 +246,7 @@ class Run:
     ends early only when each of them has been stopped."""
 
     key: str
+    own_test: bool = False  # not a visitor's question, so it is not in the public counts
     stop: threading.Event = field(default_factory=threading.Event)
     waiting: dict[str, Entry] = field(default_factory=dict)  # by ask id
     stopped: set[Entry] = field(default_factory=set)
@@ -343,7 +345,12 @@ def create_app(
     def stats() -> dict[str, object]:
         """Outcomes and latencies of the questions this server has received
         (finsight.ops.metrics). Shown on the status page; holds no question text."""
-        return metrics.summary()
+        try:
+            visitors = visitor_results(store)
+        except sqlite3.Error:
+            log.exception("the counts of the visitors could not be read")
+            visitors = None
+        return {**metrics.summary(), "visitors": visitors}
 
     @app.get("/site.css", include_in_schema=False)
     def stylesheet() -> Response:
@@ -468,8 +475,7 @@ def create_app(
         """The run answering this question, and whether another request had started
         it. Raises 429 or 503 when the request is turned away. Metered either way."""
         identity.current.set(tenant)  # copied into the run, for its trace
-        check = "x-release-check" in request.headers  # our own test, not a visitor
-        entry = meter.start(tenant, "check" if check else "web")
+        entry = meter.start(tenant, "check" if is_own_test(request.headers) else "web")
         key = req.model_dump_json()
         run = inflight.get(key)
         shared = run is not None
@@ -478,7 +484,9 @@ def create_app(
                 rate_limit(request)
             else:
                 admit(request)
-                run = start(key, req, request.app.state.service, on_step)
+                run = start(
+                    key, req, request.app.state.service, on_step, is_own_test(request.headers)
+                )
         except HTTPException as e:
             entry.ended("rate_limited" if e.status_code == 429 else "busy")
             raise
@@ -488,7 +496,8 @@ def create_app(
     def rate_limit(request: Request) -> None:
         client = request.client.host if request.client else "unknown"
         if not limiter.allow(client):
-            metrics.record_failure("rate_limited")
+            if not is_own_test(request.headers):
+                metrics.record_failure("rate_limited")
             raise HTTPException(
                 status_code=429,
                 detail="Too many questions. Please wait a minute.",
@@ -500,7 +509,8 @@ def create_app(
         the questions that need it (see run)."""
         rate_limit(request)
         if not lookups.try_enter():
-            metrics.record_failure("busy")
+            if not is_own_test(request.headers):
+                metrics.record_failure("busy")
             raise HTTPException(status_code=503, detail=BUSY)
 
     async def work(
@@ -517,11 +527,12 @@ def create_app(
         answering = service.start(req, on_step)
         early = await in_line(run, lookups, answering.before_model)
         if early is not None:
-            return finish(early)
+            return finish(run, early)
         if not gate.try_enter():
-            metrics.record_failure("busy")
+            if not run.own_test:
+                metrics.record_failure("busy")
             raise RunFailed(503, BUSY, busy=True)
-        return finish(await in_line(run, gate, answering.with_model, waiting))
+        return finish(run, await in_line(run, gate, answering.with_model, waiting))
 
     async def in_line[T: AskResponse | None](
         run: Run,
@@ -536,7 +547,8 @@ def create_app(
         started = 0.0
 
         def failed(status: int, detail: str) -> RunFailed:
-            metrics.record_failure("failed")
+            if not run.own_test:
+                metrics.record_failure("failed")
             return RunFailed(status, detail)
 
         def free_slot(w: asyncio.Task[T]) -> None:
@@ -566,8 +578,9 @@ def create_app(
         log.warning("ask timed out after %.0f s", settings.request_timeout_s)
         raise failed(504, "This took too long. Please ask again in a minute.")
 
-    def finish(result: AskResponse) -> AskResponse:
-        metrics.record(result)
+    def finish(run: Run, result: AskResponse) -> AskResponse:
+        if not run.own_test:
+            metrics.record(result)
         log.info(
             "ask id=%s refused=%s reason=%s cached=%s latency_ms=%d",
             result.request_id,
@@ -579,9 +592,13 @@ def create_app(
         return result
 
     def start(
-        key: str, req: AskRequest, service: AnswerService, on_step: StepCallback | None
+        key: str,
+        req: AskRequest,
+        service: AnswerService,
+        on_step: StepCallback | None,
+        own_test: bool = False,
     ) -> Run:
-        run = inflight[key] = Run(key)
+        run = inflight[key] = Run(key, own_test)
         stop_signal.set(run.stop)  # copied into the task, and into the model's thread
         run.task = asyncio.ensure_future(work(run, req, service, on_step))
 
@@ -776,7 +793,8 @@ def create_app(
             return {"stopped": False}
         run.stopped.add(run.waiting.pop(ask_id))
         if not run.waiting:
-            metrics.record_failure("stopped")
+            if not run.own_test:
+                metrics.record_failure("stopped")
             forget(run)  # the same question asked again starts anew
             run.stop.set()
             run.task.cancel()

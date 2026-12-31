@@ -130,6 +130,8 @@ class HelpRow:
     links: str  # the addresses, one a line
 
 
+# The questions of visitors, by the page or by their own assistant.
+_VISITORS = "action = 'question' AND channel IN ('web', 'mcp')"
 # So that a flood of questions cannot fill the disk before they are deleted by age.
 MAX_HELP_ROWS = 20_000
 
@@ -229,6 +231,36 @@ class Store:
                 "DELETE FROM help_questions WHERE id <= ?",
                 ((cursor.lastrowid or 0) - MAX_HELP_ROWS,),
             )
+
+    def visitor_outcomes(self) -> list[dict[str, Any]]:
+        """How the questions of all visitors ended, for the public page. Holds no ids, and
+        leaves out our own tests and the operator's page."""
+        with self._lock:
+            rows = self._db.execute(
+                f"""
+                SELECT outcome, reason, COUNT(*) AS questions, MIN(at) AS first
+                FROM requests WHERE {_VISITORS} GROUP BY outcome, reason
+                """
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def visitor_waits(self, since: float) -> list[dict[str, Any]]:
+        """Each question of a visitor that was answered or declined: when, how long it took,
+        and whether the model worked on it, also when it joined the run of another request."""
+        with self._lock:
+            rows = self._db.execute(
+                f"""
+                SELECT at, outcome, total_ms,
+                       small_model_ms > 0 OR (source = 'shared' AND EXISTS (
+                           SELECT 1 FROM requests AS run WHERE run.at >= :since - 3600
+                           AND run.run_id = requests.run_id AND run.small_model_ms > 0
+                       )) AS by_model
+                FROM requests
+                WHERE {_VISITORS} AND outcome IN ('answered', 'declined') AND at >= :since
+                """,
+                {"since": since},
+            ).fetchall()
+        return [dict(r) for r in rows]
 
     def usage(self, tenant: Tenant) -> dict[str, int]:
         """What one tenant has used."""

@@ -794,6 +794,26 @@ def test_the_companys_own_free_cash_flow_is_shown_with_its_passage(
 # ---- what is counted, and whose it is -----------------------------------------------------
 
 
+def test_the_public_counts_tell_code_from_model_and_visitors_from_tests(start: Start) -> None:
+    def reads(_: Sequence[Message]) -> str:
+        time.sleep(0.01)  # a model that takes no time would count as none
+        return "Total net sales, 2023: $383,285 million [Source 1]"
+
+    client = start(reads)
+    pasted = {"context": "Total net sales were $383,285 million in 2023."}
+    ask(client, "Apple net sales 2022")  # from the SEC's data
+    ask(client, "What were total net sales in 2023?", **pasted)
+    ask(client, "Should I buy Apple stock?")
+    by_mcp(client, "ask_10k", question="Apple net income 2022")
+    checked = {"X-Release-Check": "1"}
+    client.post("/ask", json={"question": "Apple net income 2023"}, headers=checked)
+    counts = client.get("/stats").json()["visitors"]
+    assert (counts["questions"], counts["answered"], counts["outside"]) == (4, 3, 1)
+    today = counts["days"][-1]
+    assert (today["code"], today["model"], today["declined"]) == (2, 1, 1)
+    assert start().get("/stats").json()["visitors"]["questions"] == 4  # after a restart
+
+
 def test_each_visitor_sees_only_their_own_use_also_after_a_restart(start: Start) -> None:
     client = start()
     ask(client, NET_SALES)

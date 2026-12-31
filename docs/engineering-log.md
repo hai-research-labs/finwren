@@ -9,6 +9,21 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The Performance page gave numbers without their reasons
+
+**Found by.** The owner: the page said "57% declined", which looks bad and explains nothing, and the results of the releases stood on another page.
+**Cause.** One number held everything without an answer: figures that no report gives, questions for advice, questions asked back, and our own tests
+after each release, which ask for refusals on purpose.
+**Change.** The page now starts with the results of each release: a chart, what holds the score back, and for each release the problem, the
+change, and links to the code and the issue. FinanceBench is the main line. Our own questions are the thin one, because faults are looked for in
+them, so their score rises faster. Below it stands what visitors got, in five groups, and each of the last 14 days: answered without the model, by the
+model, or not, with the median wait. These counts come from the meter and leave out our own tests.
+**Limits.** The meter has counted since December 25, 2026; days are in UTC. Questions typed by hand on the site by its owner count as a visitor's. The
+effect of 0.6.0 on our own questions was worked out from saved answers, as the page says.
+**Tests.** `unit/ops/test_metrics.py`, `test_our_own_tests_are_not_in_the_public_counts`,
+`test_the_public_counts_tell_code_from_model_and_visitors_from_tests`, `test_the_chart_of_the_releases_shows_every_measurement`,
+`test_the_chart_of_the_days_agrees_with_its_table`, `test_the_performance_page_works_without_counts`.
+
 ## 2026-12-31 · Free cash flow that is not the company's own figure
 
 **Found by.** Reading wrong answers of the A1 development questions (issue 139). Free cash flow was calculated as cash from operations minus capital
