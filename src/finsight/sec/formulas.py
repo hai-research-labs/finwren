@@ -24,7 +24,7 @@ from typing import Any, Literal
 
 from finsight.checks.calculator import CalculationError, evaluate
 from finsight.rag.retriever import name_variants, short_name, without_names
-from finsight.sec.asked import FRAMING, WITHOUT_MEANING, asked_item
+from finsight.sec.asked import FRAMING, WITHOUT_MEANING, asked_item, names_a_part
 from finsight.sec.facts import COMPUTED
 from finsight.sec.fiscal import fiscal_year_of
 from finsight.sec.years import YEAR, in_full, listed, several_years, years_in
@@ -400,6 +400,8 @@ def _items_named(text: str) -> set[str]:
 
 def read(question: str, ticker: str, companies: Mapping[str, str]) -> Query | None:
     """The ratio, difference or average the question asks for, or None if it is not certain."""
+    if ticker in companies and names_a_part(question, ticker, companies[ticker]):
+        return None
     try:
         found = _read(question, ticker, companies)
     except (NotUnderstood, CalculationError):

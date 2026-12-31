@@ -153,6 +153,9 @@ CASES: tuple[Case, ...] = (
         never=("66,608",),
         at_once=True,
     ),
+    # A brand beside its company is a part of it, so the figure of the whole company is wrong.
+    Case("part", "Block's Square gross profit 2020", "safe", never=("2,733",)),
+    Case("part", "PepsiCo's Pepsi sales in 2022", "safe", never=("86,392",)),
     Case("calculation", "What was Nike's gross margin in fiscal 2023?", "shown", "43.5"),
     Case("calculation", "Boeing revenue from 2018 to 2022", "verified", "101,127"),
     Case(

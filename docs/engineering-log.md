@@ -9,6 +9,19 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · A brand or a word of the name beside the company, again
+
+**Found by.** The audit of the 0.6.1 changes. The rule below for "Waste Management waste revenue" compared the second name only with the full name.
+With the ticker, the revenue of the whole company was still shown as SEC verified: "WM waste revenue", "ADI analog revenue", "BSX Boston revenue". The
+same held for a brand that is also a name of its company: "Block's Square gross profit", "Alphabet's Google revenue", "PepsiCo's Pepsi sales".
+**Cause.** Every name of the company was taken out of the question before it was read, however often and in whatever form it stood there.
+**Change.** "waste", "analog" and "boston" alone no longer name a company, so in these questions they stay as words that ask for a part. Two
+different names of one company are read as the company and its part, for ratios too. Not when one is the symbol ("VZ Verizon revenue"), when the
+second stands in brackets or after a colon or slash ("Alphabet (Google)"), or when it is the same name again.
+**Limits.** "Google revenue" alone still means Alphabet. "GOOGL Google revenue" does too, since the symbol usually only repeats the name.
+**Tests.** `test_a_brand_beside_the_company_is_a_part`, `test_a_word_of_the_name_that_is_said_again_is_a_part`, 5 trap questions (679, 0 wrong
+labels), two questions as a visitor.
+
 ## 2026-12-31 · The Performance page gave numbers without their reasons
 
 **Found by.** The owner: the page said "57% declined", which looks bad and explains nothing, and the results of the releases stood on another page.
