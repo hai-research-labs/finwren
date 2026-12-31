@@ -406,7 +406,7 @@
         <h3>Code reads the cell, and the training waits</h3>
         <p>In 41 of the 53 questions still missed, the figure stood in front of the model. Most often it declined, mainly for rows with names that its training had not contained. The plan was to train the model again. But when one row has the name asked for and one column has the year, plain code can read the cell. When it is not sure, the model answers as before.</p>
         <div class="facts">
-          <span>Result</span><span>143 &rarr; 183 of 196 right, none lost. In everyday words 23 &rarr; 37 of 60. The rules were written with these questions in view. Of 77 other questions on the same reports, code read 67 correctly, none wrongly, and left 10 to the model.</span>
+          <span>Result</span><span>143 &rarr; 179 of 196 right, none lost. In everyday words 23 &rarr; 33 of 60. The first version reached 183 and 37, but an audit with short questions, such as &ldquo;Meta net debt 2024&rdquo;, found rows of another item. It was made stricter before the release. The rules were written with these questions in view. Of 77 other questions on the same reports, code read 67 correctly, none wrongly, and left 10 to the model.</span>
           <span class="d">Decision</span><span>Train only for what is left after this, mainly everyday wording and questions about text.</span>
         </div>
       </li>
@@ -440,7 +440,7 @@
       <tr><td>0.5.7</td><td class="num none">&ndash;</td><td class="num">403 <span class="up">&#9650;&nbsp;228</span></td><td>Figures of segments, products and regions are read from the tags inside the report.</td></tr>
       <tr><td>0.5.8</td><td class="num">19 <span class="down">&#9660;&nbsp;2</span></td><td class="num">428 <span class="up">&#9650;&nbsp;25</span></td><td>Each part of a long table keeps its headings, which helps tables in the discussion. Two questions on financial statements were lost.</td></tr>
       <tr><td>0.5.10</td><td class="num">19 <span class="same">=</span></td><td class="num">426 <span class="down">&#9660;&nbsp;2</span></td><td>Suggestions, faster replies and a Stop button. None of these was meant to change the score.</td></tr>
-      <tr class="ours"><td>Next</td><td class="num">20 <span class="up">&#9650;&nbsp;1</span></td><td class="num">489 <span class="up">&#9650;&nbsp;63</span></td><td>The search looks for the name of the table row, and code reads the cell (449 &rarr; 489). FinanceBench was measured before the second change.</td></tr>
+      <tr class="ours"><td>Next</td><td class="num">20 <span class="up">&#9650;&nbsp;1</span></td><td class="num">485 <span class="up">&#9650;&nbsp;59</span></td><td>The search looks for the name of the table row, and code reads the cell (449 &rarr; 485, the last step worked out from the saved answers of the run before). The second change alters no answer of FinanceBench, whose long questions with instructions are left to the model.</td></tr>
     </table>
   </div>
   <p class="muted">&#9650; and &#9660; compare with the measurement before; &ndash; means not measured. &ldquo;Next&rdquo; is the release in preparation. Releases that are not listed were not measured. A difference of two or three questions can be chance.</p>
@@ -471,7 +471,7 @@
       <tr><td>Search versions with the model&rsquo;s answers</td><td>FinanceBench: 18 &rarr; 24 &rarr; 21 of 51</td><td>Third version, for everyday wording</td></tr>
       <tr><td>Long tables keep their years in every passage</td><td>Management discussion: 97 &rarr; 109 of 196. FinanceBench: 21 &rarr; 19 of 51 (can be chance)</td><td>Used</td></tr>
       <tr><td>The search compares the question with the names of the table rows</td><td>Management discussion: 120 &rarr; 143 of 196; the same subjects in everyday words: 23 of 60, not measured before. FinanceBench: 19 &rarr; 20 of 51</td><td>Used</td></tr>
-      <tr><td>Code reads the cell of a table when row and year are clear</td><td>Management discussion: 143 &rarr; 183 of 196; everyday words: 23 &rarr; 37 of 60</td><td>Used</td></tr>
+      <tr><td>Code reads the cell of a table when row and year are clear</td><td>Management discussion: 143 &rarr; 179 of 196; everyday words: 23 &rarr; 33 of 60</td><td>Used</td></tr>
       <tr><td>One question typed in six ways</td><td>326 &rarr; 364 of 522</td><td>Used</td></tr>
     </table>
   </div>

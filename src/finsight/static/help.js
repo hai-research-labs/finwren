@@ -1,5 +1,6 @@
 // The help chat: a small window at the bottom right of every page that answers questions about
-// the product (POST /help, finsight.help). It keeps its own conversation, in this tab only, and
+// the product (POST /help, finsight.help). A phone has no free corner: there its button stands in
+// the header, and the window fills the screen. It keeps its own conversation, in this tab only, and
 // touches the main chat in one case: a question about a company can be handed over to it.
 (() => {
   "use strict";
@@ -13,6 +14,7 @@
     "Why was my question declined?",
     "How was it built?",
   ];
+  const phone = matchMedia("(max-width:600px)"); // the same width as in site.css
   let state = { open: false, items: [] };
   try { state = JSON.parse(sessionStorage.getItem(STORE)) || state; } catch (e) {} // can be blocked
 
@@ -50,6 +52,7 @@
   const box = el("section", "help-box");
   box.setAttribute("role", "dialog");
   box.setAttribute("aria-label", `${name}, the help chat`);
+  box.tabIndex = -1; // see enter()
   const top = el("div", "help-top");
   const heading = el("div");
   heading.append(el("b", "", name), el("span", "", `Help about ${product}`));
@@ -57,7 +60,7 @@
     state.items = [];
     save();
     draw();
-    input.focus();
+    enter();
   });
   const close = button("help-close", "×", () => show(false));
   close.setAttribute("aria-label", "Close the help chat");
@@ -83,7 +86,22 @@
     save();
     box.hidden = !open;
     opener.hidden = open;
-    if (open) { newest(); input.focus(); } else { stepAside(); opener.focus(); }
+    if (open) { newest(); enter(); } else { stepAside(); opener.focus(); }
+  }
+  // On a phone the field would bring up the keyboard, which hides half of what there is to read.
+  function enter() { (phone.matches ? box : input).focus(); }
+  function place() {
+    const theme = phone.matches && document.querySelector(".top #theme");
+    if (theme) theme.before(opener);
+    else document.body.append(opener); // last, so the page's own controls come first
+    document.body.append(box);
+    box.setAttribute("aria-modal", phone.matches);
+    look();
+  }
+  // The part of the screen that the keyboard leaves free: an iPhone does not resize the page.
+  function fit() {
+    box.style.setProperty("--free-top", `${visualViewport.offsetTop}px`);
+    box.style.setProperty("--free-height", `${visualViewport.height}px`);
   }
   function newest() {
     // The start of the last answer, not its end: it may be longer than the window.
@@ -91,7 +109,7 @@
     if (last) log.scrollTop = last.offsetTop - log.offsetTop - 8;
   }
 
-  // On a phone the page scrolls under the bird. It steps aside while it would lie on the middle
+  // On a tablet the page scrolls under the bird. It steps aside while it would lie on the middle
   // of a control, where a finger goes; the corner of the text field does not count.
   const CONTROLS = "main :is(button, input, textarea, select, summary)";
   const NEAR = 6; // px around the bird
@@ -99,7 +117,7 @@
   function stepAside() {
     looking = 0;
     const b = opener.getBoundingClientRect();
-    const covers = b.width && [...document.querySelectorAll(CONTROLS)].some((control) => {
+    const covers = !phone.matches && b.width && [...document.querySelectorAll(CONTROLS)].some((control) => {
       const c = control.getBoundingClientRect();
       const x = c.left + c.width / 2, y = c.top + c.height / 2;
       return c.width && x > b.left - NEAR && x < b.right + NEAR && y > b.top - NEAR && y < b.bottom + NEAR;
@@ -208,6 +226,7 @@
     const question = input.value.trim();
     if (asking || question.length < 2) return; // keep what was typed
     input.value = "";
+    if (phone.matches) box.focus(); // the keyboard makes room for the answer
     ask(question);
   });
   box.addEventListener("keydown", (e) => { if (e.key === "Escape") show(false); });
@@ -216,9 +235,11 @@
     draw();
     box.hidden = !state.open;
     opener.hidden = state.open;
-    document.body.append(opener, box); // last, so the page's own controls come first
+    place();
+    phone.addEventListener("change", place);
+    fit();
+    for (const change of ["resize", "scroll"]) visualViewport.addEventListener(change, fit);
     if (state.open) newest();
-    look();
     addEventListener("scroll", look, { capture: true, passive: true }); // also inside the chat
     addEventListener("resize", look);
     new ResizeObserver(look).observe(document.body); // an answer moves what is below it

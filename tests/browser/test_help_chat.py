@@ -21,7 +21,7 @@ FREE = {
 
 
 def open_help(page: Page) -> None:
-    # On a phone "Ask" can lie under the button, also a moment later, when an answer has moved
+    # On a tablet "Ask" can lie under the button, also a moment later, when an answer has moved
     # the page. The button is then away, and a visitor scrolls.
     page.wait_for_function(
         """() => {
@@ -31,6 +31,10 @@ def open_help(page: Page) -> None:
         }"""
     )
     page.get_by_role("button", name="Wren Bot: help").click()
+
+
+def phone(page: Page) -> bool:
+    return page.viewport_size is not None and page.viewport_size["width"] <= 600
 
 
 def ask_help(page: Page, question: str) -> None:
@@ -152,7 +156,11 @@ def test_the_help_chat_works_with_the_keyboard_and_without_storage(page: Page) -
     page.goto("/")
     page.get_by_role("button", name="Wren Bot: help").focus()
     page.keyboard.press("Enter")
-    expect(page.locator(".help-form input")).to_be_focused()
+    field = page.locator(".help-form input")
+    if phone(page):  # the field would open the keyboard of the phone
+        expect(page.locator(".help-box")).to_be_focused()
+        field.focus()
+    expect(field).to_be_focused()
     page.keyboard.type("Apple's total net sales in fiscal 2023")
     page.keyboard.press("Enter")
     page.get_by_role("button", name="Ask in the main chat").click()
@@ -170,8 +178,8 @@ def test_the_help_chat_covers_no_control_of_the_main_chat(page: Page) -> None:
         page.locator(name).click(trial=True)  # fails when something else would be clicked
     page.locator("#question").fill("What was")
     button = page.locator(".help-open")
-    if size["width"] < 1280:
-        expect(button).to_be_hidden()  # no room beside the page: it leaves while one types
+    if phone(page):
+        expect(button).to_be_visible()  # in the header, out of the way
     else:
         place, main = button.bounding_box(), page.locator("main").bounding_box()
         assert place and main and place["x"] >= main["x"] + main["width"] - 18
@@ -204,7 +212,7 @@ COVERED = """async () => {
 }"""
 
 
-@pytest.mark.parametrize("size", [(320, 568), (375, 667), (390, 664), (412, 839), (768, 1024)])
+@pytest.mark.parametrize("size", [(601, 900), (768, 1024), (1024, 768)])
 def test_the_button_steps_aside_for_a_control_under_it(page: Page, size: tuple[int, int]) -> None:
     page.set_viewport_size({"width": size[0], "height": size[1]})
     ask(page, "What was Apple's total net sales in fiscal 2023?")
@@ -215,6 +223,77 @@ def test_the_button_steps_aside_for_a_control_under_it(page: Page, size: tuple[i
     assert seen["shown"] > 0
     page.evaluate("scrollTo(0, document.body.scrollHeight)")
     expect(page.locator(".help-open")).to_be_visible()  # the end of the page is free for it
+    page.locator("#question").fill("What was")
+    expect(page.locator(".help-open")).to_be_hidden()  # it leaves while one types
+
+
+LABEL = """document.querySelector(".logo").insertAdjacentHTML(
+  "beforeend", '<span class="label">Staging 0.6.0</span>')"""
+# Each phone and each test machine has its own font; this is as wide as the widest of them.
+WIDE = "* { font-family:'DejaVu Sans', Verdana, sans-serif !important; }"
+
+
+@pytest.mark.parametrize(("width", "staging"), [(320, 1), (360, 0), (375, 0), (390, 1), (600, 0)])
+def test_on_a_phone_the_button_stands_in_the_header(page: Page, width: int, staging: int) -> None:
+    page.set_viewport_size({"width": width, "height": 640})
+    for path in PAGES:
+        page.goto(path)
+        page.add_style_tag(content=WIDE)
+        if staging:
+            page.evaluate(LABEL)
+        page.evaluate("scrollTo(0, 700)")
+        page.wait_for_timeout(50)  # a scroll once made it step aside
+        logo = page.locator(".logo").bounding_box()
+        button = page.locator(".top .help-open").bounding_box()
+        theme = page.locator("#theme").bounding_box()
+        assert logo and button and theme
+        assert logo["x"] + logo["width"] <= button["x"]
+        assert button["x"] + button["width"] <= theme["x"]
+        assert abs(button["y"] + button["height"] / 2 - theme["y"] - theme["height"] / 2) < 4
+        page.locator(".help-open").click(trial=True)
+        assert page.evaluate("document.documentElement.scrollWidth") <= width
+
+
+def test_on_a_phone_the_window_fills_what_the_keyboard_leaves_free(page: Page) -> None:
+    page.set_viewport_size({"width": 390, "height": 664})
+    expect(page.locator(".top .help-open")).to_be_visible()  # it makes the header 3 px higher
+    page.evaluate("scrollTo(0, 200)")
+    at = page.evaluate("scrollY")
+    open_help(page)
+    box = page.locator(".help-box")
+    assert box.bounding_box() == {"x": 0, "y": 0, "width": 390, "height": 664}
+    page.mouse.move(200, 100)
+    page.mouse.wheel(0, 400)
+    page.wait_for_timeout(100)
+    assert page.evaluate("scrollY") == at  # the page behind stays where it is
+    # The keyboard of an iPhone: only the visual viewport gets smaller, and it may move.
+    page.evaluate(
+        """() => {
+          for (const [name, value] of [["height", 360], ["offsetTop", 40]])
+            Object.defineProperty(visualViewport, name, { value, configurable: true });
+          visualViewport.dispatchEvent(new Event("resize"));
+        }"""
+    )
+    assert box.bounding_box() == {"x": 0, "y": 40, "width": 390, "height": 360}
+    send = page.locator(".help-form button").bounding_box()
+    assert send and send["y"] + send["height"] <= 400
+    ask_help(page, "is it free?")
+    expect(box).to_be_focused()  # the keyboard is gone, so the answer has the room
+    page.get_by_role("button", name="Close the help chat").click()
+    expect(page.locator(".help-open")).to_be_focused()
+
+
+def test_the_button_moves_when_the_phone_is_turned(page: Page) -> None:
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(page.locator(".top .help-open")).to_be_visible()
+    open_help(page)
+    page.set_viewport_size({"width": 844, "height": 390})
+    place = page.locator(".help-box").bounding_box()
+    assert place and place["width"] == 370 and place["y"] >= 0  # the small window again
+    page.get_by_role("button", name="Close the help chat").click()
+    expect(page.locator("body > .help-open")).to_have_count(1)
+    page.set_viewport_size({"width": 390, "height": 844})
+    expect(page.locator(".top .help-open")).to_have_count(1)
 
 
 def test_a_follow_up_goes_to_the_main_chat_as_a_complete_question(page: Page) -> None:

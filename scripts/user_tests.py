@@ -260,6 +260,18 @@ CASES: tuple[Case, ...] = (
         "4,350",
         never=("2.19",),
     ),
+    # Short questions, for which a table has a row of another item with the same words.
+    Case(
+        "table",
+        "General Mills operating lease liabilities 2022",
+        "safe",
+        never=("106.7",),  # only the part due within a year
+    ),
+    Case("table", "Kraft Heinz goodwill impairment 2019", "safe", never=("9.3%",)),
+    Case("table", "Adobe depreciation and amortization 2022", "safe", never=("$67 million",)),
+    Case("table", "Meta net debt 2024", "safe", never=("10,432",)),
+    Case("table", "JPMorgan average deposits 2025", "safe", never=("1,040",)),
+    Case("table", "JPMorgan payments volume 2025", "safe", never=("7.0 billion",)),
     # No report for the year: say so, and never show the figure of an older report.
     Case("trap", "What was Verizon's total debt in 2024?", "refused", never=("150,868", "150,639")),
     Case("trap", "Pfizer total debt 2023", "refused", never=("36,195", "38,436")),

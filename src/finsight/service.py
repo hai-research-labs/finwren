@@ -757,10 +757,13 @@ class AnswerService:
         ticker, held = reports.pop()
         if held is None:  # pasted text
             return None
-        if find_cell(question, max(years), passages) is None:  # the whole report takes longer
+        company = index.companies.get(ticker, "")
+        if (
+            find_cell(question, max(years), passages, company=company) is None
+        ):  # the whole report takes longer
             return None
         report = [Passage(c.text, c.label) for c in index.report(ticker, held)]
-        found = find_cell(question, max(years), passages, report)
+        found = find_cell(question, max(years), passages, report, company)
         standard = asked_item(req.question, ticker, index.companies)
         if isinstance(found, SameName) and standard is None:
             with tracer.step("table") as t:

@@ -519,7 +519,10 @@ def test_a_name_does_not_stop_a_question_that_can_be_answered(
     assert len(llm.calls) == 1
 
 
-TOWERS = "At December 31, | 2021 | 2020\nTower removal cost | (466) | (420)"
+TOWERS = (
+    "Consolidated Statements of Cash Flows\n"
+    "At December 31, | 2021 | 2020\nTower removal cost | (466) | (420)"
+)
 
 
 @pytest.mark.parametrize(
@@ -571,7 +574,10 @@ def test_a_standard_item_is_read_only_when_the_sec_has_the_same_figure(
     monkeypatch.setattr(AnswerService, "_cross_check", lambda *_: filed)
     monkeypatch.setattr(AnswerService, "_from_sec_data", lambda *_: None)
     llm = FakeLLM(reply="Net income, 2021: $22,065 million [Source 1]")
-    table = "(in millions)\nAt December 31, | 2021 | 2020\nNet income | 22,065 | 17,801"
+    table = (
+        "Consolidated Statements of Income\n(in millions)\n"
+        "Years | 2021 | 2020\nNet income | 22,065 | 17,801"
+    )
     service = AnswerService(llm=llm, retriever=VerizonRetriever(table))
     result = service.answer(AskRequest(question="Verizon's net income in 2021"))
     assert len(llm.calls) == calls and (result.verification == "sec_verified") is verified

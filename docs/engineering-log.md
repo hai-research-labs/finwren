@@ -9,6 +9,67 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Short questions got the row of another item
+
+**Found.** By an audit of the table reader on staging, before the release: 3,230 short questions, such as "Meta net debt 2024", asked of the reader
+alone. Of 144 figures about 20 were another item. The 196 and 60 development questions had not shown it, because they copy names of rows.
+**Symptoms.** On staging, all without the model:
+
+| Question | Shown | What it is |
+|---|---|---|
+| Meta net debt 2024 | 10,432 million | cash received from new debt |
+| General Mills operating lease liabilities 2022 | $106.7 million | only the part due within a year |
+| Kraft Heinz goodwill impairment 2019 | 9.3% | a line of the table of tax rates |
+| JPMorgan average deposits 2025 | $1,040.8 billion | one segment |
+| JPMorgan payments volume 2025 | 7.0 billion | trillions |
+
+Release 0.5.10 answered the second correctly and declined the others, so this would have made the site worse.
+**Cause.** A question shorter than the name of a row took the shortest row that holds its words, whatever the row says besides. All tables of a report
+counted alike, although the notes have tables on taxes, plans and subsidiaries with the same names.
+**Change.** The reader stays silent, and the model answers as before, in these cases:
+- *Longer names.* The row says more than the question, except for words that change nothing ("company", "cash", "declared") and the company's name.
+- *Notes.* The row stands in the notes to the financial statements. The discussion and the consolidated statements are still read.
+- *Another figure.* A consolidated statement has another figure under a longer form of the name.
+- *Changes.* The row stands under "Changes in operating assets and liabilities" and the question does not ask for a change.
+- *Shares and signs.* The cell is a percentage and the question asks for no rate, or interest income stands there as a deduction.
+- *Units.* A row in trillions gets no other unit, and a number of days gets none.
+
+**Effect.** Worked out from the saved search results and model answers, not a new run of the whole app: management discussion 179 of 196 right
+(183 before this change, 143 without the reader), everyday words 33 of 60 (37, 23), wrong answers shown 6 and 7 as before. Of the 77 other
+questions 67 are read correctly, none wrongly. The questions of the audit that could be repeated give no figure by code any more. A list of about
+60 short questions on the reports of 115 companies was read through, and no wrong row was seen in the last one.
+**Limits.** Fewer questions are answered at once. The words that change nothing were chosen by reading these reports. In the cases above the model
+decides, and it can be wrong too; its answers pass the same checks as before.
+**Tests.** `test_a_longer_name_is_the_item_only_when_the_rest_says_nothing`, `test_a_table_of_the_notes_is_left_to_the_model`,
+`test_another_figure_in_the_statement_leaves_a_doubt`, `test_a_share_is_given_only_to_a_question_that_asks_for_one`,
+`test_how_much_an_item_changed_is_not_the_item`, `test_interest_income_as_a_deduction_is_not_read_as_a_loss`; the visitor tests of the group "table".
+
+## 2026-12-31 · The table reader changes nothing on FinanceBench
+
+**Measured** with the released model on a laptop and Qdrant, as on the site: 20 of 51 number questions right (run `rag-table-reader`), and all 112
+answers have the same text as before the table reader (run `rag-search-rows`).
+**Cause.** Most of the 51 ask for a calculation. The others name the row inside a long instruction ("Base your judgments on the information provided
+primarily in the balance sheet"), where the reader is not certain which row is meant, so the model answers. "What was Netflix's total current
+liabilities in fiscal 2017?" is read by code; the same question as FinanceBench words it is not.
+**Limits.** The gain of the table reader is measured only on short questions. Leaving such instructions out before the row is looked for is a possible
+next step.
+
+## 2026-12-31 · The help chat was awkward on a phone
+
+**Found.** By the owner, on a phone.
+**Symptoms.** The bird at the bottom right lay on the text and on the example questions, and vanished and came back while the page scrolled. Its window
+was a small box over the page. Opening it put the cursor in the field, so the keyboard came up and hid half of the window. An iPhone does not make
+the page smaller for the keyboard, so the field itself could lie behind it.
+**Cause.** The phone got the layout of a laptop. A phone has no free corner beside the text.
+**Change.** Up to a width of 600 px the button stands in the header, between the logo and the theme, where it covers nothing and is always visible.
+The window fills the part of the screen that the keyboard leaves free (`visualViewport`), and the page behind it does not scroll. The keyboard opens
+only when the visitor taps the field, and closes after sending. The starter questions are full-width buttons. Tablets and laptops stay as they were.
+**Afterwards.** The browser tests on GitHub failed at 390 px with the label of staging ("Staging 0.6.0"): their font is wider, so the header needed one
+line more. The label now stands under the logo on a phone, and the test uses a wide font on every machine.
+**Limits.** The keyboard is simulated in the test; it was not tried on a real iPhone or Android phone here.
+**Tests.** `test_on_a_phone_the_button_stands_in_the_header`, `test_on_a_phone_the_window_fills_what_the_keyboard_leaves_free`,
+`test_the_button_moves_when_the_phone_is_turned`.
+
 ## 2026-12-31 · Figures that happened to add up were taken for a total
 
 **How it was found.** An outside review of `rag/table_cell.py` named two risks: a total was recognized by its sum alone, and two figures were
@@ -49,7 +110,7 @@ one after the other, and its "Next" list still announced the help chat, which ex
 **Change.** The timeline is grouped by phase and only the current one is open. A table gives the results of each measured release, with the
 change and the reason, also where a score fell. The steps on wording, row names, the table reader and the help chat are added.
 **Which run belongs to which release.** FinanceBench: `rag-xbrl` (0.5.0), `rag-xbrl-label` (0.5.1), `rag-search-v3` (0.5.3), `rag-qdrant-fixed`
-(0.5.8), `rag-release-0510`, `rag-search-rows` (next). Development questions: `a1-baseline` (0.5.6), `a1-headings-before` (0.5.7, with the fix of
+(0.5.8), `rag-release-0510`, `rag-table-reader` (next). Development questions: `a1-baseline` (0.5.6), `a1-headings-before` (0.5.7, with the fix of
 issue #132), `a1-part-figures` (0.5.8, before its last corrections), `a1-release-0510`, `a1-table-reader` (next). 0.4.0 is the first run of the
 fine-tuned model with the search.
 **Limits.** Early releases have no full measurement. The development questions are read to find faults, so their score flatters the changes.

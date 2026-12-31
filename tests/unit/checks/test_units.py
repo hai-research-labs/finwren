@@ -237,6 +237,9 @@ SALES = "(In millions)\n2025 | 2024"
             "(In thousands)\n2025 | 2024\nShares repurchased | 2,193 | 9",
             "2,193 thousand",
         ),
+        ("Days sales outstanding", "45", "(in millions)\n2025 | 2024\nDays | 45 | 44", "45"),
+        # The heading is about the rows beside it.
+        ("Payments volume (in trillions)", "7.0", "(in billions)\n2025 | 2024\nx | 7 | 6", None),
         # Walmart: only its dollars and square feet are in millions.
         (
             "Retail unit counts",
