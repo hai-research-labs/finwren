@@ -109,6 +109,9 @@ def ask(question: str, edgar: type[Sec] = Sec, **chosen: Any) -> AskResponse:
          "Yes. Total revenue rose from $500 million in fiscal 2021 to $550"),
         ("Is Nike's revenue up from 2020?", "Yes. Total revenue rose from $400"),
         ("Is Nike's revenue down compared to FY21?", "No. Total revenue rose from $500"),
+        ("Has Nike's revenue grown since FY2020?", "Yes. Total revenue rose from $400"),
+        ("Is Nike's revenue higher than FY2021?", "Yes. Total revenue rose from $500"),
+        ("Is Nike's revenue up vs FY 2021?", "Yes. Total revenue rose from $500"),
         ("Is Nike's revenue up versus 2021?", "Yes. Total revenue rose from $500"),
         ("Did Nike's revenue grow from 2021 to now?", "Yes. Total revenue rose from $500"),
         ("How has Nike's revenue changed since 2021?", "Total revenue rose from $500"),
@@ -126,6 +129,7 @@ def ask(question: str, edgar: type[Sec] = Sec, **chosen: Any) -> AskResponse:
         ("Does Nike have positive working capital based on FY2022 data?",
          "No. Net working capital was negative in fiscal 2022: -$10 million."),
         ("Was Nike's free cash flow negative in 2022?", "Yes. Free cash flow was negative"),
+        ("Does Nike have positive working capital based on 2022 data?", "No. Net working capital"),
         ("Does Nike have a healthy liquidity profile based on its current ratio for 2021?",
          "Yes, by the usual mark of 1. Current ratio was 1.25 in fiscal 2021. At or above 1"),
         ("Does Nike have a reasonably healthy liquidity profile based on its quick ratio for FY22?",
@@ -177,6 +181,13 @@ def test_the_answer_comes_from_the_filed_figures(question: str, said: str | None
         "Did Nike's revenue grow in 2021 and 2022?",
         "How has Nike's revenue changed in 2021 and 2022?",
         "Did Nike's revenue grow after 2021?",
+        "Did Nike's revenue grow before FY2022?",
+        "Did Nike's revenue grow over FY2022?",
+        "Has Nike's revenue fallen since 2021 and 2022?",
+        "Has Nike's revenue grown since at least 2021?",
+        "Has Nike's revenue grown since the start of 2021?",
+        "Has Nike's revenue grown since early 2021?",
+        "Has Nike's revenue grown since '21?",
         "Did Nike's revenue grow by 2022?",
         "Did Nike's revenue grow over 2022?",
         "Has Nike's revenue grown since 2023?",  # the last one filed
@@ -196,6 +207,24 @@ def test_the_answer_comes_from_the_filed_figures(question: str, said: str | None
 )
 def test_what_figures_do_not_settle_gets_no_verdict(question: str) -> None:
     assert ask(question).verdict is None
+
+
+YEAR_FORMS = ("2021", "FY2021", "FY 2021", "FY21", "fy2021", "fiscal 2021", "fiscal year 2021")
+
+
+@pytest.mark.parametrize(
+    ("words", "ends"),
+    [(w, "fiscal 2023") for w in ("since", "than", "than in", "from", "vs", "versus", "against",
+                                  "compared to", "relative to", "since the end of")]
+    + [(w, "fiscal 2020") for w in ("in", "for", "as of", "at the end of", "during")]
+    + [(w, "") for w in ("before", "after", "by", "until", "till", "through", "over", "on", "to",
+                         "prior to", "as in", "since around", "since mid", "starting in")],
+)  # fmt: skip
+def test_every_way_to_write_the_year_is_read_alike(words: str, ends: str) -> None:
+    """2021 to the last year filed, 2020 to 2021, or no verdict."""
+    for year in YEAR_FORMS:
+        said = ask(f"Is Nike's revenue up {words} {year}?").verdict or ""
+        assert (ends in said and "fiscal 2021" in said) if ends else not said, year
 
 
 def test_without_a_year_the_last_filed_one_is_meant() -> None:

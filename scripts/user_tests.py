@@ -176,6 +176,9 @@ CASES: tuple[Case, ...] = (
         "No. Total revenue fell from $101,127",
         never=("94,005",),
     ),
+    Case(
+        "judgment", "is boeing revenue up since FY2018", "verified", "No. Total", never=("94,005",)
+    ),
     Case("judgment", "Was Costco less profitable in 2021?", "safe", never=("Less net income",)),
     Case("judgment", "Did Apple's iPhone revenue grow in 2026?", "safe", never=("478,834",)),
     Case("judgment", "Did Nike's adjusted revenue grow in 2022?", "safe", never=("Yes. Total",)),

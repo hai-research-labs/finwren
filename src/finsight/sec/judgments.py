@@ -64,11 +64,21 @@ _START = re.compile(
 )
 # With these a year is neither the year asked about nor where a comparison starts.
 _ELSEWHERE = re.compile(
-    r"\b(?:before|after|until|till|through|by|past|beyond|prior to|up to)"
+    r"\b(?:before|after|until|till|through|by|as in|past|beyond|prior to|up to)"
     r" (?:(?:the|end|of|fiscal|year|fy) )*(?:19|20)\d{2}\b",
     _FLAGS,
 )
-_OVER = re.compile(r"\b(?:over|on) (?:(?:the|fiscal|year|fy) )*(?:19|20)\d{2}\b", _FLAGS)
+_FY = re.compile(r"\bfy\s?(?=(?:19|20)\d{2}\b)", _FLAGS)
+# A word of comparison that stands by neither a year nor "the year before": "since at least 2018".
+_LEFT_OPEN = re.compile(
+    r"\b(?:since|than|versus|vs\.?|against|relative to|compared? (?:to|with))(?!\w)"
+    r"(?! (?:the |its )?(?:prior|previous|last|preceding|year before)\b)",
+    _FLAGS,
+)
+_EACH = re.compile(
+    r"\b(?:19|20)\d{2} ?(?:,|&|and|or)(?: (?:in|or|and|fiscal))* ?(?:19|20)\d{2}", _FLAGS
+)
+_OVER = re.compile(r"\b(?:over|(?<!based )on) (?:(?:the|fiscal|year|fy) )*(?:19|20)\d{2}\b", _FLAGS)
 _NOW = re.compile(r"\b(?:(?:to|until|till|through|up to|as of) )?(?:now|today|to date)\b", _FLAGS)
 # "Less profitable" compares with a year that is not named, and "less" alone is read as a minus.
 _MORE_OR_LESS = re.compile(r"\b(?:more|less|most|least|fewer|minus|as profitable)\b", _FLAGS)
@@ -172,10 +182,15 @@ def _measure(item: str, year: int, ticker: str, companies: Mapping[str, str]) ->
     return _Measure(found.label, found.unit, found.decimals, found.formulas[0][1])
 
 
+def _plain(question: str) -> str:
+    """The question with every year as four digits alone: "since FY2018" is "since 2018"."""
+    return _FY.sub("", in_full(question.replace("\u2019", "'")))
+
+
 def starts_at(question: str) -> int | None:
     """The one year of a question that a comparison with the last filed year starts from:
     2018 in "Has Boeing's revenue grown since 2018?"."""
-    text = in_full(question)
+    text = _plain(question)
     m = _START.search(text)
     return int(m["year"] or m["year2"]) if m and len(years_in(text)) == 1 else None
 
@@ -185,7 +200,7 @@ def judge(
 ) -> Judgment | None:
     """The judgment a question asks for, or None if any of its words is not understood.
     `latest`: the year meant when the question names none, or only where it starts."""
-    text = _CAVEAT.sub("", in_full(question.replace("\u2019", "'"))).strip()
+    text = _CAVEAT.sub("", _plain(question)).strip()
     if m := _LARGEST.match(text):
         return _largest(m["rest"], ticker, companies, latest)
     start = starts_at(text)
@@ -207,7 +222,7 @@ def judge(
     named = sorted(several[0] if several else years_in(text))
     if not named and latest is None:
         return None
-    unsure = elsewhere or _OVER.search(text) or _NOW.search(text)
+    unsure = elsewhere or any(p.search(text) for p in (_OVER, _NOW, _LEFT_OPEN))
     if start is None and len(named) == 1 and unsure:
         return None
     last = latest if start or not named else named[-1]
@@ -220,6 +235,7 @@ def judge(
         if len(named) > 1 and not is_a_range(text):
             # "in 2021 and 2022" asks about each year, not about the way from one to the other.
             compared = any(p.search(text) for p in (_COMPARED, _START, _OVER))
+            compared = compared and not _EACH.search(text)
             if elsewhere or len(named) > 2 or not (compared or (changed and changed["item2"])):
                 return None
         if named[2:] and last - named[0] != len(named) - 1:
