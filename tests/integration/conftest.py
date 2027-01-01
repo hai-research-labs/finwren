@@ -70,6 +70,15 @@ PASSAGES = [
         )
     ),
     Chunk(
+        "b9",
+        "BA",
+        "BOEING CO",
+        2022,
+        "Item 7. MD&A",
+        "Commercial Airplanes\nTotal revenue increased 33% in 2022 due to higher deliveries.\n"
+        "Boeing\nTotal revenue increased by $4,322 million, or 7%, due to higher deliveries.",
+    ),
+    Chunk(
         "o1",
         "ORLY",
         "O REILLY AUTOMOTIVE INC",

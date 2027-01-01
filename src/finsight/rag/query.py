@@ -133,6 +133,9 @@ _EVERYDAY: tuple[tuple[str, str, str], ...] = (
 # revenue fall?". "How much" asks for the figure all the same.
 _REASON = re.compile(
     r"\bwhy\b|\bhow come\b|\breasons? (?:for|behind)\b|\bwhat (?:is|was|were|are) behind\b"
+    r"|\b(?:what|which) (?:is|was|were|are) (?:the )?(?:\w+ ){0,2}?(?:causes?|drivers?)\b"
+    r"|\bwhat (?:is|was|were|are) (?:driving|causing|hurting|lifting)\b"
+    r"|\bwhat (?:impacted|affected|influenced|accounts? for|accounted for)\b"
     r"|\b(?:what|which) (?:factors\b|(?:\w+ )?(?:drove|drives?|caused?|causes|led|pushed|hurt"
     r"|helped|explains?|explained|lifted|raised|lowered|reduced|improved|boosted|contributed"
     r"|made(?! up))\b)"
@@ -146,6 +149,21 @@ _THINGS = (
     r"(?:products?|services|(?-i:brands?)|companies|competitors?|customers?|suppliers?|markets|risks?"
     r"|risk factors|lawsuits?|legal proceedings|raw materials|factories|plants|chains|areas"
     r"|acquisitions|operations|industry|countries|geographies)"
+)
+# A ranking, although "contributed" and "made" stand in it.
+_RANKING = re.compile(
+    r"\b(?:what|which) \w+ (?:contributed|made|brought|raised)(?: in)? (?:the )?"
+    r"(?:most|least|largest|highest|lowest|biggest|smallest)\b",
+    re.IGNORECASE,
+)
+# An amount, although "customers", "raw materials" or "plants" stand in it.
+_AMOUNT = re.compile(
+    r"\b(?:average|number of|spen[dt]|spending)\b|\bplants?,? and equipment\b", re.IGNORECASE
+)
+# The accounting rule, not the amount: "How does Costco recognize revenue?".
+_RULE = re.compile(
+    r"\bhow (?:does|do|is|are)\b.*\b(?:recogni[sz]ed?|account(?:ed)? for|measured?|valued?)\b",
+    re.IGNORECASE,
 )
 _DESCRIPTION = re.compile(
     r"^(?:who|where|describe|explain|summari[sz]e|discuss)\b|\bwho\b.*\bcompetes?\b"
@@ -174,10 +192,13 @@ def asks_for_words(question: str) -> InWords | None:
     main = _CONDITION.sub(" ", question).strip()
     if _HOW_MUCH.search(main):
         return None
-    if _REASON.search(main):
+    if _RULE.search(main):
+        return "description"
+    if _REASON.search(main) and not _RANKING.search(main):
         return "reason"
     named = _NOT_AN_ITEM.sub(" ", main)
-    return "description" if _DESCRIPTION.search(main) and not wants_figures(named) else None
+    figure = wants_figures(named) or _AMOUNT.search(main) or _RANKING.search(main)
+    return "description" if _DESCRIPTION.search(main) and not figure else None
 
 
 def expand_keywords(question: str) -> str:

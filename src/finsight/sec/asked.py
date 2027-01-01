@@ -205,6 +205,50 @@ def nearest_item(question: str, ticker: str, companies: Mapping[str, str]) -> st
     return None
 
 
+# Words of a question for a reason that do not say what it is about.
+_REASON_TEXT = """
+    why come reason reasons behind explain describe discuss drove drive drives driving driver
+    drivers main primary key biggest major factor factors cause caused causes led lead leading
+    made make hurt helped help improved improve boosted lifted raised lowered reduced pushed
+    contributed contribute explains explained accounts accounted impacted affected
+    influenced change changed changes increase increased decrease decreased fall fell falling drop
+    dropped decline declined grow grew growing growth rise rose rising shrink shrank up down go
+    went so much higher lower less more compared versus vs than previous prior last before because
+    or this that
+"""
+_REASON_WORDS = frozenset(_REASON_TEXT.split())
+_MONEY_MADE = re.compile(
+    r"\b(?:lose|lost|losing|make|made|earn|earned) (?:less |more )?money\b", re.I
+)
+
+
+_OF_THE_WHOLE = frozenset({"company's", "consolidated", "worldwide"})
+_LAST_DAY = re.compile(
+    r"\b(?:jan|febr)uary|march|april|may|june|july|august|(?:septem|octo|novem|decem)ber"
+    r"(?= \d)|(?<=[a-z]) \d{1,2}(?=,)",
+    re.IGNORECASE,
+)  # "for the year ended December 31, 2022"
+
+
+def item_explained(question: str, ticker: str, companies: Mapping[str, str]) -> str | None:
+    """The reported item of the whole company whose change a question wants explained:
+    "operating_income" for "Why did PepsiCo's operating profit change in 2022?". None for a part
+    of the company ("Why did Ecolab's specialty sales grow?") and for anything uncertain."""
+    if part_or_adjusted(question) or (
+        ticker in companies and names_a_part(question, ticker, companies[ticker])
+    ):
+        return None
+    words = words_left(_MONEY_MADE.sub("net income", question), ticker, companies)
+    return _item([w for w in words if w not in _REASON_WORDS])
+
+
+def item_said(subject: str, ticker: str, companies: Mapping[str, str]) -> str | None:
+    """The reported item of the whole company that is the subject of a sentence, with nothing
+    beside it that could limit it: "revenue" for "Boeing's total revenue in 2022"."""
+    words = words_left(_LAST_DAY.sub(" ", subject), ticker, companies)
+    return _item([w for w in words if w not in _OF_THE_WHOLE])
+
+
 def words_left(question: str, ticker: str, companies: Mapping[str, str]) -> list[str]:
     """The words that say what is asked: without the company, years and filler words."""
     question = _COMPANY_SALES.sub(_ONE_WORD, question)

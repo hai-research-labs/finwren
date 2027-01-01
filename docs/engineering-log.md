@@ -9,6 +9,21 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · An explanation gave the figure of one division for the company
+
+**Found by.** The audit of the explanations on staging (pull request 176): 4 of 14 explanations that were shown were wrong. Eighteen more questions for a reason found two others.
+**Symptom.** "Why did PepsiCo's operating profit change in 2022?" was answered with "Operating profit increased 122%". That is the division North America beverages; the company's profit rose by 3%. The same happened for Boeing, 3M, Verizon and Johnson & Johnson.
+**Cause.** The sentence stands in the report word for word, in the section on one division, and the passage does not repeat which one. All checks compared the answer with the passage. The comparison with SEC data read labelled figures only ("Net income, fiscal 2022: ..."), not sentences. The 71 questions of `docs/explanation-questions.tsv` gave the model the right passage, so they could not show it.
+**Change.** `sec/explanation_check.py` reads what a sentence says about the item asked for (amount, change in dollars, percent or points, rise or fall) and compares it with the company's filed figures. If one differs, the answer is not shown, and the filed figures of both years are given instead. It compares only questions about a total of the whole company, and only sentences whose subject is that total and nothing else.
+**Also changed.**
+- "Higher revenues at Commercial Airplanes and Defense, Space & Security, partially offset by lower revenues at BDS": the model had written out "BGS" wrongly. An answer that names one part for the rise and for the fall is not shown.
+- An answer to "why" that gives the change without a reason says so.
+- "What was the main driver of ...", "What impacted ..." and "How does Costco recognize revenue?" are answered in words now; "Which segment contributed the most revenue" and "What were average daily customers" as figures.
+- "[Source 1, 2, and 3]" and "[Source 1-3]" are read as three sources.
+**Measured.** All 6 wrong answers collected from staging are stopped; the 3 right ones that give a total (Microsoft, American Express, Corning) are still shown. In the 42 development reports, 165 statements that the companies themselves make about their totals were compared and none was rejected. The first version rejected 30 of 191, and the rules were corrected on them, so this number is not independent. Of the 284 saved answers to the 71 questions, one is stopped, and it is wrong.
+**Limits.** Reasons cannot be compared with SEC data: an answer without figures can still give the reasons of one division ("Why did Nike's revenue grow in fiscal 2023?"). Net sales beside a larger total revenue (Costco) are not compared. The search still brings the passage of a division first, so these questions are now mostly declined, not answered better.
+**Tests.** `tests/unit/sec/test_explanation_check.py`, `test_an_explanation_about_one_division_is_not_shown_for_the_company`, and seven questions in `scripts/user_tests.py`.
+
 ## 2027-01-01 · One Design page in place of Architecture and Development
 
 **Found by.** The owner, reading the site: the two pages had grown with each release to about 15 and 12 screens, and a new reader met the whole system at once.

@@ -74,6 +74,11 @@ def test_a_line_item_brings_the_title_of_its_statement() -> None:
         "What were the reasons for the higher tax rate?",
         "Explain the decrease in inventories.",
         "How come Costco's sales rose?",
+        "What was the cause of Boeing's loss in 2022?",
+        "What was the main driver of Costco's net sales growth in 2021?",
+        "What is driving Nike's margin?",
+        "What impacted Pfizer's revenue in 2021?",
+        "What accounts for the fall in 3M's sales?",
     ],
 )
 def test_a_reason_is_searched_in_the_words_of_an_explanation(question: str) -> None:
@@ -92,6 +97,8 @@ def test_a_reason_is_searched_in_the_words_of_an_explanation(question: str) -> N
         "Which brands does Nike have?",
         "Describe Apple's supply chain",
         "Where does Costco buy its goods?",
+        "How does Costco recognize revenue?",
+        "How is inventory valued at Nike?",
     ],
 )
 def test_a_description_is_searched_as_it_is_asked(question: str) -> None:
@@ -110,6 +117,11 @@ def test_a_description_is_searched_as_it_is_asked(question: str) -> None:
         "YUM Brands' capital expenditure 2025",
         "What is the revenue of the services segment?",
         "What are Nike's sales of products in 2023?",
+        "Which segment contributed the most revenue in 2024?",
+        "Which region made the most sales in 2023?",
+        "What were average daily customers in 2024?",
+        "What was spent on raw materials in 2024?",
+        "What is property, plants and equipment for 2024?",
         "What is 3M's quick ratio? If it is not a useful metric, state that and explain why.",
     ],
 )

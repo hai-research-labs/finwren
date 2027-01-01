@@ -283,13 +283,23 @@ def check_input(question: str, context: str | None = None, check_topic: bool = T
 _CITATION = re.compile(r"\[Source (\d+)\]")
 
 
-_SEVERAL = re.compile(r"\[Sources? \d+(?:\s*(?:,|;|&|and)+\s*(?:Sources? )?\d+)+\]")
+_SEVERAL = re.compile(
+    r"\[Sources? \d+(?:(?:\s*(?:,|;|&|\band\b|-|\u2013|\bto\b))+\s*(?:Sources? )?\d+)+\]"
+)
+_RANGE = re.compile(r"(\d+)\s*(?:-|\u2013|to)\s*(?:Sources? )?(\d+)")
 
 
 def cite_one_by_one(answer: str) -> str:
-    """ "[Source 1, Source 4]" and "[Sources 1 and 4]" are "[Source 1] [Source 4]"."""
+    """ "[Source 1, Source 4]", "[Sources 1 and 4]" and "[Source 1-3]" are "[Source 1] [Source 4]"
+    and "[Source 1] [Source 2] [Source 3]"."""
+
+    def in_full(m: re.Match[str]) -> str:
+        first, last = int(m[1]), int(m[2])
+        return ", ".join(map(str, range(first, last + 1))) if first < last < first + 10 else m[0]
+
     return _SEVERAL.sub(
-        lambda m: " ".join(f"[Source {n}]" for n in re.findall(r"\d+", m[0])), answer
+        lambda m: " ".join(f"[Source {n}]" for n in re.findall(r"\d+", _RANGE.sub(in_full, m[0]))),
+        answer,
     )
 
 
