@@ -9,6 +9,16 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · "In U.S. dollars" was read as the name of a division
+
+**Found by.** The user tests of 0.8.1 on a laptop with a graphics card. The same test had passed in every run before.
+**Symptom.** "Why did 3M's sales fall in 2022?" was answered with "3M's total sales fell by 3.9% in U.S. dollars". That is the consumer division; the company's sales fell by 3.2%.
+**Cause.** The model worded its answer in a new way. The comparison with SEC data leaves out a sentence that names a part of the company after the figure ("fell 3.9% in Consumer"), and took "in U.S. dollars" for such a name. "On a U.S. dollar basis", the wording until then, was known.
+**Change.** "In U.S. dollars", "in dollar terms", "in reported terms" and similar words name no part (`_OF_A_PART` in `sec/explanation_check.py`).
+**Measured.** Of 284 saved answers to the questions of `docs/explanation-questions.tsv`, none more is stopped.
+**Limits.** The list of such words is written by hand, so another new wording can pass again.
+**Tests.** New cases in `test_the_figure_of_a_part_is_not_the_one_of_the_company`, `test_what_is_right_agrees` and `test_what_is_not_about_the_company_is_left_alone`; the question above in `scripts/user_tests.py`.
+
 ## 2027-01-01 · The reasons of one division were given for the whole company
 
 **Found by.** The audit of pull request 178 (issue #180), and a user test that passed although it should not have.

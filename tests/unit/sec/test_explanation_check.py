@@ -52,6 +52,13 @@ BOEING = ("BA", "BOEING CO")
             "On an organic basis, total sales decreased by 10.8% in 2022 [Source 4].",
             "(-3.2%)",
         ),
+        (  # "in U.S. dollars" names no part
+            ("MMM", "3M CO"),
+            filed(REVENUE, 35_355, 34_229),
+            "Why did 3M's sales fall in 2022?",
+            "3M's total sales fell by 3.9% in U.S. dollars in 2022 [Source 4].",
+            "(-3.2%)",
+        ),
         (
             ("PEP", "PEPSICO INC"),
             filed(PROFIT, 11_162, 11_512),
@@ -96,6 +103,8 @@ def test_the_figure_of_a_part_is_not_the_one_of_the_company(
         "Revenue for the year ended December 31, 2022, was $66,608 million, compared to $62,286 "
         "million in 2021 [Source 1].",
         "Revenue increased in 2022 [Source 1].",
+        "Revenue increased 7% in dollar terms in 2022 [Source 1].",
+        "Revenue increased 7% in reported terms [Source 1].",
         "Revenue increased 7% to $66.6 billion (or 51.6% of orders) in 2022 [Source 1].",
     ],
 )
@@ -111,6 +120,7 @@ def test_what_is_right_agrees(answer: str) -> None:
         # The sentence names the part, another measure, or what one cause added.
         "Commercial Airplanes revenue increased 33% in 2022 [Source 1].",
         "In the services segment, revenue fell 12% in 2022 [Source 1].",
+        "Revenue increased 33% in U.S. stores in 2022 [Source 1].",
         "Organic revenue fell 2% in 2022 [Source 1].",
         "Revenue increased 2% from higher prices in 2022 [Source 1].",
         "Revenue fell 5% in the fourth quarter of 2022 [Source 1].",

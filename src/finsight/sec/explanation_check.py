@@ -66,7 +66,8 @@ _ANOTHER_MEASURE = re.compile(
 # is named after the figure. Two years in a row stand for two figures ("for 2024 and 2025").
 _OF_A_PART = re.compile(
     r"\b(?:in|for|at|on|within|across)\s+(?!(?:the\s+)?(?:(?:fiscal|full|same|prior|previous|current"
-    r"|last|year|years|period|amount|comparison|total|dollars)\b|an?\b.{0,20}\bbasis\b|[$\d]))"
+    r"|last|year|years|period|amount|comparison|total)\b|(?:U\.?S\.? |US-)?dollars?\b"
+    r"|(?:absolute|reported|nominal) terms\b|an?\b.{0,20}\bbasis\b|[$\d]))"
     r"|\b(?:19|20)\d{2},? and (?:19|20)\d{2}\b",
     re.IGNORECASE,
 )
