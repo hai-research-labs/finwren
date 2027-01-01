@@ -1,9 +1,10 @@
 """The product's name, logo and addresses, in one place.
 
 They are settings (product_name, site_url, repo_url in finsight.config), so a new name or
-address is one change there. The pages write {{head}}, {{product}}, {{logo}}, {{product_id}},
-{{help_name}}, {{help_days}}, {{site_url}}, {{repo_url}} and {{repo}}, and render() fills
-them in when the app starts.
+address is one change there. The pages write {{head}}, {{header}}, {{product}}, {{logo}},
+{{product_id}}, {{assistant_name}}, {{help_name}}, {{help_days}}, {{site_url}}, {{repo_url}}
+and {{repo}}, and the pages of Design also {{subjects}} and {{old_anchors}}; render() and
+site_pages() fill them in when the app starts.
 The pictures are the files of static/brand; a new logo replaces them under the same names
 (docs/brand/README.md). A logo that spells another name than product_name is not shown.
 The Python package, the FINSIGHT_ settings, the container image and the published model
@@ -12,6 +13,7 @@ keep the project's first name, which visitors do not see.
 
 from __future__ import annotations
 
+import json
 import re
 from functools import cache
 from html import escape
@@ -29,15 +31,35 @@ def product_id(settings: Settings) -> str:
 # The pages of the site by address, and the files they use.
 PAGE_FILES = {
     "/": "index.html",
-    "/architecture": "how.html",
-    "/architecture/help": "help.html",
-    "/development": "story.html",
+    "/design": "design.html",
+    "/design/how-it-works": "how.html",
+    "/design/parts": "parts.html",
+    "/design/help": "help.html",
+    "/design/decisions": "decisions.html",
+    "/design/development": "story.html",
     "/integrations": "connect.html",
     "/performance": "status.html",
     "/site.css": "site.css",
+    "/design.css": "design.css",
     "/theme.js": "theme.js",
     "/help.js": "help.js",
 }
+# The menu at the top of every page: address and name.
+MENU = (
+    ("/", "{{assistant_name}}"),
+    ("/integrations", "MCP Integration"),
+    ("/design", "Design"),
+    ("/performance", "Performance"),
+)
+# The pages below Design, in a second menu on each of them.
+SUBJECTS = (
+    ("/design", "Overview"),
+    ("/design/how-it-works", "How it works"),
+    ("/design/parts", "Parts"),
+    ("/design/help", "{{help_name}}"),
+    ("/design/decisions", "Decisions"),
+    ("/design/development", "Development"),
+)
 MEDIA_TYPES = {"svg": "image/svg+xml", "png": "image/png", "ico": "image/x-icon"}
 
 
@@ -112,6 +134,59 @@ def head(page: str, path: str, settings: Settings) -> str:
     return "\n".join(lines)
 
 
+def header(path: str) -> str:
+    """The logo, the menu and the theme. A page below an entry of the menu marks that entry."""
+    links = []
+    for address, name in MENU:
+        below = address != "/" and path.startswith(f"{address}/")
+        here = "page" if path == address else "true" if below else ""
+        current = f' aria-current="{here}"' if here else ""
+        links.append(f'      <a href="{address}"{current}>{name}</a>')
+    return "\n".join(
+        [
+            '<header class="top">',
+            '  <div class="wrap">',
+            '    <a class="logo" href="/">{{logo}}</a>',
+            "    <nav>",
+            *links,
+            "    </nav>",
+            '    <select id="theme" aria-label="Theme" title="Theme">',
+            '      <option value="">System</option>',
+            '      <option value="light">Light</option>',
+            '      <option value="dark">Dark</option>',
+            "    </select>",
+            "  </div>",
+            "</header>",
+        ]
+    )
+
+
+def subjects(path: str) -> str:
+    """The second menu, on the pages below Design."""
+    links = []
+    for address, name in SUBJECTS:
+        current = ' aria-current="page"' if address == path else ""
+        links.append(f'<li><a href="{address}"{current}>{name}</a></li>')
+    return f'<ul class="tabs" aria-label="Pages of Design">{"".join(links)}</ul>'
+
+
+def old_anchors(pages: dict[str, str]) -> str:
+    """Links from before 2027 lead to /architecture#model or /development#experiments. Only the
+    browser sees what follows the "#", so a script goes on to the page that has this part now."""
+    places = {
+        anchor: path
+        for path, page in pages.items()
+        if path.startswith("/design/")
+        for anchor in re.findall(r'<(?:h\d|dt|div)\b[^>]* id="([^"]+)"', page)
+    }
+    return (
+        f"<script>const PLACES = new Map(Object.entries({json.dumps(places)}));\n"
+        "const place = PLACES.get(location.hash.slice(1));\n"
+        "if (place && place !== location.pathname) location.replace(place + location.hash);"
+        "</script>"
+    )
+
+
 def help_chat(settings: Settings) -> str:
     """The script of the help chat, which every page has. `outside`: a model of another
     provider writes the answers, which the visitor is told."""
@@ -167,10 +242,12 @@ def label(settings: Settings) -> str:
 def render(page: str, settings: Settings, path: str = "/") -> str:
     """The page as served at this path."""
     page = page.replace("{{head}}", head(page, path, settings))
+    page = page.replace("{{header}}", header(path)).replace("{{subjects}}", subjects(path))
     values = {
         "product": escape(settings.product_name),
         "logo": logo(settings.product_name) + label(settings),
         "product_id": product_id(settings),
+        "assistant_name": escape(settings.assistant_name),
         "help_name": escape(settings.help_name),
         "help_days": str(settings.help_retention_days),
         "site_url": escape(settings.site_url),
@@ -186,7 +263,9 @@ def render(page: str, settings: Settings, path: str = "/") -> str:
 def site_pages(settings: Settings) -> dict[str, str]:
     """Each file of PAGE_FILES by its address, as served."""
     static = files("finsight") / "static"
-    return {
+    pages = {
         path: render((static / name).read_text(encoding="utf-8"), settings, path)
         for path, name in PAGE_FILES.items()
     }
+    script = old_anchors(pages)
+    return {path: page.replace("{{old_anchors}}", script) for path, page in pages.items()}

@@ -43,6 +43,15 @@
   .chart rect.declined, .ways i.declined { fill:var(--card); background:var(--card); stroke:var(--muted); border:1px solid var(--muted); }
   .keys { display:flex; flex-wrap:wrap; gap:4px 18px; font-size:13px; }
   .keys i { display:inline-block; width:22px; border-top:3px solid var(--accent); margin-right:7px; vertical-align:middle; }
+  .keys.squares i { width:11px; height:11px; border:0; border-radius:3px; margin-right:6px; vertical-align:-1px; }
+  .shares { display:grid; grid-template-columns:minmax(0, 1fr) auto; gap:5px 12px; margin-top:12px; font-size:13.5px; }
+  .shares > span { color:var(--muted); }
+  .share { grid-column:1 / -1; display:flex; gap:2px; height:24px; margin-bottom:9px; }
+  .share i { min-width:0; overflow:hidden; border-radius:4px; font-size:12px; font-style:normal; font-weight:600; line-height:24px; text-align:center; }
+  i.right { color:var(--on-accent); background:var(--accent); }
+  i.partly { color:var(--fg); background:var(--bar); }
+  i.wrong { color:var(--card); background:var(--head); }
+  .keys.squares i.none, .share i.none { color:var(--muted); background:var(--card); box-shadow:inset 0 0 0 1px var(--muted); }
   .keys i.dv { border-top:1px dashed var(--muted); }
   .ways { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:4px 14px; font-size:13px; }
   .ways i { display:inline-block; width:11px; height:11px; border-radius:3px; margin-right:6px; vertical-align:-1px; }
@@ -78,23 +87,7 @@
 </style>
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <a class="logo" href="/">{{logo}}</a>
-    <nav>
-      <a href="/">Assistant</a>
-      <a href="/architecture">Architecture</a>
-      <a href="/development">Development</a>
-      <a href="/integrations">Integrations</a>
-      <a href="/performance" aria-current="page">Performance</a>
-    </nav>
-    <select id="theme" aria-label="Theme" title="Theme">
-      <option value="">System</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
-  </div>
-</header>
+{{header}}
 
 <main class="wrap narrow">
   <h1>Performance</h1>
@@ -126,7 +119,29 @@
     <dt>Why the thin line rises faster</dt>
     <dd>We read these questions to find faults and then fix them, so the score is better than on questions nobody has read. The same subjects in everyday words give 33 of 60. A sealed test on 58 other companies is kept for the final measurement.</dd>
     <dt>What comes next</dt>
-    <dd>An agent that can search again and combine figures of several pages. It is <a href="/development#next">planned</a>, and its effect is not measured yet.</dd>
+    <dd>An agent that can search again and combine figures of several pages. It is <a href="/design/development#next">planned</a>, and its effect is not measured yet.</dd>
+  </dl>
+
+  <h3 id="all-150">All 150 questions of FinanceBench</h3>
+  <p class="muted">The chart counts 51 questions, compares figures only and lets the model read every answer. For this table all 150 questions were asked as on the site, where standard figures and ratios come from SEC data, and each answer was graded by reading. Measured on 1 January 2027 with the code of release 0.8.0.</p>
+  <div class="card">
+    <div class="keys squares"><span><i class="right"></i>Right</span><span><i class="partly"></i>Partly right</span><span><i class="wrong"></i>Wrong</span><span><i class="none"></i>Not answered</span></div>
+    <div class="shares">
+      <b>Annual reports, a number as the answer</b><span>51 questions</span>
+      <div class="share"><i class="right" style="flex:46">46</i><i class="none" style="flex:5">5</i></div>
+      <b>Annual reports, all kinds of answers</b><span>112 questions</span>
+      <div class="share"><i class="right" style="flex:61">61</i><i class="partly" style="flex:8">8</i><i class="wrong" style="flex:3">3</i><i class="none" style="flex:40">40</i></div>
+      <b>All, with quarterly and other reports that the library does not hold</b><span>150 questions</span>
+      <div class="share"><i class="right" style="flex:62">62</i><i class="partly" style="flex:8">8</i><i class="wrong" style="flex:7">7</i><i class="none" style="flex:73">73</i></div>
+    </div>
+  </div>
+  <dl class="story" style="margin-top:12px">
+    <dt>What the labels are worth</dt>
+    <dd>57 answers were marked &ldquo;SEC verified&rdquo;: 53 are right, 4 partly, none is wrong. Of the 20 that the model read from the report and that are marked as not verified, 9 are right, 4 partly and 7 wrong.</dd>
+    <dt>Why 40 questions on annual reports were not answered</dt>
+    <dd>For 27 the search did not find the page, mostly for broad questions such as &ldquo;Who are the primary customers?&rdquo;. For 8 the page was there and the answer was still declined. 5 are about two companies that the library does not hold.</dd>
+    <dt>What this does not show</dt>
+    <dd>Many rules were written after these questions had been read, so the result is not independent. The answers were graded in a single reading, by an AI model. Scores near 90% that others publish come from large models that were given all documents, so they cannot be compared directly.</dd>
   </dl>
 
   <h3>What changed in each release</h3>
@@ -141,14 +156,16 @@
       <tr><td>0.5.7</td><td class="num none">&ndash;</td><td class="num">403 <span class="up">&#9650;&nbsp;228</span></td><td>The model often could not find the figure of a segment, product or region. Code now reads it from the tags inside the report. The right answers of this test come from the same tags, so a large step was to be expected. <span class="links">Code: <a href="{{repo_url}}/pull/130">130</a> &middot; Issue: <a href="{{repo_url}}/issues/118">118</a></span></td></tr>
       <tr><td>0.5.8</td><td class="num">19 <span class="down">&#9660;&nbsp;2</span></td><td class="num">428 <span class="up">&#9650;&nbsp;25</span></td><td>A long table lost its title and years when it was split, so the model read the wrong year. Each part now keeps them. Two questions on financial statements were lost. <span class="links">Code: <a href="{{repo_url}}/pull/151">151</a> &middot; Issue: <a href="{{repo_url}}/issues/146">146</a></span></td></tr>
       <tr><td>0.5.10</td><td class="num">19 <span class="same">=</span></td><td class="num">426 <span class="down">&#9660;&nbsp;2</span></td><td>Suggestions, faster replies and a Stop button. None of these was meant to change the score. <span class="links">Code: <a href="{{repo_url}}/pull/154">154</a>, <a href="{{repo_url}}/pull/155">155</a> &middot; Issues: <a href="{{repo_url}}/issues/121">121</a>, <a href="{{repo_url}}/issues/140">140</a>, <a href="{{repo_url}}/issues/141">141</a></span></td></tr>
-      <tr class="ours"><td>0.6.0</td><td class="num">20 <span class="up">&#9650;&nbsp;1</span></td><td class="num">485 <span class="up">&#9650;&nbsp;59</span></td><td>The search missed rows that carry the very name asked for, and the model declined figures it had in front of it. The search now compares row names, and code reads the cell (449 &rarr; 485, the last step worked out from the saved answers of the run before). FinanceBench gains little, because its long questions with instructions are left to the model. <span class="links">Code: <a href="{{repo_url}}/pull/161">161</a>, <a href="{{repo_url}}/pull/162">162</a>, <a href="{{repo_url}}/pull/163">163</a></span></td></tr>
+      <tr><td>0.6.0</td><td class="num">20 <span class="up">&#9650;&nbsp;1</span></td><td class="num">485 <span class="up">&#9650;&nbsp;59</span></td><td>The search missed rows that carry the very name asked for, and the model declined figures it had in front of it. The search now compares row names, and code reads the cell (449 &rarr; 485, the last step worked out from the saved answers of the run before). FinanceBench gains little, because its long questions with instructions are left to the model. <span class="links">Code: <a href="{{repo_url}}/pull/161">161</a>, <a href="{{repo_url}}/pull/162">162</a>, <a href="{{repo_url}}/pull/163">163</a> &middot; Staging test: 162 checks, all passed</span></td></tr>
+      <tr><td>0.7.0</td><td class="num none">&ndash;</td><td class="num none">&ndash;</td><td>Yes/no questions, such as &ldquo;Is the gross margin improving?&rdquo;, went to the model, which judged without comparing. Code now compares the filed figures: 98 of 100 such questions answered right, none wrong, 2 not answered. The two tests beside hold few questions of this kind and were not repeated. <span class="links">Code: <a href="{{repo_url}}/pull/172">172</a>, <a href="{{repo_url}}/pull/174">174</a>, <a href="{{repo_url}}/pull/175">175</a> &middot; Staging test: 176 checks, one fault found and fixed before the release</span></td></tr>
+      <tr class="ours"><td>0.8.0</td><td class="num none">&ndash;</td><td class="num none">&ndash;</td><td>Questions for a reason or a description were searched and answered like questions for a figure. They now have a search and instructions of their own: the right passage is found for 24 of 37 instead of 16, and with the passage given 17 of 24 answers are complete instead of 7. <span class="links">Code: <a href="{{repo_url}}/pull/176">176</a> &middot; Issue: <a href="{{repo_url}}/issues/100">100</a></span></td></tr>
     </table>
   </div>
-  <p class="muted" style="margin-top:8px">&#9650; and &#9660; compare with the measurement before; &ndash; means not measured. Releases that are not listed were not measured. A difference of two or three questions can be chance. &ldquo;Code&rdquo; opens the change on GitHub, &ldquo;Issue&rdquo; the fault it solves.</p>
+  <p class="muted" style="margin-top:8px">&#9650; and &#9660; compare with the measurement before; &ndash; means not measured. Releases that are not listed were not measured. A difference of two or three questions can be chance. &ldquo;Code&rdquo; opens the change on GitHub, &ldquo;Issue&rdquo; the fault it solves. The staging test asks a copy of the site the questions of a visitor before a release.</p>
   <details class="more">
     <summary>How to read these numbers</summary>
     <ul>
-      <li>In the FinanceBench column the model reads every answer from the report. On the site many ratios are calculated from SEC data instead. Counted that way, release 0.5.10 answers 41 of 51, but the rules for ratios were written after these questions had been read, so 41 is not an independent result.</li>
+      <li>In the FinanceBench column the model reads every answer from the report. On the site many ratios are calculated from SEC data instead. Counted that way, release 0.5.10 answers 41 of 51 by comparing figures, and 0.8.0 answers 46 <a href="#all-150">when each answer is read</a>. The rules for ratios were written after these questions had been read, so neither is an independent result.</li>
       <li>The 502 development questions are on 42 reports: 306 on segments, products and regions, and 196 on the management discussion, the chapter in which a company explains its year.</li>
       <li>The count for 0.5.6 was corrected by reading the answers. The later ones are counted by a script that compares the figures, not their units.</li>
       <li>Release 0.5.7 was measured with one small correction of 0.5.8 already in it, and 0.5.8 shortly before its last corrections.</li>
@@ -208,7 +225,7 @@
       <tr><td>Same, with the right page given instead of searched</td><td class="num">33 correct (65%)</td></tr>
     </table>
   </div>
-  <p class="muted" style="margin-top:8px">With the right page given, 33 are correct instead of 20, which is why the search is still the main part to improve. Details of every test are on <a href="/architecture">Architecture</a>.</p>
+  <p class="muted" style="margin-top:8px">With the right page given, 33 are correct instead of 20, which is why the search is still the main part to improve. Details of every test are on <a href="/design/decisions">Decisions and experiments</a>.</p>
 
   <h2>Reliability</h2>
   <dl>
@@ -288,7 +305,8 @@
 
   // The lines are drawn from the table of the releases, so the two cannot disagree.
   function renderReleases() {
-    const rows = [...document.querySelectorAll(".releases tr")].slice(1).map((tr) => [...tr.cells].map((td) => td.textContent.trim()));
+    const rows = [...document.querySelectorAll(".releases tr")].slice(1).map((tr) => [...tr.cells].map((td) => td.textContent.trim()))
+      .filter((r) => /\d/.test(r[1] + r[2])); // a release that took neither test has no point
     const svg = chart("release-chart", 226, `Share of test questions answered correctly, release ${rows[0][0]} to ${rows[rows.length - 1][0]}`);
     const x = (i) => 38 + i * (326 / (rows.length - 1)), y = (share) => 200 - share * 180;
     for (const share of [0, 0.5, 1]) {

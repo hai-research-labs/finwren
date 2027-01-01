@@ -74,8 +74,8 @@ def test_the_settings_are_filled_in_and_nothing_is_too_long() -> None:
         ("roadmap", "What comes next"),
         ("where is the source code", "The source code"),
         ("I found a bug", "Reporting a problem"),
-        ("why did you choose gemma", "2. Choosing a base model"),
-        ("what was wrong with the first fine tune", "1. A first fine-tune that made"),
+        ("why did you choose gemma", "Choosing a base model"),
+        ("what was wrong with the first fine tune", "A first fine-tune that made"),
         ("financebench score", "Results"),
     ],
 )

@@ -3,139 +3,26 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="How {{product}} turns a question into a verified answer from a 10-K annual report: the system, the request flow, how the model was fine-tuned and what was measured.">
-<title>Architecture · {{product}}</title>
+<meta name="description" content="How {{product}} turns a question into a checked answer from an annual report: the terms, the two sources, the search, the calculator, the checks and the known limits.">
+<title>How it works · {{product}}</title>
 {{head}}
 <link rel="stylesheet" href="/site.css">
-<style>
-  main.wrap { padding-top:22px; padding-bottom:10px; }
-  h1 { font-size:28px; letter-spacing:-.02em; margin:0 0 8px; }
-  h2 { font-size:20px; margin:38px 0 8px; letter-spacing:-.01em; }
-  h3 { font-size:15.5px; margin:22px 0 6px; }
-  p { margin:0 0 10px; }
-  .lead { font-size:16px; color:var(--muted); }
-  .muted { color:var(--muted); font-size:13.5px; }
-  .toc { display:flex; flex-wrap:wrap; gap:6px 14px; margin:14px 0 0; padding:0; list-style:none; font-size:13.5px; }
-
-  /* System diagram: colours come from the page theme, so it follows dark mode. */
-  .diagram { margin:14px 0 6px; padding:14px 12px 10px; }
-  .diagram svg { display:block; width:100%; height:auto; }
-  .flowfig svg { max-width:640px; margin:0 auto; }
-  .diagram figcaption { color:var(--muted); font-size:12.5px; margin-top:8px; text-align:center; }
-  .diagram .box { fill:var(--card); stroke:var(--line); stroke-width:1.5; }
-  .diagram .core { fill:var(--accent-soft); stroke:var(--accent); }
-  .diagram .frame { fill:var(--bg); stroke:var(--line); stroke-width:1; }
-  .diagram .sep { stroke:var(--accent); stroke-opacity:.25; }
-  .diagram .t { fill:var(--fg); font:600 13px system-ui, sans-serif; }
-  .diagram .s { fill:var(--muted); font:11.5px system-ui, sans-serif; }
-  .diagram .k { fill:var(--accent); font-weight:700; }
-  .diagram .f { fill:var(--muted); font:700 11px system-ui, sans-serif; letter-spacing:.06em; }
-  .diagram .ln { stroke:var(--muted); stroke-width:1.5; fill:none; }
-  .diagram .dash { stroke-dasharray:5 4; }
-  .diagram .app { fill:var(--card); fill-opacity:.35; stroke:var(--accent); stroke-opacity:.45; }
-  .diagram .aws { stroke:var(--accent); stroke-opacity:.7; }
-  .diagram .band { fill:var(--bg); }
-  .diagram .band2 { fill:var(--accent-soft); fill-opacity:.35; }
-  .diagram .warnbox { fill:var(--card); stroke:var(--warn); }
-  .diagram .lab { font-style:italic; }
-  .diagram marker path { fill:var(--muted); }
-
-
-  .chart { margin:12px 0 4px; }
-  .chart h3 { font-size:14.5px; margin:0 0 2px; }
-  .chart .sub { color:var(--muted); font-size:13px; margin:0 0 10px; }
-  .bar { display:grid; grid-template-columns:200px 1fr; align-items:center; gap:12px; margin:7px 0; font-size:13.5px; }
-  .track { position:relative; height:22px; }
-  .fill { height:100%; background:var(--bar); border-radius:0 4px 4px 0; }
-  .fill.ours { background:var(--accent); }
-  .val { position:absolute; top:50%; transform:translateY(-50%); font-weight:600; font-size:13px; padding-left:8px; }
-  .twocol { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-
-  table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); vertical-align:top; }
-  th { font-size:12.5px; color:var(--muted); font-weight:600; }
-  tr:last-child td { border-bottom:0; }
-  tr.current td { font-weight:600; }
-  td.num, th.num { font-variant-numeric:tabular-nums; white-space:nowrap; text-align:right; }
-  .stages td { font-size:13.5px; }
-  .tbl { padding:4px 6px; margin:8px 0 6px; }
-  .abl td { font-size:13.5px; }
-  .abl tr.ours td { font-weight:600; }
-  .abl th.num, .abl td.num { text-align:right; }
-  dl { margin:0; }
-  dt { font-weight:600; margin-top:10px; }
-  dd { margin:2px 0 0; color:var(--muted); font-size:14px; }
-  .terms dt { margin-top:8px; }
-  .callout { border-left:4px solid var(--accent); padding:10px 14px; margin:12px 0; }
-  .callout p:last-child { margin:0; }
-
-  @media (max-width:860px) {
-          .twocol { grid-template-columns:1fr; }
-    .bar { grid-template-columns:1fr; gap:2px; }
-    .scroll { overflow-x:auto; }
-    .diagram, .card:has(> table) { overflow-x:auto; }
-    .diagram svg { min-width:760px; }
-  }
-</style>
+<link rel="stylesheet" href="/design.css">
 </head>
 <body>
-<header class="top">
-  <div class="wrap">
-    <a class="logo" href="/">{{logo}}</a>
-    <nav>
-      <a href="/">Assistant</a>
-      <a href="/architecture" aria-current="page">Architecture</a>
-      <a href="/development">Development</a>
-      <a href="/integrations">Integrations</a>
-      <a href="/performance">Performance</a>
-    </nav>
-    <select id="theme" aria-label="Theme" title="Theme">
-      <option value="">System</option>
-      <option value="light">Light</option>
-      <option value="dark">Dark</option>
-    </select>
-  </div>
-</header>
+{{header}}
 
 <main class="wrap narrow">
-  <h1>Architecture and evaluation</h1>
-  <p class="lead">General-purpose chatbots often state financial figures that are slightly wrong or entirely invented, and give no way to check them. {{product}} is built so that every figure it shows can be traced to the company's own annual report, and so that it declines rather than guesses. It runs on one small server without a graphics card, with a language model that was fine-tuned on a single laptop.</p>
-  <!-- The whole system on one screen. A new part is one more block here and a page of its own. -->
-  <div class="map" role="navigation" aria-label="Map of the system">
-    <p class="layer">What people use</p>
-    <div class="parts three">
-      <a class="part" href="/"><b>Main chat</b><span>Questions about a company&rsquo;s annual report</span><i>Ask &rarr;</i></a>
-      <a class="part" href="/architecture/help"><b>{{help_name}}</b><span>Questions about {{product}} itself</span><i>Open &rarr;</i></a>
-      <a class="part" href="/integrations"><b>AI assistants</b><span>The same answers inside Claude, Cursor or VS Code, over MCP</span><i>Open &rarr;</i></a>
-    </div>
-    <div class="down" aria-hidden="true">&darr;</div>
-    <p class="layer">What does the work</p>
-    <div class="parts three">
-      <a class="part main" href="#flow"><b>Answers</b><span>Reads the question, picks the source, writes and checks</span><i>Open &rarr;</i></a>
-      <a class="part main" href="/architecture/help"><b>Help</b><span>Chooses what a large model may read, and checks what it writes</span><i>Open &rarr;</i></a>
-      <div class="part planned"><b>Agent</b><span>Several steps for one task, such as comparing companies</span><i>Planned</i></div>
-    </div>
-    <div class="down" aria-hidden="true">&darr;</div>
-    <p class="layer">What they rely on</p>
-    <div class="parts four">
-      <a class="part" href="#search"><b>Search</b><span>Finds the right passages of a report</span><i>Open &rarr;</i></a>
-      <a class="part" href="#model"><b>Models</b><span>A small one for reports, a large one for help</span><i>Open &rarr;</i></a>
-      <a class="part" href="#checks"><b>Checks</b><span>Numbers, years, rows and SEC data</span><i>Open &rarr;</i></a>
-      <a class="part" href="#routing"><b>Data</b><span>Reports and figures filed with the SEC</span><i>Open &rarr;</i></a>
-    </div>
-    <div class="down" aria-hidden="true">&darr;</div>
-    <p class="layer">What it runs on</p>
-    <div class="parts three">
-      <a class="part" href="#system"><b>Server</b><span>One server, each part in its own container</span><i>Open &rarr;</i></a>
-      <a class="part" href="#releases"><b>Releases</b><span>Tests, a staging site, and a way back</span><i>Open &rarr;</i></a>
-      <a class="part" href="#monitoring"><b>Monitoring</b><span>A trace of each answer, and live counts</span><i>Open &rarr;</i></a>
-    </div>
-  </div>
+  {{subjects}}
+  <h1>How it works</h1>
+  <p class="lead">A question is answered from the figures that a company files with the SEC, or from the text of its annual report. In both cases the figures are checked before the answer is shown.</p>
   <ul class="toc">
-    <li>More on this page:</li>
     <li><a href="#terms">Terms</a></li>
-    <li><a href="#results">Results at each stage</a></li>
-    <li><a href="#studies">Comparative studies and ablations</a></li>
+    <li><a href="#flow">From question to answer</a></li>
+    <li><a href="#routing">Two sources</a></li>
+    <li><a href="#calculator">Calculator</a></li>
+    <li><a href="#search">Search</a></li>
+    <li><a href="#checks">Checks</a></li>
     <li><a href="#limits">Known limits</a></li>
   </ul>
 
@@ -148,129 +35,6 @@
     <dt>Fine-tuning</dt><dd>Further training of an existing model on examples of a specific task, so that it learns that task. Here a small set of added weights is trained (LoRA, low-rank adaptation), which fits on one laptop graphics card.</dd>
     <dt>MCP (Model Context Protocol)</dt><dd>An open standard through which AI assistants and agents call outside tools.</dd>
   </dl>
-
-  <h2 id="system">The system</h2>
-  <p>All parts run as separate containers on one cloud server, behind a single HTTPS entry point. The model and the report index were prepared on a laptop; releases arrive through the delivery pipeline at the bottom.</p>
-  <figure class="card diagram sysfig">
-    <div class="scroll">
-    <svg viewBox="0 0 800 656" role="img" aria-labelledby="dgt dgd">
-      <title id="dgt">System design of {{product}}</title>
-      <desc id="dgd">A web browser finds the server through Cloudflare DNS and connects to Caddy, which provides HTTPS, on one AWS EC2 server (us-east-2, 2 vCPU, 8 GB) running Docker Compose. In the {{product}} app container, a Python FastAPI service, a question passes admission (rate limit and queue), the answer cache, input checks and the router. A standard item, for one or several years, is answered from SEC EDGAR XBRL figures; other questions go through hybrid search in Qdrant, the model client calling the llama.cpp server with the fine-tuned model, and answer checks with a calculator, and the response streams back through Caddy with its trace. Every step sends a span to Phoenix, reachable only through an SSH tunnel. AI assistants reach the same service through MCP over HTTPS. On GitHub, Actions test every pull request and publish the image to the GHCR registry, tagged live; the release timer on the server pulls it, verifies it and rolls back on failure. The model is fine-tuned on a laptop and published with the index on Hugging Face. The model server downloads the model at its first start and keeps it on the server; the index files are copied into the app image when GitHub Actions builds it, and the app loads them into Qdrant.</desc>
-      <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
-      <rect class="frame aws" x="12" y="88" width="776" height="408" rx="12"/>
-      <rect class="frame app" x="44" y="186" width="726" height="202" rx="12"/>
-      <rect class="frame" x="12" y="524" width="394" height="124" rx="12"/>
-      <rect class="frame" x="418" y="524" width="370" height="124" rx="12"/>
-      <rect class="box" x="64" y="12" width="140" height="52" rx="9"/>
-      <text class="t" x="134" y="34" text-anchor="middle">Web browser</text>
-      <text class="s" x="134" y="50" text-anchor="middle">chat page</text>
-      <rect class="box" x="246" y="12" width="140" height="52" rx="9"/>
-      <text class="t" x="316" y="34" text-anchor="middle">Cloudflare</text>
-      <text class="s" x="316" y="50" text-anchor="middle">DNS</text>
-      <rect class="box" x="428" y="12" width="140" height="52" rx="9"/>
-      <text class="t" x="498" y="34" text-anchor="middle">AI assistant</text>
-      <text class="s" x="498" y="50" text-anchor="middle">MCP client</text>
-      <rect class="box" x="610" y="12" width="140" height="52" rx="9"/>
-      <text class="t" x="680" y="34" text-anchor="middle">SEC EDGAR</text>
-      <text class="s" x="680" y="50" text-anchor="middle">XBRL figures, 10-Ks</text>
-      <rect class="box" x="64" y="110" width="140" height="52" rx="9"/>
-      <text class="t" x="134" y="132" text-anchor="middle">Caddy</text>
-      <text class="s" x="134" y="148" text-anchor="middle">HTTPS, reverse proxy</text>
-      <rect class="box" x="64" y="206" width="140" height="52" rx="9"/>
-      <text class="t" x="134" y="228" text-anchor="middle">Admission</text>
-      <text class="s" x="134" y="244" text-anchor="middle">rate limit, queue</text>
-      <rect class="box" x="246" y="206" width="140" height="52" rx="9"/>
-      <text class="t" x="316" y="228" text-anchor="middle">Answer cache</text>
-      <text class="s" x="316" y="244" text-anchor="middle">repeat questions</text>
-      <rect class="box" x="428" y="206" width="140" height="52" rx="9"/>
-      <text class="t" x="498" y="228" text-anchor="middle">Input checks</text>
-      <text class="s" x="498" y="244" text-anchor="middle">topic, advice</text>
-      <rect class="box" x="610" y="206" width="140" height="52" rx="9"/>
-      <text class="t" x="680" y="228" text-anchor="middle">Router</text>
-      <text class="s" x="680" y="244" text-anchor="middle">company, year</text>
-      <rect class="box core" x="64" y="318" width="140" height="52" rx="9"/>
-      <text class="t" x="134" y="340" text-anchor="middle">Response</text>
-      <text class="s" x="134" y="356" text-anchor="middle">streamed, with trace</text>
-      <rect class="box" x="246" y="318" width="140" height="52" rx="9"/>
-      <text class="t" x="316" y="340" text-anchor="middle">Answer checks</text>
-      <text class="s" x="316" y="356" text-anchor="middle">sources, calculator</text>
-      <rect class="box" x="428" y="318" width="140" height="52" rx="9"/>
-      <text class="t" x="498" y="340" text-anchor="middle">Model client</text>
-      <text class="s" x="498" y="356" text-anchor="middle">prompt + passages</text>
-      <rect class="box" x="610" y="318" width="140" height="52" rx="9"/>
-      <text class="t" x="680" y="340" text-anchor="middle">Hybrid search</text>
-      <text class="s" x="680" y="356" text-anchor="middle">meaning + keywords</text>
-      <rect class="box" x="64" y="424" width="140" height="52" rx="9"/>
-      <text class="t" x="134" y="446" text-anchor="middle">Phoenix</text>
-      <text class="s" x="134" y="462" text-anchor="middle">traces, SSH tunnel</text>
-      <rect class="box" x="246" y="424" width="140" height="52" rx="9"/>
-      <text class="t" x="316" y="446" text-anchor="middle">Release timer</text>
-      <text class="s" x="316" y="462" text-anchor="middle">pull, verify, roll back</text>
-      <rect class="box" x="428" y="424" width="140" height="52" rx="9"/>
-      <text class="t" x="498" y="446" text-anchor="middle">llama.cpp server</text>
-      <text class="s" x="498" y="462" text-anchor="middle">fine-tuned model</text>
-      <rect class="box" x="610" y="424" width="140" height="52" rx="9"/>
-      <text class="t" x="680" y="446" text-anchor="middle">Qdrant</text>
-      <text class="s" x="680" y="462" text-anchor="middle">vector database</text>
-      <rect class="box" x="64" y="550" width="140" height="52" rx="9"/>
-      <text class="t" x="134" y="572" text-anchor="middle">GitHub Actions</text>
-      <text class="s" x="134" y="588" text-anchor="middle">tests on every PR</text>
-      <rect class="box" x="246" y="550" width="140" height="52" rx="9"/>
-      <text class="t" x="316" y="572" text-anchor="middle">Registry</text>
-      <text class="s" x="316" y="588" text-anchor="middle">GHCR, tagged live</text>
-      <rect class="box" x="428" y="550" width="140" height="52" rx="9"/>
-      <text class="t" x="498" y="572" text-anchor="middle">Hugging Face</text>
-      <text class="s" x="498" y="588" text-anchor="middle">model, index files</text>
-      <rect class="box" x="610" y="550" width="140" height="52" rx="9"/>
-      <text class="t" x="680" y="572" text-anchor="middle">Laptop</text>
-      <text class="s" x="680" y="588" text-anchor="middle">fine-tuning, 8 GB GPU</text>
-      <path class="ln dash" d="M204 38.0 H243" marker-end="url(#ar4)"/>
-      <path class="ln" d="M134 64 V107" marker-end="url(#ar4)"/>
-      <path class="ln" d="M134 162 V203" marker-end="url(#ar4)"/>
-      <path class="ln" d="M204 232.0 H243" marker-end="url(#ar4)"/>
-      <path class="ln" d="M386 232.0 H425" marker-end="url(#ar4)"/>
-      <path class="ln" d="M568 232.0 H607" marker-end="url(#ar4)"/>
-      <path class="ln" d="M680 258 V315" marker-end="url(#ar4)"/>
-      <path class="ln" d="M610 344.0 H571" marker-end="url(#ar4)"/>
-      <path class="ln" d="M428 344.0 H389" marker-end="url(#ar4)"/>
-      <path class="ln" d="M246 344.0 H207" marker-end="url(#ar4)"/>
-      <path class="ln" d="M64 344.0 H28 V136.0 H61" marker-end="url(#ar4)"/>
-      <path class="ln" d="M498 64 V203" marker-end="url(#ar4)"/>
-      <path class="ln" d="M680 206 V67" marker-end="url(#ar4)"/>
-      <path class="ln dash" d="M680 370 V421" marker-end="url(#ar4)"/>
-      <path class="ln dash" d="M498 370 V421" marker-end="url(#ar4)"/>
-      <path class="ln dash" d="M134 370 V421" marker-end="url(#ar4)"/>
-      <path class="ln" d="M204 576.0 H243" marker-end="url(#ar4)"/>
-      <path class="ln" d="M316 550 V479" marker-end="url(#ar4)"/>
-      <path class="ln" d="M610 576.0 H571" marker-end="url(#ar4)"/>
-      <path class="ln dash" d="M498 550 V479" marker-end="url(#ar4)"/>
-      <path class="ln dash" d="M498 602 V624 H134 V605" marker-end="url(#ar4)"/>
-      <text class="f" x="226" y="132" text-anchor="start">AWS EC2 SERVER · us-east-2</text>
-      <text class="f" x="226" y="148" text-anchor="start">2 vCPU · 8 GB · DOCKER COMPOSE</text>
-      <text class="f" x="400" y="292.0" text-anchor="middle">APP CONTAINER · PYTHON, FASTAPI</text>
-      <text class="f" x="24" y="541" text-anchor="start">GITHUB</text>
-      <text class="f" x="776" y="541" text-anchor="end">LAPTOP AND HUGGING FACE</text>
-      <text class="s lab" x="506.0" y="132" text-anchor="start">MCP over HTTPS</text>
-      <text class="s lab" x="688.0" y="132" text-anchor="start">a range</text>
-      <text class="s lab" x="688.0" y="146" text-anchor="start">of years</text>
-      <text class="s lab" x="142.0" y="412" text-anchor="start">spans</text>
-      <text class="s lab" x="324.0" y="514" text-anchor="start">pulls image</text>
-      <text class="s lab" x="506.0" y="514" text-anchor="start">model, first start only</text>
-      <text class="s lab" x="142.0" y="640" text-anchor="start">index files, when the image is built</text>
-    </svg>
-    </div>
-    <figcaption>Solid arrows follow a request and a release; dashed arrows are lookups, calls to services and telemetry. Hugging Face stores the files but answers no questions: GitHub Actions copies the index files into the app image when it builds it, and the model server downloads the model at its first start and keeps it. Inside the AWS server, each box outside the app runs as its own container, except the release timer, which runs on the server itself.</figcaption>
-  </figure>
-  <div class="card scroll" style="padding:4px 6px; margin-top:12px">
-    <table>
-      <tr><th>Part</th><th>Role</th><th>Why this choice</th></tr>
-      <tr><td>{{product}} app</td><td>Runs the steps below for every question; serves the page and the API.</td><td>One Python service holds all the rules, so the web page and MCP give identical answers.</td></tr>
-      <tr><td>llama.cpp server</td><td>Runs the language model on the processor.</td><td>Uses the processor's fastest instructions (AVX-512, AMX), about twice the speed of a generic build.</td></tr>
-      <tr><td>Qdrant</td><td>Stores every passage with its embedding and its keywords; finds the best matches.</td><td>Open source, one container, keeps companies added by visitors across restarts, filters by company and year.</td></tr>
-      <tr><td>Phoenix</td><td>Shows the trace of every request: passages found, exact prompt, model output, check results.</td><td>Open source, self-hosted, reads the OpenTelemetry standard; reachable only through an encrypted tunnel.</td></tr>
-      <tr><td>Caddy</td><td>HTTPS in front of the app.</td><td>Obtains and renews certificates automatically.</td></tr>
-    </table>
-  </div>
 
   <h2 id="flow">From question to answer</h2>
   <figure class="card diagram flowfig">
@@ -334,8 +98,7 @@
     </svg>
     <figcaption>Most questions follow the report text on the left. A standard item, asked for one year or several, or a ratio of standard items, is answered from the figures filed with the SEC on the right. Any question that fails a check is declined with the reason.</figcaption>
   </figure>
-  <p class="muted">The search combines keyword matching with matching by meaning, so that &ldquo;sales&rdquo; also finds &ldquo;revenue&rdquo;.</p>
-  <h3 id="routing">Two sources: filed figures and report text</h3>
+  <h2 id="routing">Two sources: filed figures and report text</h2>
   <p>Besides the report text, every 10-K carries its financial statements in a machine-readable form, XBRL (eXtensible Business Reporting Language): each figure is tagged with a standard name, its period and its unit, and the SEC publishes all of a company's tagged figures in one file. Each question is routed to the source that answers it most reliably and at the lowest cost:</p>
   <div class="card scroll" style="padding:4px 6px">
     <table>
@@ -346,78 +109,26 @@
       <tr><td>Another figure of the statements, or a ratio with an item that is not standard</td><td>Report passages, the fine-tuned model and the calculator</td><td>The answer is shown with the passage it comes from, and the calculation is visible</td></tr>
       <tr><td>Revenue, operating income, assets and similar items of a segment, product or region, e.g. &ldquo;Apple's iPhone revenue in 2026&rdquo;</td><td>The tags inside the report itself, under the company's own name for the part</td><td>The SEC's file holds only figures of the whole company; since 2019 the reports of large companies tag these as well</td></tr>
       <tr><td>One figure whose name and year stand in a table of the report, e.g. &ldquo;American Express billed business 2022&rdquo;</td><td>The cell of that table, read by the program</td><td>The small model often declined such a question or took the column beside it. The program reads only when the name and the year leave no doubt; otherwise the model answers. When rows with the same name hold different figures, for example one for each segment, the program asks which one is meant</td></tr>
-      <tr><td>Explanations, risks, strategy, the management discussion, company-specific measures (e.g. Netflix memberships)</td><td>Report passages and the model</td><td>None of this is tagged as a standard item; most of a 10-K is text</td></tr>
+      <tr><td>Reasons (&ldquo;Why did revenue fall?&rdquo;), risks, strategy, company-specific measures (e.g. Netflix memberships)</td><td>Report passages and the model</td><td>None of this is tagged as a standard item; most of a 10-K is text</td></tr>
       <tr><td>Pasted text, or a document not filed with the SEC</td><td>The pasted passages and the model</td><td>XBRL exists only for SEC filers</td></tr>
     </table>
   </div>
   <p class="muted" style="margin-top:8px">Retrieval-augmented generation is therefore the general path and the structured figures a shortcut for the questions they cover completely. The two are also combined: when a question asks for a standard item and the model still has to read the report, its result is compared with the filed value.</p>
 
-  <h3>Why a calculator does the arithmetic</h3>
+  <h2 id="calculator">Why a calculator does the arithmetic</h2>
   <p>A language model produces text one word at a time; it does not calculate, and its arithmetic is unreliable, especially with large numbers. For a ratio or a growth rate the model is therefore asked only to name the figures from the report and the formula. The result is computed by a calculator, and the answer shows all three, so the reasoning can be followed step by step.</p>
 
-  <h2 id="model">The model: making a small model reliable</h2>
-  <p>The goal was a model small enough to answer on an ordinary processor, at the accuracy of larger models, and trained within the budget of one laptop graphics card (8 GB).</p>
-
-  <h3>1. A first fine-tune that made the model worse</h3>
-  <p>The first attempt fine-tuned Llama 3.2 3B on a public set of 10-K questions. On real reports it answered correctly half as often as before (20% against 48%) and declined 62% of questions. The cause was the data: the training examples were short paragraphs, while real questions arrive with long financial tables. The lesson shaped everything after it: training examples must look exactly like the task.</p>
-
-  <h3>2. Choosing a base model by measurement</h3>
-  <p>Eight open models were compared on a test set built for this project: 623 questions about 40 companies, with answers taken from the companies' machine-readable filings (XBRL) and companies kept out of all training data. Six of the models can be fine-tuned within 8 GB. Gemma 4 E2B, released by Google, was the fastest of them and read single figures well (85% correct), but solved only 13 of 83 multi-step calculations. That is one specific missing skill, which makes it a good candidate for fine-tuning.</p>
-
-  <h3>3. Teaching the missing skill</h3>
-  <p>The model was taught to &ldquo;show its work&rdquo;: list the figures it uses with their source, give the formula, and leave the arithmetic to the calculator. Asking for this format in the instructions alone helped with calculations but made the model invent figures more often. Fine-tuning on 1,365 worked examples from 51 other companies (about two hours on the laptop) gave both: correct calculations and far fewer invented figures.</p>
-  <p class="muted">The test below gives the model the passage that holds the answer, so it measures reading and reasoning, not the search. 530 questions have a numeric answer; in 93 the passage does not contain the answer, and the right response is to decline.</p>
-
-  <div class="twocol">
-    <div class="card chart">
-      <h3>Correct answers</h3>
-      <p class="sub">out of 530 questions; higher is better</p>
-      <div class="bar"><span>Gemma 4 E2B, as released</span><div class="track"><div class="fill" style="width:59.8%"></div><span class="val" style="left:59.8%">317</span></div></div>
-      <div class="bar"><span>+ show-your-work instructions</span><div class="track"><div class="fill" style="width:68.9%"></div><span class="val" style="left:68.9%">365</span></div></div>
-      <div class="bar"><span><b>+ fine-tuning (this site)</b></span><div class="track"><div class="fill ours" style="width:80.9%"></div><span class="val" style="left:80.9%">429</span></div></div>
-      <div class="bar"><span>Gemma 4 E4B, twice the size</span><div class="track"><div class="fill" style="width:81.5%"></div><span class="val" style="left:81.5%">432</span></div></div>
-    </div>
-    <div class="card chart">
-      <h3>Invented figures</h3>
-      <p class="sub">out of 93 questions the passage cannot answer; lower is better</p>
-      <div class="bar"><span>Gemma 4 E2B, as released</span><div class="track"><div class="fill" style="width:36.6%"></div><span class="val" style="left:36.6%">34</span></div></div>
-      <div class="bar"><span>+ show-your-work instructions</span><div class="track"><div class="fill" style="width:82.8%"></div><span class="val" style="left:82.8%">77</span></div></div>
-      <div class="bar"><span><b>+ fine-tuning (this site)</b></span><div class="track"><div class="fill ours" style="width:14%"></div><span class="val" style="left:14%">13</span></div></div>
-      <div class="bar"><span>Gemma 4 E4B, twice the size</span><div class="track"><div class="fill" style="width:41.9%"></div><span class="val" style="left:41.9%">39</span></div></div>
-    </div>
-  </div>
-  <div class="card callout">
-    <p><b>Result.</b> The fine-tuned model answers 429 questions correctly, against 432 for a model twice its size; the test finds no significant difference (p = 0.85), which does not prove that they are equal. It invents figures one third as often (13 against 39). Multi-step calculations rose from 13 to 61 of 83. The gain was checked with McNemar's test, which compares two models question by question. Against the released model with the same instructions (365 correct), p = 8&times;10<sup>&minus;8</sup>. Against the same model built the same way without fine-tuning (308 correct), p = 2&times;10<sup>&minus;19</sup>. A gain this large is very unlikely to be chance.</p>
-  </div>
-
   <h2 id="search">The search: finding the right passage</h2>
-  <p>The model can only be as good as the passages it is given. When the right passage is supplied, the fine-tuned model answers 33 of 51 numeric FinanceBench questions correctly (FinanceBench is a public set of questions about 10-K filings); when it must rely on the search, 18 with the first search design and 20 with the current one (below). The search is therefore the main lever for further improvement.</p>
-  <h3>A bug that a standard metric could not see</h3>
-  <p>Questions such as Alphabet's or Tesla's total revenue were declined although the figure is in the report. Each report is split into passages of about 300 words, and the split often fell inside a financial statement: the title, the row of years and the first lines stayed in one passage, the rest of the table went to the next without any year. The model then could not tell which column belonged to which year. Now a passage boundary inside a statement repeats the statement's title and year row. Both questions are answered correctly since ($402,836 million and $94,827 million).</p>
-  <p>The usual retrieval metric, &ldquo;is the evidence page among the passages found&rdquo;, did not change (45% before and after), because it checks that text overlaps with the page, not that the figure and its year are present. A new test that checks for the answer figure itself is the next step (below).</p>
-  <h3>A vector database</h3>
-  <p>The passages first lived in memory. Moving them to Qdrant made companies added by visitors persist and cut search time from 242 ms to 29 ms. The share of questions whose evidence is found among the four passages went from 45% to 49%, a difference within chance (McNemar p = 0.23).</p>
-  <h3>A test that checks for the answer itself</h3>
-  <p><i>Answer-bearing recall@4</i> is the share of questions for which the four passages found print every number the answer is built from, next to its line item. The numbers come from each company's XBRL data (the machine-readable figures filed with the report), so no question is labelled by hand. Test set: 1,420 questions on the 10-Ks of 42 companies not used in training. One setting was changed at a time.</p>
-  <div class="card tbl scroll">
-    <table class="abl">
-      <tr><th>Search setting</th><th class="num">Answer-bearing recall@4</th><th class="num">Casual wording</th><th class="num">Words read</th></tr>
-      <tr><td>First design: meaning and keywords weighted equally, 300-word passages</td><td class="num">54.9%</td><td class="num">39.8%</td><td class="num">1,039</td></tr>
-      <tr><td>Meaning-based search only</td><td class="num">34.9%</td><td class="num"></td><td class="num">967</td></tr>
-      <tr><td>Keyword search only</td><td class="num">61.8%</td><td class="num"></td><td class="num">1,086</td></tr>
-      <tr><td>No preference for number-dense passages</td><td class="num">40.5%</td><td class="num"></td><td class="num">1,041</td></tr>
-      <tr><td>Passages of 150 / 200 words</td><td class="num">40.0% / 43.8%</td><td class="num"></td><td class="num">514 / 691</td></tr>
-      <tr><td>Passages of 450 / 600 words</td><td class="num">61.9% / 63.9%</td><td class="num"></td><td class="num">1,540 / 2,029</td></tr>
-      <tr><td>Second design: keywords only for questions about reported numbers, statement titles added to the keywords</td><td class="num">63.4%</td><td class="num">64.3%</td><td class="num">1,083</td></tr>
-      <tr class="ours"><td>Current: also leaves out the company's name and adds the report's words for everyday phrases (1,431 questions)</td><td class="num">71.4%</td><td class="num">81.8%</td><td class="num"></td></tr>
-    </table>
-  </div>
-  <p class="muted">The last row was measured on 1,431 questions, the others on 1,420. The two versions of the test give similar scores: the second design reached 63.4% and 64.3% on the first, 64.4% and 64.9% on the second. Longer passages find more answers but the model must read them all; 450 words would add about 10 seconds to each answer on the server and was not adopted. Questions about text (risks, strategy) still use both kinds of search.</p>
-  <p>End to end, with the model: 24 of 51 numeric FinanceBench questions correct with the second design against 18 with the first. Six questions changed from wrong or declined to correct and none the other way (McNemar p = 0.031). Declined answers fell from 17 to 8; wrong answers rose from 16 to 19, which led to the next safeguard, a check of each figure against the company's XBRL data.</p>
-  <p>The current design helps loosely worded questions: of 87 facts asked in six wordings, 364 of 522 answers are correct against 326 before. On FinanceBench it lost three questions (21 against 24, p = 0.25), because the statement pages it needs print the company's name. The larger tests decided for the change. An everyday wording written after the change gives the fairest estimate: 25 of 87 correct against 19, a difference that may be chance (p = 0.24).</p>
+  <p>The model reads only what the search finds, so its answer can only be as good as the passages it is given. Each report is divided into passages of about 300 words, and the four best ones go to the model.</p>
+  <dl>
+    <dt>Tables keep their heading</dt><dd>A long table is spread over several passages. Each of them repeats the title and the years, so that a figure cannot be read under the wrong year.</dd>
+    <dt>A question about a figure is searched by its words</dt><dd>Everyday wording is translated into the terms of the reports, and the name of the item is compared with the names of the table rows.</dd>
+    <dt>A question for a reason or a description is also searched by meaning</dt><dd>Two passages can say the same in different words. The embeddings of question and passage find such a match.</dd>
+  </dl>
+  <p class="muted" style="margin-top:10px">Each of these rules was measured before it was kept: <a href="/design/decisions#search-tests">the tests of the search</a>.</p>
 
-  <h3 id="checks">Checking each number against what the company filed</h3>
-  <p>The answer checks prove that every number is printed in the passage it cites, but not that it is the right number: a value from the previous year's column or from a neighbouring row passes. Companies also file every reported value in XBRL, tagged with its line item and period. Before an answer is shown, each standard line item it uses (revenue, net income, payables, cost of goods sold and 11 more) is compared with the value the company reported to the SEC for that fiscal year; a mismatch declines the answer and names the reported value. The final result is then compared with the item the question asks for. Only a result that matches is labelled &ldquo;SEC verified&rdquo;; one that could not be compared is labelled &ldquo;Found in the filing, not SEC verified&rdquo;.</p>
+  <h2 id="checks">Checking each number against what the company filed</h2>
+  <p>The answer checks prove that every number is printed in the passage it cites, but not that it is the right number: a value from the previous year's column or from a neighbouring row would pass. Companies also file every reported value in XBRL, tagged with its line item and period. Before an answer is shown, each standard line item it uses (revenue, net income, payables, cost of goods sold and 11 more) is compared with the value the company reported to the SEC for that fiscal year; a mismatch declines the answer and names the reported value. The final result is then compared with the item the question asks for. Only a result that matches is labelled &ldquo;SEC verified&rdquo;; one that could not be compared is labelled &ldquo;Found in the filing, not SEC verified&rdquo;.</p>
   <div class="card tbl scroll">
     <table class="abl">
       <tr><th>FinanceBench, 51 numeric questions</th><th class="num">Answers shown</th><th class="num">Correct</th><th class="num">Wrong</th></tr>
@@ -427,167 +138,14 @@
   </div>
   <p class="muted">Every answer the check declined was wrong; no correct answer was declined. The share of shown answers that are correct rose from 70% to 82%. In a later run, with a newer search and the comparison of the final result, 24 answers were shown and 19 are scored correct. Twelve of the 24 are labelled SEC verified: ten are scored correct, and the other two are within 1% of the reference ($381.6 million against $382 million, and $4,625 million against $4.60 billion). With the report library and the search in use today, 27 answers are shown, 20 are scored correct and 11 are labelled SEC verified.</p>
 
-  <h2 id="operations">Running it and measuring it</h2>
-  <dl>
-    <dt id="releases">Automatic, verified releases</dt>
-    <dd>Every change merged into the code is tested, built into a container image and delivered to a staging copy of the site. A published version sends the same image to this site. In both cases the server picks up the image within two minutes, checks that it answers, and returns to the previous version by itself if it does not. No cloud credentials are stored in the code repository.</dd>
-    <dt id="monitoring">Observability: traces and live metrics</dt>
-    <dd>Every answer is recorded as a trace, a timed record of each step, in the OpenTelemetry standard: the passages found and their scores, the exact prompt, the model's raw output and the result of each check. The same trace is shown to visitors under each answer as &ldquo;How this answer was made&rdquo;, and is sent to Phoenix, where every request can be inspected. A wrong answer can thus be traced to the step that failed without running it again. The traces are also aggregated into live metrics on the <a href="/performance">performance page</a>: answers, declines by reason, failures, answers blocked by the checks, calculations corrected, and the median and 95th-percentile time of each step.</dd>
-    <dt>Protection against abuse</dt>
-    <dd>Requests per visitor are limited, questions and pasted text have size limits, and attempts to override the model's instructions are declined.</dd>
-  </dl>
-
-  <h3>Speed and cost</h3>
-  <p>Most of the answer time is spent by the model reading the four passages (about 2,300 words) on the server's processor. A larger server reads faster:</p>
-  <div class="card" style="padding:4px 6px">
-    <table>
-      <tr><th>Server</th><th>Cost per month</th><th>Time per new answer</th></tr>
-      <tr class="current"><td>2 processor cores, no graphics card (this site)</td><td class="num">about $70</td><td class="num">about 20 s</td></tr>
-      <tr><td>4 processor cores</td><td class="num">about $140</td><td class="num">11&ndash;13 s (estimated)</td></tr>
-      <tr><td>Entry-level graphics card</td><td class="num">about $380</td><td class="num">1&ndash;2 s (estimated)</td></tr>
-    </table>
-  </div>
-  <p class="muted" style="margin-top:8px">A question that was asked before is answered instantly from a stored copy.</p>
-
-  <h2 id="results">Results at each stage</h2>
-  <p>Each stage was measured on its own, so that a gain or a loss can be attributed to one change. &ldquo;Held-out&rdquo; is the project's test set of 623 questions on 40 companies never used in training; FinanceBench is a public set of questions about 10-K filings.</p>
-  <div class="card scroll" style="padding:4px 6px">
-    <table class="stages">
-      <tr><th>Stage</th><th>Measured on</th><th class="num">Before</th><th class="num">After</th><th>What changed</th></tr>
-      <tr><td><b>Reading the reports</b></td><td>Words of Microsoft's 10-K kept after parsing</td><td class="num">25%</td><td class="num">96%</td><td>Repeated page headers no longer cut sections short</td></tr>
-      <tr><td rowspan="3"><b>Search</b></td><td>FinanceBench, 112 questions: evidence among the 4 passages found</td><td class="num">14%</td><td class="num">45&ndash;49%</td><td>Analyst terms mapped to accounting terms, tables preferred for figures, company names matched</td></tr>
-      <tr><td>Revenue of Alphabet and Tesla</td><td class="num">declined</td><td class="num">correct</td><td>Statements split with their title and year row</td></tr>
-      <tr><td>Search time per question</td><td class="num">242 ms</td><td class="num">29 ms</td><td>Passages moved to the Qdrant database</td></tr>
-      <tr><td rowspan="3"><b>Model</b></td><td>Held-out, 530 questions, passage given: correct</td><td class="num">317</td><td class="num">429</td><td>Show-your-work format with a calculator (365), then fine-tuning</td></tr>
-      <tr><td>Held-out, 83 multi-step calculations: correct</td><td class="num">13</td><td class="num">61</td><td>Same</td></tr>
-      <tr><td>Held-out, 93 unanswerable questions: figure invented</td><td class="num">34</td><td class="num">13</td><td>Fine-tuning taught it to decline (instructions alone raised it to 77)</td></tr>
-      <tr><td rowspan="2"><b>Answer checks</b></td><td>Held-out: share of shown answers that are correct</td><td class="num">71%</td><td class="num">86%</td><td>Fine-tuned model with the checks</td></tr>
-      <tr><td>FinanceBench, 112 questions (first model): correct answers shown</td><td class="num">9</td><td class="num">14</td><td>Computed figures accepted; uncited figures attributed to the source that holds them</td></tr>
-      <tr><td rowspan="3"><b>End to end</b></td><td>FinanceBench, 51 numeric questions, right page given: correct</td><td class="num">22</td><td class="num">33</td><td>Llama 3.2 3B replaced by the fine-tuned Gemma 4 E2B</td></tr>
-      <tr><td>Same, with the search: correct / wrong</td><td class="num">14 / 31</td><td class="num">15 / 13</td><td>Same; wrong answers fell by more than half</td></tr>
-      <tr><td>Same, current search and checks: correct / shown answers that are correct</td><td class="num">15</td><td class="num">20 / 20 of 27</td><td>Search redesigned twice; rows found by their name; long tables keep their years; results compared with SEC data</td></tr>
-      <tr><td rowspan="2"><b>Speed</b></td><td>Time per new answer on the server</td><td class="num">30&ndash;33 s</td><td class="num">about 21 s</td><td>Model server built for the processor's AVX-512 and AMX units</td></tr>
-      <tr><td>Prompt reading speed</td><td class="num">79 tokens/s</td><td class="num">151 tokens/s</td><td>Same</td></tr>
-    </table>
-  </div>
-  <p class="muted" style="margin-top:8px">The gap between 33 correct with the right page and 20 with the search shows where the next gain lies: finding the right passage. Live figures from the running server are on the <a href="/performance">performance page</a>.</p>
-
-  <h2 id="studies">Comparative studies and ablations</h2>
-  <p>An ablation changes one part of the system and keeps everything else fixed, so that the effect of that part can be measured. All comparisons below use the same questions, prompts and decoding settings; where two results are compared question by question, McNemar's exact test gives the probability <i>p</i> that a difference this large arises by chance.</p>
-
-  <h3>1. Base models: which small model to start from</h3>
-  <p class="muted">Held-out test, plain prompt, passage given. Lookup: 208 questions; calculation: 239; multi-step: 83; invented: answers given to 93 questions the passage cannot answer.</p>
-  <div class="card tbl scroll">
-    <table class="abl">
-      <tr><th>Model</th><th class="num">Lookup</th><th class="num">Calculation</th><th class="num">Multi-step</th><th class="num">Invented</th><th>Fine-tunable in 8 GB</th></tr>
-      <tr><td>Llama 3.2 3B (first prototype)</td><td class="num">69%</td><td class="num">56%</td><td class="num">31%</td><td class="num">73</td><td>yes</td></tr>
-      <tr class="ours"><td>Gemma 4 E2B (chosen)</td><td class="num">85%</td><td class="num">54%</td><td class="num">16%</td><td class="num">34</td><td>yes</td></tr>
-      <tr><td>Qwen3 4B Instruct 2507</td><td class="num">87%</td><td class="num">78%</td><td class="num">59%</td><td class="num">19</td><td>yes</td></tr>
-      <tr><td>Phi-4-mini</td><td class="num">78%</td><td class="num">48%</td><td class="num">0%</td><td class="num">30</td><td>yes</td></tr>
-      <tr><td>Ministral 3 3B</td><td class="num">77%</td><td class="num">56%</td><td class="num">14%</td><td class="num">26</td><td>yes</td></tr>
-      <tr><td>Granite 4.1 3B</td><td class="num">68%</td><td class="num">31%</td><td class="num">8%</td><td class="num">19</td><td>yes</td></tr>
-      <tr><td>Gemma 4 E4B (reference)</td><td class="num">79%</td><td class="num">67%</td><td class="num">47%</td><td class="num">24</td><td>no</td></tr>
-      <tr><td>Qwen3.5 4B (reference)</td><td class="num">93%</td><td class="num">66%</td><td class="num">30%</td><td class="num">24</td><td>no</td></tr>
-    </table>
-  </div>
-  <p class="muted">Gemma 4 E2B was chosen because it is the fastest, reads single figures well and has one clear weakness, multi-step calculation, that fine-tuning can target. Qwen3 4B is stronger overall and was kept as a reference.</p>
-
-  <h3>2. Answer format: plain answer versus show-your-work with a calculator</h3>
-  <div class="card tbl scroll">
-    <table class="abl">
-      <tr><th>Model</th><th class="num">Correct of 530, plain &rarr; show work</th><th class="num">Multi-step of 83</th><th class="num">Invented of 93</th><th class="num"><i>p</i></th></tr>
-      <tr><td>Gemma 4 E2B</td><td class="num">317 &rarr; 365</td><td class="num">13 &rarr; 48</td><td class="num">34 &rarr; 77</td><td class="num">&lt; 0.0001</td></tr>
-      <tr><td>Gemma 4 E4B</td><td class="num">363 &rarr; 432</td><td class="num">39 &rarr; 62</td><td class="num">24 &rarr; 39</td><td class="num">&lt; 0.0001</td></tr>
-      <tr><td>Qwen3 4B Instruct 2507</td><td class="num">416 &rarr; 414</td><td class="num">49 &rarr; 47</td><td class="num">19 &rarr; 29</td><td class="num">not significant</td></tr>
-    </table>
-  </div>
-  <p class="muted">The calculator fixes arithmetic, but instructions alone make the small model compute something even when the figures are missing (invented 34 &rarr; 77). Qwen3 mostly ignored the format.</p>
-
-  <h3>3. Fine-tuning: what the training itself contributed</h3>
-  <div class="card tbl scroll">
-    <table class="abl">
-      <tr><th>Gemma 4 E2B, show-your-work prompt</th><th class="num">Correct of 530</th><th class="num">Calculation</th><th class="num">Multi-step</th><th class="num">Invented</th><th class="num">Shown answers correct</th></tr>
-      <tr><td>Untrained, built exactly like the fine-tune (control)</td><td class="num">308</td><td class="num">93</td><td class="num">47</td><td class="num">70</td><td class="num">59%</td></tr>
-      <tr><td>Untrained, as released through Ollama</td><td class="num">365</td><td class="num">153</td><td class="num">48</td><td class="num">77</td><td class="num">71%</td></tr>
-      <tr class="ours"><td>Fine-tuned (served on this site)</td><td class="num">429</td><td class="num">195</td><td class="num">61</td><td class="num">13</td><td class="num">86%</td></tr>
-      <tr><td>Gemma 4 E4B, twice the size, untrained</td><td class="num">432</td><td class="num">184</td><td class="num">62</td><td class="num">39</td><td class="num">85%</td></tr>
-    </table>
-  </div>
-  <p class="muted">Fine-tuned versus control: <i>p</i> = 2&times;10<sup>&minus;19</sup>; versus the released model: <i>p</i> = 8&times;10<sup>&minus;8</sup>; versus Gemma 4 E4B: <i>p</i> = 0.85, no significant difference in accuracy, with three times fewer invented figures (<i>p</i> = 3&times;10<sup>&minus;6</sup>).</p>
-
-  <div class="card callout" id="why-e2b">
-    <p><b>Why Gemma 4 E2B, not Qwen3 4B, although Qwen3 4B scored higher before training.</b></p>
-    <ol>
-      <li><b>A weakness that training can fix.</b> Qwen3 4B already calculated well (calculation 78%, multi-step 59%), so a fine-tune would have had little to add. Gemma 4 E2B read single values almost as well (lookup 85% versus 87%) but solved only 16% of multi-step questions. Fine-tuning raised its multi-step score from 48 to 61 of 83.</li>
-      <li><b>Speed on a processor.</b> Gemma 4 E2B has about half the effective parameters of Qwen3 4B. Reading the prompt (prefill) is about 70% of the answer time on the server, and its cost grows roughly with model size.</li>
-      <li><b>The answer format.</b> The calculator check needs the show-your-work format. Qwen3 4B largely ignored it (416 &rarr; 414 correct); Gemma 4 E2B followed it (317 &rarr; 365).</li>
-      <li><b>The result.</b> Fine-tuned Gemma 4 E2B: 429 correct of 530; untrained Qwen3 4B with its better prompt (plain): 416 (<i>p</i> = 0.25, no significant difference), with 13 versus 19 invented answers, at the speed of the smaller model.</li>
-    </ol>
-    <p class="muted">Not tested: a fine-tuned Qwen3 4B. It fits the same 8 GB card and might score higher; this is a planned follow-up experiment.</p>
-  </div>
-
-  <h3>4. Earlier fine-tunes of Llama 3.2 3B</h3>
-  <div class="card tbl scroll">
-    <table class="abl">
-      <tr><th>Version</th><th>Change</th><th class="num">FinanceBench, right page given</th></tr>
-      <tr><td>Base model</td><td>&mdash;</td><td class="num">48%</td></tr>
-      <tr><td>v1</td><td>7,171 public question-answer pairs (short paragraphs)</td><td class="num">20%</td></tr>
-      <tr><td>v2</td><td>Passages from our own search, answers verified with XBRL</td><td class="num">30%</td></tr>
-      <tr><td>v3</td><td>Plus answers from a larger teacher model (Qwen2.5 7B)</td><td class="num">45%</td></tr>
-      <tr><td>v3.1</td><td>Plus multi-step question types; held-out: 284 vs base 295 correct, invented 32 vs 71</td><td class="num">tie</td></tr>
-    </table>
-  </div>
-
-  <h3>5. Search</h3>
-  <p class="muted">FinanceBench, 112 questions: share whose evidence page is among the passages given to the model.</p>
-  <div class="card tbl scroll">
-    <table class="abl">
-      <tr><th>Configuration</th><th class="num">Top 4</th><th class="num">Top 8</th><th class="num">Search time</th></tr>
-      <tr><td>Meaning (bge-small) and keywords (BM25), first version</td><td class="num">14%</td><td class="num">23%</td><td class="num"></td></tr>
-      <tr><td>Keywords only, before / after the finance glossary and table preference</td><td class="num">4.5% &rarr; 38%</td><td class="num">9% &rarr; 50%</td><td class="num"></td></tr>
-      <tr><td>Both, with glossary, table preference and company matching</td><td class="num">45%</td><td class="num">54%</td><td class="num">242 ms</td></tr>
-      <tr><td>+ cross-encoder reranker MiniLM-L-6, replacing the order</td><td class="num">33%</td><td class="num">44%</td><td class="num">2.0 s</td></tr>
-      <tr><td>+ cross-encoder reranker bge-reranker-base, replacing the order</td><td class="num">32%</td><td class="num">46%</td><td class="num">9.5 s</td></tr>
-      <tr><td>+ MiniLM-L-6, fused with the original order</td><td class="num">35%</td><td class="num">52%</td><td class="num">1.8 s</td></tr>
-      <tr><td>Statement-aware passage splitting</td><td class="num">44.6%</td><td class="num">52%</td><td class="num"></td></tr>
-      <tr class="ours"><td>Same, in Qdrant (served)</td><td class="num">49.1%</td><td class="num">55%</td><td class="num">29 ms</td></tr>
-    </table>
-  </div>
-  <p class="muted">The rerankers, trained on web search, made the search worse and stay off. The last two rows differ within chance (<i>p</i> = 0.23).</p>
-
-  <h3>6. How much the model reads</h3>
-  <div class="card tbl scroll">
-    <table class="abl">
-      <tr><th>FinanceBench, 51 numeric questions, fine-tuned model</th><th class="num">Correct</th><th class="num">Wrong</th></tr>
-      <tr><td>Right page given instead of searched (upper bound)</td><td class="num">33</td><td class="num">14</td></tr>
-      <tr><td>4 passages, first search design (measured 22 Dec)</td><td class="num">15</td><td class="num">13</td></tr>
-      <tr><td>3 passages, first search design (22 Dec; 31% faster)</td><td class="num">13</td><td class="num">10</td></tr>
-      <tr><td>4 passages, second search design</td><td class="num">24</td><td class="num">19</td></tr>
-    </table>
-  </div>
-  <p class="muted">Shortening each passage to the lines that share words with the question was also tested on the server setup: 19 correct with whole passages, 13, 6 and 5 at 1,200, 800 and 500 characters. Both speed-ups were rejected. The search in use today gives 20 correct answers; the difference to 24 may be chance, and the larger tests above decided for it.</p>
-
-  <h3>7. Speed of the model on the processor</h3>
-  <div class="card tbl scroll">
-    <table class="abl">
-      <tr><th>Setting (2 processor cores, about 2,300-token prompt)</th><th class="num">Time to first word</th></tr>
-      <tr><td>Batch 128</td><td class="num">30.8 s</td></tr>
-      <tr><td>Batch 512 (previous default)</td><td class="num">27.5&ndash;30.0 s</td></tr>
-      <tr><td>Batch 2048, no flash attention</td><td class="num">33.3 s</td></tr>
-      <tr><td>Batch 512 with flash attention</td><td class="num">25.2 s</td></tr>
-      <tr class="ours"><td>Batch 2048 with flash attention</td><td class="num">22.1 s</td></tr>
-    </table>
-  </div>
-  <p class="muted">On the AWS server, the model server built for the processor's AVX-512 and AMX units read the prompt at 151 tokens per second against 79 for a portable build; a simpler 4-bit format (Q4_0) gave no gain (144.6 vs 143.7 tokens per second).</p>
-
   <h2 id="limits">Known limits</h2>
   <dl>
     <dt>The search is the weakest step.</dt>
     <dd>For about half of the FinanceBench questions, the passage with the answer is not among the four found. The question is then declined.</dd>
     <dt>Neighbouring years in a table.</dt>
     <dd>A 10-K table usually shows three years side by side. The model can occasionally take the figure from the wrong column. For a standard item, the comparison with the company's SEC data catches this. For any other item the program reads the table itself and withholds a figure that stands under another year. This stops about half of such errors in a test; in the others the passage does not show the years clearly. The answer is therefore labelled &ldquo;Found in the filing, not SEC verified&rdquo; and the source passage is shown.</dd>
-    <dt>Figures, not narrative.</dt>
-    <dd>The model was trained on figures and calculations. Descriptive questions, such as risk factors, are often declined.</dd>
+    <dt>Reasons and descriptions.</dt>
+    <dd>The model was trained on figures and calculations. Given the right passage, it answered 17 of 24 questions for a reason or a description completely and 5 in part. In a test of the search, that passage was among the four found for 24 of 37 such questions; for the others the question is usually declined.</dd>
   </dl>
 </main>
 

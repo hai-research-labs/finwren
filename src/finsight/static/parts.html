@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The parts of {{product}}: the fine-tuned model, the server and its containers, monitoring, speed and cost, the help chat and the connection for AI assistants.">
+<title>The parts in detail · {{product}}</title>
+{{head}}
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/design.css">
+</head>
+<body>
+{{header}}
+
+<main class="wrap narrow">
+  {{subjects}}
+  <h1>The parts in detail</h1>
+  <p class="lead">{{product}} runs on one small server without a graphics card, with a language model that was fine-tuned on a single laptop. Choose a part to read more about it.</p>
+  <!-- The whole system on one screen. A new part is one more block here and a page of its own. -->
+  <div class="map" role="navigation" aria-label="Map of the system">
+    <p class="layer">What people use</p>
+    <div class="parts three">
+      <a class="part" href="/"><b>{{assistant_name}}</b><span>Questions about a company&rsquo;s annual report</span><i>Ask &rarr;</i></a>
+      <a class="part" href="/design/help"><b>{{help_name}}</b><span>Questions about {{product}} itself</span><i>Open &rarr;</i></a>
+      <a class="part" href="/integrations"><b>AI assistants</b><span>The same answers inside Claude, Cursor or VS Code, over MCP</span><i>Open &rarr;</i></a>
+    </div>
+    <div class="down" aria-hidden="true">&darr;</div>
+    <p class="layer">What does the work</p>
+    <div class="parts three">
+      <a class="part main" href="/design/how-it-works#flow"><b>Answers</b><span>Reads the question, picks the source, writes and checks</span><i>Open &rarr;</i></a>
+      <a class="part main" href="/design/help"><b>Help</b><span>Chooses what a large model may read, and checks what it writes</span><i>Open &rarr;</i></a>
+      <div class="part planned"><b>Agent</b><span>Several steps for one task, such as comparing companies</span><i>Planned</i></div>
+    </div>
+    <div class="down" aria-hidden="true">&darr;</div>
+    <p class="layer">What they rely on</p>
+    <div class="parts four">
+      <a class="part" href="/design/how-it-works#search"><b>Search</b><span>Finds the right passages of a report</span><i>Open &rarr;</i></a>
+      <a class="part" href="#model"><b>Models</b><span>A small one for reports, a large one for help</span><i>Open &rarr;</i></a>
+      <a class="part" href="/design/how-it-works#checks"><b>Checks</b><span>Numbers, years, rows and SEC data</span><i>Open &rarr;</i></a>
+      <a class="part" href="/design/how-it-works#routing"><b>Data</b><span>Reports and figures filed with the SEC</span><i>Open &rarr;</i></a>
+    </div>
+    <div class="down" aria-hidden="true">&darr;</div>
+    <p class="layer">What it runs on</p>
+    <div class="parts three">
+      <a class="part" href="#system"><b>Server</b><span>One server, each part in its own container</span><i>Open &rarr;</i></a>
+      <a class="part" href="/design/development#releases"><b>Releases</b><span>Tests, a staging site, and a way back</span><i>Open &rarr;</i></a>
+      <a class="part" href="#monitoring"><b>Monitoring</b><span>A trace of each answer, and live counts</span><i>Open &rarr;</i></a>
+    </div>
+  </div>
+
+  <h2 id="model">The model: making a small model reliable</h2>
+  <p>The goal was a model small enough to answer on an ordinary processor, at the accuracy of larger models, and trained within the budget of one laptop graphics card (8 GB).</p>
+
+  <h3>What the training added</h3>
+  <p>The model is Gemma 4 E2B, released by Google. It read single figures well, but solved only 13 of 83 calculations of several steps. It was therefore taught to &ldquo;show its work&rdquo;: list the figures it uses with their source, give the formula, and leave the arithmetic to the calculator. Asking for this format in the instructions alone helped with calculations but made the model invent figures more often. Fine-tuning on 1,365 worked examples from 51 other companies (about two hours on the laptop) gave both: correct calculations and far fewer invented figures.</p>
+  <p class="muted">The test below gives the model the passage that holds the answer, so it measures reading and reasoning, not the search. 530 questions have a numeric answer; in 93 the passage does not contain the answer, and the right response is to decline.</p>
+
+  <div class="twocol">
+    <div class="card chart">
+      <h3>Correct answers</h3>
+      <p class="sub">out of 530 questions; higher is better</p>
+      <div class="bar"><span>Gemma 4 E2B, as released</span><div class="track"><div class="fill" style="width:59.8%"></div><span class="val" style="left:59.8%">317</span></div></div>
+      <div class="bar"><span>+ show-your-work instructions</span><div class="track"><div class="fill" style="width:68.9%"></div><span class="val" style="left:68.9%">365</span></div></div>
+      <div class="bar"><span><b>+ fine-tuning (this site)</b></span><div class="track"><div class="fill ours" style="width:80.9%"></div><span class="val" style="left:80.9%">429</span></div></div>
+      <div class="bar"><span>Gemma 4 E4B, twice the size</span><div class="track"><div class="fill" style="width:81.5%"></div><span class="val" style="left:81.5%">432</span></div></div>
+    </div>
+    <div class="card chart">
+      <h3>Invented figures</h3>
+      <p class="sub">out of 93 questions the passage cannot answer; lower is better</p>
+      <div class="bar"><span>Gemma 4 E2B, as released</span><div class="track"><div class="fill" style="width:36.6%"></div><span class="val" style="left:36.6%">34</span></div></div>
+      <div class="bar"><span>+ show-your-work instructions</span><div class="track"><div class="fill" style="width:82.8%"></div><span class="val" style="left:82.8%">77</span></div></div>
+      <div class="bar"><span><b>+ fine-tuning (this site)</b></span><div class="track"><div class="fill ours" style="width:14%"></div><span class="val" style="left:14%">13</span></div></div>
+      <div class="bar"><span>Gemma 4 E4B, twice the size</span><div class="track"><div class="fill" style="width:41.9%"></div><span class="val" style="left:41.9%">39</span></div></div>
+    </div>
+  </div>
+  <div class="card callout">
+    <p><b>Result.</b> The fine-tuned model answers 429 questions correctly, against 432 for a model twice its size; the test finds no significant difference (p = 0.85), which does not prove that they are equal. It invents figures one third as often (13 against 39). Multi-step calculations rose from 13 to 61 of 83. The gain was checked with McNemar's test, which compares two models question by question. Against the released model with the same instructions (365 correct), p = 8&times;10<sup>&minus;8</sup>. Against the same model built the same way without fine-tuning (308 correct), p = 2&times;10<sup>&minus;19</sup>. A gain this large is very unlikely to be chance.</p>
+  </div>
+  <p class="muted">Why this model was chosen, and which attempts failed first: <a href="/design/decisions#model-choice">Decisions and experiments</a>.</p>
+
+  <h2 id="system">The system</h2>
+  <p>All parts run as separate containers on one cloud server, behind a single HTTPS entry point. The model and the report index were prepared on a laptop; releases arrive through the delivery pipeline at the bottom.</p>
+  <figure class="card diagram sysfig">
+    <div class="scroll">
+    <svg viewBox="0 0 800 656" role="img" aria-labelledby="dgt dgd">
+      <title id="dgt">System design of {{product}}</title>
+      <desc id="dgd">A web browser finds the server through Cloudflare DNS and connects to Caddy, which provides HTTPS, on one AWS EC2 server (us-east-2, 2 vCPU, 8 GB) running Docker Compose. In the {{product}} app container, a Python FastAPI service, a question passes admission (rate limit and queue), the answer cache, input checks and the router. A standard item, for one or several years, is answered from SEC EDGAR XBRL figures; other questions go through hybrid search in Qdrant, the model client calling the llama.cpp server with the fine-tuned model, and answer checks with a calculator, and the response streams back through Caddy with its trace. Every step sends a span to Phoenix, reachable only through an SSH tunnel. AI assistants reach the same service through MCP over HTTPS. On GitHub, Actions test every pull request and publish the image to the GHCR registry, tagged live; the release timer on the server pulls it, verifies it and rolls back on failure. The model is fine-tuned on a laptop and published with the index on Hugging Face. The model server downloads the model at its first start and keeps it on the server; the index files are copied into the app image when GitHub Actions builds it, and the app loads them into Qdrant.</desc>
+      <defs><marker id="ar4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0 L10 5 L0 10 z"/></marker></defs>
+      <rect class="frame aws" x="12" y="88" width="776" height="408" rx="12"/>
+      <rect class="frame app" x="44" y="186" width="726" height="202" rx="12"/>
+      <rect class="frame" x="12" y="524" width="394" height="124" rx="12"/>
+      <rect class="frame" x="418" y="524" width="370" height="124" rx="12"/>
+      <rect class="box" x="64" y="12" width="140" height="52" rx="9"/>
+      <text class="t" x="134" y="34" text-anchor="middle">Web browser</text>
+      <text class="s" x="134" y="50" text-anchor="middle">chat page</text>
+      <rect class="box" x="246" y="12" width="140" height="52" rx="9"/>
+      <text class="t" x="316" y="34" text-anchor="middle">Cloudflare</text>
+      <text class="s" x="316" y="50" text-anchor="middle">DNS</text>
+      <rect class="box" x="428" y="12" width="140" height="52" rx="9"/>
+      <text class="t" x="498" y="34" text-anchor="middle">AI assistant</text>
+      <text class="s" x="498" y="50" text-anchor="middle">MCP client</text>
+      <rect class="box" x="610" y="12" width="140" height="52" rx="9"/>
+      <text class="t" x="680" y="34" text-anchor="middle">SEC EDGAR</text>
+      <text class="s" x="680" y="50" text-anchor="middle">XBRL figures, 10-Ks</text>
+      <rect class="box" x="64" y="110" width="140" height="52" rx="9"/>
+      <text class="t" x="134" y="132" text-anchor="middle">Caddy</text>
+      <text class="s" x="134" y="148" text-anchor="middle">HTTPS, reverse proxy</text>
+      <rect class="box" x="64" y="206" width="140" height="52" rx="9"/>
+      <text class="t" x="134" y="228" text-anchor="middle">Admission</text>
+      <text class="s" x="134" y="244" text-anchor="middle">rate limit, queue</text>
+      <rect class="box" x="246" y="206" width="140" height="52" rx="9"/>
+      <text class="t" x="316" y="228" text-anchor="middle">Answer cache</text>
+      <text class="s" x="316" y="244" text-anchor="middle">repeat questions</text>
+      <rect class="box" x="428" y="206" width="140" height="52" rx="9"/>
+      <text class="t" x="498" y="228" text-anchor="middle">Input checks</text>
+      <text class="s" x="498" y="244" text-anchor="middle">topic, advice</text>
+      <rect class="box" x="610" y="206" width="140" height="52" rx="9"/>
+      <text class="t" x="680" y="228" text-anchor="middle">Router</text>
+      <text class="s" x="680" y="244" text-anchor="middle">company, year</text>
+      <rect class="box core" x="64" y="318" width="140" height="52" rx="9"/>
+      <text class="t" x="134" y="340" text-anchor="middle">Response</text>
+      <text class="s" x="134" y="356" text-anchor="middle">streamed, with trace</text>
+      <rect class="box" x="246" y="318" width="140" height="52" rx="9"/>
+      <text class="t" x="316" y="340" text-anchor="middle">Answer checks</text>
+      <text class="s" x="316" y="356" text-anchor="middle">sources, calculator</text>
+      <rect class="box" x="428" y="318" width="140" height="52" rx="9"/>
+      <text class="t" x="498" y="340" text-anchor="middle">Model client</text>
+      <text class="s" x="498" y="356" text-anchor="middle">prompt + passages</text>
+      <rect class="box" x="610" y="318" width="140" height="52" rx="9"/>
+      <text class="t" x="680" y="340" text-anchor="middle">Hybrid search</text>
+      <text class="s" x="680" y="356" text-anchor="middle">meaning + keywords</text>
+      <rect class="box" x="64" y="424" width="140" height="52" rx="9"/>
+      <text class="t" x="134" y="446" text-anchor="middle">Phoenix</text>
+      <text class="s" x="134" y="462" text-anchor="middle">traces, SSH tunnel</text>
+      <rect class="box" x="246" y="424" width="140" height="52" rx="9"/>
+      <text class="t" x="316" y="446" text-anchor="middle">Release timer</text>
+      <text class="s" x="316" y="462" text-anchor="middle">pull, verify, roll back</text>
+      <rect class="box" x="428" y="424" width="140" height="52" rx="9"/>
+      <text class="t" x="498" y="446" text-anchor="middle">llama.cpp server</text>
+      <text class="s" x="498" y="462" text-anchor="middle">fine-tuned model</text>
+      <rect class="box" x="610" y="424" width="140" height="52" rx="9"/>
+      <text class="t" x="680" y="446" text-anchor="middle">Qdrant</text>
+      <text class="s" x="680" y="462" text-anchor="middle">vector database</text>
+      <rect class="box" x="64" y="550" width="140" height="52" rx="9"/>
+      <text class="t" x="134" y="572" text-anchor="middle">GitHub Actions</text>
+      <text class="s" x="134" y="588" text-anchor="middle">tests on every PR</text>
+      <rect class="box" x="246" y="550" width="140" height="52" rx="9"/>
+      <text class="t" x="316" y="572" text-anchor="middle">Registry</text>
+      <text class="s" x="316" y="588" text-anchor="middle">GHCR, tagged live</text>
+      <rect class="box" x="428" y="550" width="140" height="52" rx="9"/>
+      <text class="t" x="498" y="572" text-anchor="middle">Hugging Face</text>
+      <text class="s" x="498" y="588" text-anchor="middle">model, index files</text>
+      <rect class="box" x="610" y="550" width="140" height="52" rx="9"/>
+      <text class="t" x="680" y="572" text-anchor="middle">Laptop</text>
+      <text class="s" x="680" y="588" text-anchor="middle">fine-tuning, 8 GB GPU</text>
+      <path class="ln dash" d="M204 38.0 H243" marker-end="url(#ar4)"/>
+      <path class="ln" d="M134 64 V107" marker-end="url(#ar4)"/>
+      <path class="ln" d="M134 162 V203" marker-end="url(#ar4)"/>
+      <path class="ln" d="M204 232.0 H243" marker-end="url(#ar4)"/>
+      <path class="ln" d="M386 232.0 H425" marker-end="url(#ar4)"/>
+      <path class="ln" d="M568 232.0 H607" marker-end="url(#ar4)"/>
+      <path class="ln" d="M680 258 V315" marker-end="url(#ar4)"/>
+      <path class="ln" d="M610 344.0 H571" marker-end="url(#ar4)"/>
+      <path class="ln" d="M428 344.0 H389" marker-end="url(#ar4)"/>
+      <path class="ln" d="M246 344.0 H207" marker-end="url(#ar4)"/>
+      <path class="ln" d="M64 344.0 H28 V136.0 H61" marker-end="url(#ar4)"/>
+      <path class="ln" d="M498 64 V203" marker-end="url(#ar4)"/>
+      <path class="ln" d="M680 206 V67" marker-end="url(#ar4)"/>
+      <path class="ln dash" d="M680 370 V421" marker-end="url(#ar4)"/>
+      <path class="ln dash" d="M498 370 V421" marker-end="url(#ar4)"/>
+      <path class="ln dash" d="M134 370 V421" marker-end="url(#ar4)"/>
+      <path class="ln" d="M204 576.0 H243" marker-end="url(#ar4)"/>
+      <path class="ln" d="M316 550 V479" marker-end="url(#ar4)"/>
+      <path class="ln" d="M610 576.0 H571" marker-end="url(#ar4)"/>
+      <path class="ln dash" d="M498 550 V479" marker-end="url(#ar4)"/>
+      <path class="ln dash" d="M498 602 V624 H134 V605" marker-end="url(#ar4)"/>
+      <text class="f" x="226" y="132" text-anchor="start">AWS EC2 SERVER · us-east-2</text>
+      <text class="f" x="226" y="148" text-anchor="start">2 vCPU · 8 GB · DOCKER COMPOSE</text>
+      <text class="f" x="400" y="292.0" text-anchor="middle">APP CONTAINER · PYTHON, FASTAPI</text>
+      <text class="f" x="24" y="541" text-anchor="start">GITHUB</text>
+      <text class="f" x="776" y="541" text-anchor="end">LAPTOP AND HUGGING FACE</text>
+      <text class="s lab" x="506.0" y="132" text-anchor="start">MCP over HTTPS</text>
+      <text class="s lab" x="688.0" y="132" text-anchor="start">a range</text>
+      <text class="s lab" x="688.0" y="146" text-anchor="start">of years</text>
+      <text class="s lab" x="142.0" y="412" text-anchor="start">spans</text>
+      <text class="s lab" x="324.0" y="514" text-anchor="start">pulls image</text>
+      <text class="s lab" x="506.0" y="514" text-anchor="start">model, first start only</text>
+      <text class="s lab" x="142.0" y="640" text-anchor="start">index files, when the image is built</text>
+    </svg>
+    </div>
+    <figcaption>Solid arrows follow a request and a release; dashed arrows are lookups, calls to services and telemetry. Hugging Face stores the files but answers no questions: GitHub Actions copies the index files into the app image when it builds it, and the model server downloads the model at its first start and keeps it. Inside the AWS server, each box outside the app runs as its own container, except the release timer, which runs on the server itself.</figcaption>
+  </figure>
+  <div class="card scroll" style="padding:4px 6px; margin-top:12px">
+    <table>
+      <tr><th>Part</th><th>Role</th><th>Why this choice</th></tr>
+      <tr><td>{{product}} app</td><td>Runs every step from the question to the answer; serves the page and the API.</td><td>One Python service holds all the rules, so the web page and MCP give identical answers.</td></tr>
+      <tr><td>llama.cpp server</td><td>Runs the language model on the processor.</td><td>Uses the processor's fastest instructions (AVX-512, AMX), about twice the speed of a generic build.</td></tr>
+      <tr><td>Qdrant</td><td>Stores every passage with its embedding and its keywords; finds the best matches.</td><td>Open source, one container, keeps companies added by visitors across restarts, filters by company and year.</td></tr>
+      <tr><td>Phoenix</td><td>Shows the trace of every request: passages found, exact prompt, model output, check results.</td><td>Open source, self-hosted, reads the OpenTelemetry standard; reachable only through an encrypted tunnel.</td></tr>
+      <tr><td>Caddy</td><td>HTTPS in front of the app.</td><td>Obtains and renews certificates automatically.</td></tr>
+    </table>
+  </div>
+
+  <h2 id="operations">Monitoring and protection</h2>
+  <dl>
+    <dt id="monitoring">Observability: traces and live metrics</dt>
+    <dd>Every answer is recorded as a trace, a timed record of each step, in the OpenTelemetry standard: the passages found and their scores, the exact prompt, the model's raw output and the result of each check. The same trace is shown to visitors under each answer as &ldquo;How this answer was made&rdquo;, and is sent to Phoenix, where every request can be inspected. A wrong answer can thus be traced to the step that failed without running it again. The traces are also aggregated into live metrics on the <a href="/performance">performance page</a>: answers, declines by reason, failures, answers blocked by the checks, calculations corrected, and the median and 95th-percentile time of each step.</dd>
+    <dt>Protection against abuse</dt>
+    <dd>Requests per visitor are limited, questions and pasted text have size limits, and attempts to override the model's instructions are declined.</dd>
+  </dl>
+
+  <h2 id="speed">Speed and cost</h2>
+  <p>Most of the answer time is spent by the model reading the four passages (about 2,300 words) on the server's processor. A larger server reads faster:</p>
+  <div class="card" style="padding:4px 6px">
+    <table>
+      <tr><th>Server</th><th>Cost per month</th><th>Time per new answer</th></tr>
+      <tr class="current"><td>2 processor cores, no graphics card (this site)</td><td class="num">about $70</td><td class="num">about 20 s</td></tr>
+      <tr><td>4 processor cores</td><td class="num">about $140</td><td class="num">11&ndash;13 s (estimated)</td></tr>
+      <tr><td>Entry-level graphics card</td><td class="num">about $380</td><td class="num">1&ndash;2 s (estimated)</td></tr>
+    </table>
+  </div>
+  <p class="muted" style="margin-top:8px">A question that was asked before is answered instantly from a stored copy.</p>
+
+  <h2 id="connections">Two more ways to ask</h2>
+  <dl>
+    <dt><a href="/design/help">{{help_name}}</a></dt><dd>A second, smaller chat that answers questions about {{product}} itself. A large model writes the answers, and code limits it to the pages of this site.</dd>
+    <dt><a href="/integrations">MCP Integration</a></dt><dd>An AI assistant such as Claude, Cursor or VS Code can ask the same questions and gets the same checked answers.</dd>
+  </dl>
+</main>
+
+<footer>
+  <div class="wrap narrow">
+    <p>{{product}}, an independent project by Yoga Suhas &middot; <a href="{{repo_url}}">Source code</a></p>
+  </div>
+</footer>
+</body>
+</html>

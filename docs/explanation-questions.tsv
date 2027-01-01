@@ -55,7 +55,7 @@ why	Why did Zoetis pay a bit less interest in 2025?	ZTS-2025-7-33	higher capital
 why	Why does Cigna have fewer medical customers in 2025?	CI-2025-7-18	the HCSC transaction	second
 why	Why was Lam Research's tax rate higher in fiscal 2026?	LRCX-2026-7-8	tax benefits from lapsed statutes of limitation in fiscal 2025; the global minimum tax in full effect	second
 why	why did nucor earn less interest income in 2025	NUE-2025-7-13	lower average investments; lower interest rates	second
-why	Why did Micron's automotive and embedded unit sell slightly more in 2026?	MU-2026-7-6	higher DRAM and NAND bit shipments; partly offset by lower selling prices	second
+trap	Why did Micron's automotive and embedded unit sell slightly more in 2026?	MU-2026-7-6	it rose 234%; the 3% is the change from 2024 to 2025	second
 why	why did vertex selling and admin costs go up in 2025	VRTX-2025-7-16	commercial investment for the launch of JOURNAVX	second
 why	What raised Marathon Petroleum's corporate expenses in 2025?	MPC-2025-7-27	higher contract services ($52 million)	second
 why	Why did Yum use more cash for investing in 2025?	YUM-2025-7-38	more spending on restaurant acquisitions; higher capital spending; the sale of the Devyani stake in the year before	second

@@ -13,9 +13,12 @@ from tests.browser.test_chat_page import ask
 
 PAGES = [
     "/",
-    "/architecture",
-    "/architecture/help",
-    "/development",
+    "/design",
+    "/design/how-it-works",
+    "/design/parts",
+    "/design/help",
+    "/design/decisions",
+    "/design/development",
     "/integrations",
     "/performance",
 ]
@@ -171,25 +174,18 @@ def test_the_performance_page_works_without_counts(page: Page, site: Site, visit
 
 def test_no_page_counts_the_tests(page: Page, site: Site) -> None:
     """Such a number is out of date with the next change."""
-    for path in (
-        "/",
-        "/architecture",
-        "/architecture/help",
-        "/development",
-        "/integrations",
-        "/performance",
-    ):
+    for path in PAGES:
         page.goto(site.url + path)
         assert not re.search(r"\d\+? (automated )?tests\b", page.content()), path
 
 
 def test_every_page_gives_the_same_score_for_the_current_search(page: Page, site: Site) -> None:
-    """Architecture said 21 and 24 of 51 while Performance said 19."""
+    """One page said 21 and 24 of 51 while Performance said 19."""
     page.goto(f"{site.url}/performance")
     row = page.locator("tr", has_text="FinanceBench, 51 numeric questions, search included")
     found = re.search(r"(\d+) correct", row.inner_text())
     assert found
-    page.goto(f"{site.url}/architecture")
+    page.goto(f"{site.url}/design/decisions")
     text = page.locator("main").inner_text()
     for sentence in (
         "with the first search design and {} with the current one",
@@ -197,14 +193,14 @@ def test_every_page_gives_the_same_score_for_the_current_search(page: Page, site
         "The search in use today gives {} correct",
     ):
         assert sentence.format(found[1]) in text
-    page.goto(f"{site.url}/development")
-    expect(page.locator("main")).to_contain_text(f"answers {found[1]} of 51 FinanceBench")
+    assert f"answers {found[1]} of 51 FinanceBench" in text
 
 
-def test_the_contents_of_the_development_page_lead_to_their_part(page: Page, site: Site) -> None:
-    page.goto(f"{site.url}/development")
+@pytest.mark.parametrize("name", ["how-it-works", "decisions", "development"])
+def test_the_contents_of_a_page_lead_to_their_part(page: Page, site: Site, name: str) -> None:
+    page.goto(f"{site.url}/design/{name}")
     links = page.locator(".toc a")
-    assert links.count() >= 8
+    assert links.count() >= 6
     for link in links.all():
         expect(page.locator(link.get_attribute("href") or "")).to_have_count(1)
 
@@ -212,7 +208,7 @@ def test_the_contents_of_the_development_page_lead_to_their_part(page: Page, sit
 def test_only_the_current_phase_is_open_and_the_others_open_with_the_keyboard(
     page: Page, site: Site
 ) -> None:
-    page.goto(f"{site.url}/development")
+    page.goto(f"{site.url}/design/development")
     phases = page.locator("details.phase")
     assert phases.count() >= 4
     expect(page.locator("details.phase[open]")).to_have_count(1)
@@ -239,13 +235,15 @@ def test_the_results_of_each_release_agree_with_their_arrows(page: Page, site: S
         cells = [cell.inner_text().strip() for cell in line.locator("td").all()]
         assert len(cells) == 4
         reason, _, links = cells[3].partition("Code: ")
+        links, _, staging = links.partition(" \u00b7 Staging test: ")
+        assert not staging or re.match(r"\d+ checks, ", staging)
         assert reason.strip().endswith((".", ").")) and re.match(
             r"\d+(, \d+)*( \u00b7 Issue|$)", links
         )
         for link in line.locator("a").all():
             number = link.inner_text()
             assert re.search(rf"/(pull|issues)/{number}$", link.get_attribute("href") or "")
-        assert re.search(r"\d", cells[1] + cells[2])
+        assert re.search(r"\d+ of \d+" if cells[1] == cells[2] else r"\d", " ".join(cells[1:]))
         for column, most in ((1, 51), (2, 502)):
             found = re.fullmatch(r"(\d+)(?:\s*([\u25b2\u25bc=])\s*(\d*))?", cells[column])
             if not found:
@@ -272,7 +270,7 @@ def test_the_first_line_keeps_a_distance_from_the_menu(page: Page, site: Site, p
 
 
 def test_the_map_shows_every_part_and_leads_to_it(page: Page, site: Site) -> None:
-    page.goto(f"{site.url}/architecture")
+    page.goto(f"{site.url}/design/parts")
     parts = page.locator(".map .part")
     assert parts.count() == page.locator(".map a.part").count() + 1  # the planned one
     expect(page.locator(".map .planned")).to_contain_text("Agent")
@@ -281,24 +279,98 @@ def test_the_map_shows_every_part_and_leads_to_it(page: Page, site: Site) -> Non
         box = page.locator(".map").bounding_box()
         assert box and box["height"] < 660
     for name in ("Search", "Checks", "Releases", "Monitoring"):
+        page.goto(f"{site.url}/design/parts")
         page.locator(".map a.part", has_text=name).first.click()
         place = page.locator(":target").bounding_box()
-        assert place and size and -1 < place["y"] < size["height"]
-    page.locator(".map a.part", has_text="Wren Bot").click()
-    expect(page.locator("h1")).to_have_text("Help: how Wren Bot answers")
+        menu = page.locator("header.top").bounding_box()
+        assert place and size and menu and menu["height"] <= place["y"] < size["height"]
+    page.goto(f"{site.url}/design/parts")
+    page.locator(".map a.part", has_text="Wren Help").click()
+    expect(page.locator("h1")).to_have_text("How Wren Help answers")
 
 
-def test_the_page_of_a_part_leads_back_to_the_map(page: Page, site: Site) -> None:
-    page.goto(f"{site.url}/architecture/help")
-    expect(page.locator(".top nav a[aria-current]")).to_have_text("Architecture")
-    expect(page.locator(".tabs a[aria-current]")).to_have_text("Help")
+def test_the_pages_of_design_lead_to_each_other(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/design")
+    cards = page.locator(".deep a")
+    names = [card.locator("b").inner_text() for card in cards.all()]
+    assert len(names) == 4
+    for name in names:
+        page.locator(".deep a", has_text=name).click()
+        expect(page.locator("h1")).to_have_text(name)
+        expect(page.locator(".top nav a[aria-current]")).to_have_text("Design")
+        expect(page.locator(".tabs a[aria-current]")).to_have_count(1)
+        page.locator(".tabs a", has_text="Overview").click()
+        expect(page.locator("h1")).to_have_text("Design")
+    page.goto(f"{site.url}/design/help")
+    expect(page.locator(".tabs a[aria-current]")).to_have_text("Wren Help")
     more = page.locator("details.more")
     for one in more.all():
         expect(one.locator("p, ul").first).to_be_hidden()
         one.locator("summary").click()
         expect(one.locator("p, ul").first).to_be_visible()
-    page.locator(".crumb a").click()
-    expect(page.locator(".map")).to_be_visible()
+
+
+def test_the_path_of_a_question_changes_with_the_question(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/design")
+    figure, reason = page.locator(".pick button").all()
+    path = page.locator(".path:visible")
+    expect(path).to_have_count(1)
+    expect(path.locator("li")).to_have_count(5)
+    expect(path).to_contain_text("22,292 / 51,217")
+    assert round(100 * 22_292 / 51_217, 1) == 43.5
+    reason.focus()
+    page.keyboard.press("Enter")
+    expect(reason).to_have_attribute("aria-pressed", "true")
+    expect(figure).to_have_attribute("aria-pressed", "false")
+    expect(path).to_have_count(1)
+    expect(path.locator("li")).to_have_count(5)
+    expect(path).to_contain_text("not SEC verified")
+    expect(path).not_to_contain_text("51,217")
+    for button, shown in ((reason, reason), (figure, figure)):  # twice changes nothing
+        button.click()
+        expect(path.locator("li").first).to_contain_text(shown.inner_text())
+
+
+@pytest.mark.parametrize(
+    ("old", "new"),
+    [
+        ("/architecture", "/design"),
+        ("/architecture#model", "/design/parts#model"),
+        ("/architecture#limits", "/design/how-it-works#limits"),
+        ("/architecture#why-e2b", "/design/decisions#why-e2b"),
+        ("/architecture#releases", "/design/development#releases"),
+        ("/architecture/help#context", "/design/help#context"),
+        ("/development#experiments", "/design/decisions#experiments"),
+        ("/development#next", "/design/development#next"),
+        ("/story", "/design/development"),
+        ("/architecture#no-such-part", "/design#no-such-part"),
+        ("/architecture#constructor", "/design#constructor"),
+    ],
+)
+def test_an_old_link_leads_to_the_part_it_meant(page: Page, site: Site, old: str, new: str) -> None:
+    page.goto(site.url + old)
+    expect(page).to_have_url(site.url + new)
+    expect(page.locator("h1")).to_be_visible()
+
+
+def test_the_whole_menu_is_in_view_on_a_phone(page: Page, site: Site) -> None:
+    for width in (320, 360, 375, 390, 412, 430, 600):
+        page.set_viewport_size({"width": width, "height": 700})
+        page.goto(f"{site.url}/design")
+        for link in page.locator("header nav a").all():
+            box = link.bounding_box()
+            assert box and box["x"] >= 0 and box["x"] + box["width"] <= width, width
+
+
+def test_the_shares_of_the_150_questions_add_up(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/performance")
+    sizes = [int(n.split()[0]) for n in page.locator(".shares > span").all_inner_texts()]
+    assert sizes == [51, 112, 150]
+    for size, share in zip(sizes, page.locator(".share").all(), strict=True):
+        parts = share.locator("i").all()
+        assert sum(int(part.inner_text()) for part in parts) == size
+        for part in parts:  # drawn as wide as its number says
+            assert part.get_attribute("style") == f"flex:{part.inner_text()}"
 
 
 def test_the_performance_page_works_with_the_real_counts(page: Page, site: Site) -> None:
@@ -415,7 +487,7 @@ def test_the_theme_is_the_one_of_the_system_until_the_visitor_chooses(
     page.reload()
     expect(html).to_have_attribute("data-theme", "dark")
     assert page.evaluate(BACKGROUND) == dark
-    page.goto(f"{site.url}/architecture")
+    page.goto(f"{site.url}/design")
     page.get_by_label("Theme").select_option("System")
     page.go_back()  # the browser can keep the page as it was
     expect(theme).to_have_value("")
@@ -473,7 +545,7 @@ def test_the_theme_works_with_a_wrong_or_no_stored_choice(
     page: Page, site: Site, storage: str
 ) -> None:
     page.add_init_script(storage)
-    page.goto(f"{site.url}/architecture")
+    page.goto(f"{site.url}/design")
     theme = page.get_by_label("Theme")
     expect(theme).to_have_value("")
     theme.select_option("Dark")
@@ -490,7 +562,7 @@ def test_a_chat_goes_on_when_the_theme_changes(page: Page, site: Site) -> None:
 
 def test_without_the_picture_the_name_is_shown_and_still_leads_home(page: Page, site: Site) -> None:
     page.route("**/brand/*", lambda route: route.abort())
-    page.goto(f"{site.url}/architecture", wait_until="networkidle")
+    page.goto(f"{site.url}/design", wait_until="networkidle")
     home = page.get_by_role("link", name="FinWren", exact=True)
     box = home.bounding_box()
     assert box
@@ -511,3 +583,12 @@ def test_text_is_easy_to_read_in_light_and_dark(
     for text, front, back in colours:
         high, low = sorted((light(front), light(back)), reverse=True)
         assert (high + 0.05) / (low + 0.05) >= 4.5, text  # WCAG level AA
+
+
+def test_a_link_into_a_page_stops_below_the_menu(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/performance#releases", wait_until="networkidle")
+    menu = page.locator(".top").bounding_box()
+    heading = page.locator("#releases").bounding_box()
+    assert menu and heading
+    assert page.evaluate("scrollY") > 0
+    assert menu["y"] + menu["height"] <= heading["y"] < menu["y"] + menu["height"] + 120

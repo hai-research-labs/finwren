@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="The path of one question through {{product}}, from the words of the visitor to a checked answer, and the pages that describe each part of the system.">
+<title>Design · {{product}}</title>
+{{head}}
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/design.css">
+{{old_anchors}}
+</head>
+<body>
+{{header}}
+
+<main class="wrap">
+  <h1>Design</h1>
+  <p class="lead">Every figure {{product}} shows can be traced to the company&rsquo;s own annual report. Follow one question from start to finish.</p>
+  <div class="pick" role="group" aria-label="Choose a question">
+    <button type="button" aria-pressed="true" aria-controls="path-figure">What was Nike&rsquo;s gross margin in fiscal 2023?</button>
+    <button type="button" aria-pressed="false" aria-controls="path-reason">Why did Nike&rsquo;s gross margin decrease in fiscal 2023?</button>
+  </div>
+  <ol class="path" id="path-figure">
+    <li><div class="n">1</div><h3>Ask</h3><p>A question arrives from the chat page or from an AI assistant.</p><div class="ex"><b>&ldquo;What was Nike&rsquo;s gross margin in fiscal 2023?&rdquo;</b></div></li>
+    <li><div class="n">2</div><h3>Understand</h3><p>Code finds the company, the year and what is asked for.</p><div class="ex"><b>Nike</b><br>fiscal 2023<br>gross margin</div></li>
+    <li><div class="n">3</div><h3>Find</h3><p>The company has filed these figures as data with the SEC, so no language model is needed.</p><div class="ex">In $ million:<br>gross profit <b>22,292</b><br>revenue <b>51,217</b></div></li>
+    <li><div class="n">4</div><h3>Check</h3><p>Each figure is compared with its source. Code does the arithmetic.</p><div class="ex">22,292 / 51,217<br>= <b>43.5%</b></div></li>
+    <li><div class="n">5</div><h3>Show or decline</h3><p>The answer comes with its sources. What fails a check is not shown.</p><div class="ex"><b>43.5%</b>, SEC verified,<br>with a link to the filing</div></li>
+  </ol>
+  <ol class="path" id="path-reason" hidden>
+    <li><div class="n">1</div><h3>Ask</h3><p>A question arrives from the chat page or from an AI assistant.</p><div class="ex"><b>&ldquo;Why did Nike&rsquo;s gross margin decrease in fiscal 2023?&rdquo;</b></div></li>
+    <li><div class="n">2</div><h3>Understand</h3><p>Code finds the company and the year, and sees that the question asks for a reason.</p><div class="ex"><b>Nike</b><br>fiscal 2023<br>a reason, not a figure</div></li>
+    <li><div class="n">3</div><h3>Find</h3><p>The report is searched, and the language model reads the four best passages.</p><div class="ex">&ldquo;primarily due to higher product costs, reflecting higher input costs and inbound freight &hellip;&rdquo;</div></li>
+    <li><div class="n">4</div><h3>Check</h3><p>Every number that the model writes must stand in the passage it cites.</p><div class="ex">from <b>46.0%</b> to <b>43.5%</b>:<br>both found in the report</div></li>
+    <li><div class="n">5</div><h3>Show or decline</h3><p>The answer comes with its sources. What fails a check is not shown.</p><div class="ex">Higher product costs, found in the filing, <b>not SEC verified</b></div></li>
+  </ol>
+
+  <h2 id="subjects">Look deeper</h2>
+  <p class="muted">Each subject has its own page.</p>
+  <div class="deep">
+    <a class="part" href="/design/how-it-works"><b>How it works</b><span>The terms, the two sources of an answer, the search and the checks.</span><i>Open &rarr;</i></a>
+    <a class="part" href="/design/parts"><b>The parts in detail</b><span>The model, the server, {{help_name}} and the connection for AI assistants.</span><i>Open &rarr;</i></a>
+    <a class="part" href="/design/decisions"><b>Decisions and experiments</b><span>What was compared, what was chosen and why, and what did not work.</span><i>Open &rarr;</i></a>
+    <a class="part" href="/design/development"><b>Development and releases</b><span>How a change is tested and released, and the history of the project.</span><i>Open &rarr;</i></a>
+  </div>
+  <p class="muted" style="margin-top:18px">Results of each release are on the <a href="/performance#releases">Performance</a> page.</p>
+</main>
+
+<footer>
+  <div class="wrap narrow">
+    <p>{{product}}, an independent project by Yoga Suhas &middot; <a href="{{repo_url}}">Source code</a></p>
+  </div>
+</footer>
+<script>
+  // One path at a time: the one of the question that is chosen.
+  const questions = [...document.querySelectorAll(".pick button")];
+  for (const question of questions) question.addEventListener("click", () => {
+    for (const q of questions) {
+      q.setAttribute("aria-pressed", q === question);
+      document.getElementById(q.getAttribute("aria-controls")).hidden = q !== question;
+    }
+  });
+</script>
+</body>
+</html>

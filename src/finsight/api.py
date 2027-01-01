@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import FastAPI, Header, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse, Response, StreamingResponse
+from fastapi.responses import RedirectResponse, Response, StreamingResponse
 
 from finsight import __version__
 from finsight.brand import (
@@ -316,8 +316,11 @@ def create_app(
     pages = site_pages(settings)
     # Addresses that the pages had before, so old links still work.
     old_paths = {
-        "/how-it-works": "/architecture",
-        "/story": "/development",
+        "/how-it-works": "/design/how-it-works",
+        "/architecture": "/design",
+        "/architecture/help": "/design/help",
+        "/development": "/design/development",
+        "/story": "/design/development",
         "/connect": "/integrations",
         "/use-from-claude": "/integrations",
         "/status": "/performance",
@@ -329,15 +332,15 @@ def create_app(
         response.headers.update(SECURITY_HEADERS)
         return response
 
-    def page(path: str) -> Callable[[], HTMLResponse]:
-        return lambda: HTMLResponse(pages[path])
+    def page(path: str) -> Callable[[], Response]:
+        kind = {"css": "text/css", "js": "text/javascript"}.get(path.rpartition(".")[2])
+        return lambda: Response(pages[path], media_type=kind or "text/html")
 
     def moved(target: str) -> Callable[[], RedirectResponse]:
         return lambda: RedirectResponse(target, status_code=301)
 
-    for path, name in PAGE_FILES.items():
-        if name.endswith(".html"):
-            app.add_api_route(path, page(path), methods=["GET"], include_in_schema=False)
+    for path in PAGE_FILES:
+        app.add_api_route(path, page(path), methods=["GET"], include_in_schema=False)
     for old, target in old_paths.items():
         app.add_api_route(old, moved(target), methods=["GET"], include_in_schema=False)
 
@@ -351,18 +354,6 @@ def create_app(
             log.exception("the counts of the visitors could not be read")
             visitors = None
         return {**metrics.summary(), "visitors": visitors}
-
-    @app.get("/site.css", include_in_schema=False)
-    def stylesheet() -> Response:
-        return Response(pages["/site.css"], media_type="text/css")
-
-    @app.get("/theme.js", include_in_schema=False)
-    def theme() -> Response:
-        return Response(pages["/theme.js"], media_type="text/javascript")
-
-    @app.get("/help.js", include_in_schema=False)
-    def help_script() -> Response:
-        return Response(pages["/help.js"], media_type="text/javascript")
 
     @app.get("/brand/{name}", include_in_schema=False)
     def picture(name: str) -> Response:

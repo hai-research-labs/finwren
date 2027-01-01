@@ -1014,9 +1014,12 @@ def test_the_operators_page_needs_the_password(
         assert "/admin" not in client.get("/openapi.json").text
         for path in (
             "/",
-            "/architecture",
-            "/architecture/help",
-            "/development",
+            "/design",
+            "/design/how-it-works",
+            "/design/parts",
+            "/design/help",
+            "/design/decisions",
+            "/design/development",
             "/integrations",
             "/performance",
         ):

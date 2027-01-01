@@ -13,6 +13,7 @@ from mcp import Client
 
 from finsight import mcp_server
 from finsight.api import create_app
+from finsight.brand import header
 from finsight.checks.guardrails import Reason
 from finsight.config import Settings
 from finsight.paths import PROJECT_ROOT
@@ -99,7 +100,7 @@ def test_every_mcp_tool_belongs_to_a_feature() -> None:
 
 
 def test_every_control_of_the_chat_page_belongs_to_a_feature() -> None:
-    page = (STATIC / "index.html").read_text("utf-8")
+    page = header("/") + (STATIC / "index.html").read_text("utf-8")
     control = re.compile(r'<(?:button|input|textarea|select|form)\b[^>]*?\bid="([^"]+)"')
     controls = set(control.findall(page))
     listed = {m.removeprefix("control:") for m in MARKED if m.startswith("control:")}

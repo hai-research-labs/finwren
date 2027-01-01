@@ -107,7 +107,7 @@ def test_stop_gives_the_question_back_and_the_next_one_works(page: Page, site: S
 
 def test_stop_works_after_a_return_and_keeps_what_was_typed(page: Page, site: Site) -> None:
     start_slowly(page, site)
-    page.goto("/architecture")
+    page.goto("/design")
     page.goto("/")
     expect(page.locator(".clock")).to_be_visible()
     page.locator("#question").fill("What was Boeing's revenue?")
@@ -138,7 +138,7 @@ def test_a_follow_up_uses_the_question_before(page: Page) -> None:
 
 def test_the_conversation_survives_another_page(page: Page) -> None:
     ask(page, SALES)
-    page.goto("/architecture")
+    page.goto("/design")
     page.goto("/")
     expect(page.locator("#log .msg.a")).to_contain_text("383,285")
     ask(page, "and in 2022?")
@@ -150,7 +150,7 @@ def test_a_question_goes_on_when_the_visitor_leaves_and_returns(page: Page, site
     page.locator("#question").fill(SALES)
     page.locator("#send").click()
     expect(page.locator(".steps li.active")).to_be_visible()
-    page.goto("/architecture")
+    page.goto("/design")
     page.goto("/")
     expect(page.locator(".clock")).to_be_visible()
     site.model.wait.set()
@@ -497,9 +497,9 @@ def test_a_visitor_who_leaves_while_a_report_loads_is_told_on_return(page: Page,
         page.locator("#newchat").click()
         expect(page.locator("#log .q")).to_have_count(0)
     else:
-        page.get_by_role("link", name="Architecture").first.click()
-        expect(page).to_have_url(re.compile("/architecture"))
-        page.get_by_role("link", name="Assistant").first.click()
+        page.get_by_role("link", name="Design").first.click()
+        expect(page).to_have_url(re.compile("/design"))
+        page.get_by_role("link", name="Wren Assistant").first.click()
     added = page.locator("#log .msg.added")
     expect(added.locator(".chip")).to_have_text(TESLA)
     expect(page.locator("#libcount")).to_have_text("3 ready")
@@ -727,7 +727,9 @@ def test_nothing_is_cut_off_at_the_side(page: Page) -> None:
 
 
 def test_the_menu_opens_every_page(page: Page) -> None:
-    for name in ("Architecture", "Development", "Integrations", "Performance", "Assistant"):
+    names = page.locator("header nav a").all_inner_texts()
+    assert names == ["Wren Assistant", "MCP Integration", "Design", "Performance"]
+    for name in [*names[1:], names[0]]:
         page.locator("header nav").get_by_role("link", name=name).click()
         expect(page.locator("header nav a[aria-current=page]")).to_have_text(name)
         assert "{{" not in page.content()

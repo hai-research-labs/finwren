@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="What was compared while {{product}} was built, what was chosen and why, and what did not work: base models, fine-tuning, answer format, search and speed.">
+<title>Decisions and experiments · {{product}}</title>
+{{head}}
+<link rel="stylesheet" href="/site.css">
+<link rel="stylesheet" href="/design.css">
+</head>
+<body>
+{{header}}
+
+<main class="wrap narrow">
+  {{subjects}}
+  <h1>Decisions and experiments</h1>
+  <p class="lead">Each part of {{product}} was chosen by a measurement. This page gives the comparisons, also those that failed.</p>
+  <p class="muted">Two tests appear throughout. <b>FinanceBench</b> is a public set of questions about annual reports, made by others. The <b>held-out test</b> is our own: 623 questions on 40 companies that were kept out of the training.</p>
+  <ul class="toc">
+    <li><a href="#experiments">All experiments</a></li>
+    <li><a href="#model-choice">The model</a></li>
+    <li><a href="#case-study">Case study</a></li>
+    <li><a href="#search-tests">The search</a></li>
+    <li><a href="#studies">Comparative studies</a></li>
+    <li><a href="#results">Results at each stage</a></li>
+  </ul>
+
+  <h2 id="experiments">Experiments</h2>
+  <p>These tests decided how the model, the prompt and the search work, also the ones that failed. The <a href="{{experiments_url}}">published data</a> holds the answer to every question, the settings, the training logs and checksums, so each count can be checked. FinanceBench questions are given by their number only, because that test has its own licence.</p>
+  <div class="card tbl scroll">
+    <table>
+      <tr><th>Experiment</th><th>Result, before &rarr; after</th><th>Decision</th></tr>
+      <tr><td>Four fine-tunes of Llama 3.2 3B</td><td>FinanceBench, right pages given: 43 of 89 &rarr; 18, 27 and 40. With the corrected prompt: 25 of 51 &rarr; 25</td><td>Not used</td></tr>
+      <tr><td>The last of them on a larger test</td><td>295 &rarr; 284 of 530 (p = 0.34); invented 71 &rarr; 32 of 93</td><td>Not used</td></tr>
+      <tr><td>Which small model to start from</td><td>Llama 304 of 530; seven others 224 to 416</td><td>Gemma 4 E2B</td></tr>
+      <tr><td>Three of these models on FinanceBench</td><td>Right pages given: Llama 3.2 3B 22, Gemma 4 E4B 30, Qwen3.5 4B 24 of 51. With the search: 14, 16 and 17</td><td>Improve the search</td></tr>
+      <tr><td>Show the work, and let code calculate</td><td>Gemma 4 E2B 317 &rarr; 365 of 530, E4B 363 &rarr; 432, Qwen3 4B 416 &rarr; 414</td><td>Used</td></tr>
+      <tr><td>Fine-tune of Gemma 4 E2B</td><td>365 &rarr; 429 of 530; invented 77 &rarr; 13 of 93</td><td>Used</td></tr>
+      <tr><td>A second model that reorders the search results</td><td>Right page among the first four: 50 of 112 &rarr; 37, 36 and 39</td><td>Not used</td></tr>
+      <tr><td>Less text for the model to read</td><td>Three passages: 15 &rarr; 13 of 51 (can be chance). Shortened passages: 19 &rarr; 13, 6 and 5</td><td>Not used</td></tr>
+      <tr><td>Search settings</td><td>All figures found, with all kept changes together: 787 &rarr; 1,022 of 1,431</td><td>Used</td></tr>
+      <tr><td>Search versions with the model&rsquo;s answers</td><td>FinanceBench: 18 &rarr; 24 &rarr; 21 of 51</td><td>Third version, for everyday wording</td></tr>
+      <tr><td>Long tables keep their years in every passage</td><td>Management discussion: 97 &rarr; 109 of 196. FinanceBench: 21 &rarr; 19 of 51 (can be chance)</td><td>Used</td></tr>
+      <tr><td>The search compares the question with the names of the table rows</td><td>Management discussion: 120 &rarr; 143 of 196; the same subjects in everyday words: 23 of 60, not measured before. FinanceBench: 19 &rarr; 20 of 51</td><td>Used</td></tr>
+      <tr><td>Code reads the cell of a table when row and year are clear</td><td>Management discussion: 143 &rarr; 179 of 196; everyday words: 23 &rarr; 33 of 60</td><td>Used</td></tr>
+      <tr><td>Questions for a reason or a description are also searched by meaning</td><td>Right passage among the four found: 16 &rarr; 24 of 37, and 16 &rarr; 23 of 25 new questions</td><td>Used</td></tr>
+      <tr><td>Instructions of their own for these questions</td><td>Right passage given, 24 new questions: complete answers 7 &rarr; 17 (p = 0.002), wrong ones 3 &rarr; 1</td><td>Used, and no training for now</td></tr>
+      <tr><td>One question typed in six ways</td><td>326 &rarr; 364 of 522</td><td>Used</td></tr>
+    </table>
+  </div>
+
+  <h2 id="model-choice">Choosing and training the model</h2>
+  <h3>A first fine-tune that made the model worse</h3>
+  <p>The first attempt fine-tuned Llama 3.2 3B on a public set of 10-K questions. On real reports it answered correctly half as often as before (20% against 48%) and declined 62% of questions. The cause was the data: the training examples were short paragraphs, while real questions arrive with long financial tables. The lesson shaped everything after it: training examples must look exactly like the task.</p>
+
+  <h3>Choosing a base model by measurement</h3>
+  <p>Eight open models were compared on a test set built for this project: 623 questions about 40 companies, with answers taken from the companies' machine-readable filings (XBRL) and companies kept out of all training data. Six of the models can be fine-tuned within 8 GB. Gemma 4 E2B, released by Google, was the fastest of them and read single figures well (85% correct), but solved only 13 of 83 multi-step calculations. That is one specific missing skill, which makes it a good candidate for fine-tuning.</p>
+
+  <h3 id="case-study" class="case">Case study: the base model mattered more than the first fine-tunes</h3>
+  <p><b>Problem.</b> The first prototype came with Llama 3.2 3B, and nobody had asked whether it was the right model. Four fine-tunes in two days did not make it more accurate.</p>
+  <p><b>What the tests showed.</b> The first two fine-tunes were worse than the original, because their training data did not look like the real task. The fourth had better data and invented fewer than half as many figures, but was no more accurate. Only then were other models tested on the same questions. Untrained, Gemma 4 E4B and Qwen3 4B answered far more of them than the best Llama fine-tune.</p>
+  <div class="card tbl scroll">
+    <table class="bars">
+      <tr><th>Model</th><th class="bar"></th><th class="num">Correct, of 530</th><th class="num">Invented, of 93</th></tr>
+      <tr><td>Llama 3.2 3B, original</td><td class="bar"><span style="width:55.7%"></span></td><td class="num">295</td><td class="num">71</td></tr>
+      <tr><td>Llama 3.2 3B, fourth fine-tune</td><td class="bar"><span style="width:53.6%"></span></td><td class="num">284</td><td class="num">32</td></tr>
+      <tr><td>Gemma 4 E2B, original</td><td class="bar"><span style="width:59.8%"></span></td><td class="num">317</td><td class="num">34</td></tr>
+      <tr><td>Gemma 4 E4B, original</td><td class="bar"><span style="width:68.5%"></span></td><td class="num">363</td><td class="num">24</td></tr>
+      <tr><td>Qwen3 4B, original</td><td class="bar"><span style="width:78.5%"></span></td><td class="num">416</td><td class="num">19</td></tr>
+      <tr><td>Gemma 4 E2B, told to show its work</td><td class="bar"><span style="width:68.9%"></span></td><td class="num">365</td><td class="num">77</td></tr>
+      <tr class="ours"><td>Gemma 4 E2B, fine-tuned (in use)</td><td class="bar"><span style="width:80.9%"></span></td><td class="num">429</td><td class="num">13</td></tr>
+    </table>
+  </div>
+  <p class="muted">623 questions on 40 companies that were not used in training. For 93 of them the passages do not hold the answer, so any figure is invented. The two Llama rows ran with other software than the Gemma rows; the original Llama scores 304 there.</p>
+  <p><b>Decision.</b> Start from the model that lacks one skill, not from the one with the highest score. Qwen3 4B was the strongest, but it already calculated well, did not follow the show-your-work format, and is expected to be slower on a processor. Gemma 4 E2B read single figures almost as well, fitted on the laptop, and was weak at calculation. The training then had one clear target: write the figures and a formula, let code calculate, and decline when the figure is missing.</p>
+  <p><b>Result.</b> 429 of 530 correct, against 365 before training and 432 for a model of twice the size, with the fewest invented figures of all. The untrained Qwen3 4B, with 416, is not clearly behind (p = 0.25). It was not fine-tuned, so it might do better still.</p>
+  <figure class="card diagram loss">
+    <div class="scroll">
+    <svg viewBox="0 0 760 252" role="img" aria-labelledby="lt ld">
+      <title id="lt">Loss during the training of the released model</title>
+      <desc id="ld">Training loss falls from 0.97 to 0.013 in 342 steps. Validation loss is 0.042 after 86 steps, 0.030 after 172, 0.018 after 258 and 0.017 at the end.</desc>
+      <g>
+        <line class="grid" x1="60" x2="640" y1="20.0" y2="20.0"/><text class="s" x="52" y="24.0" text-anchor="end">1</text>
+        <line class="grid" x1="60" x2="640" y1="115.0" y2="115.0"/><text class="s" x="52" y="119.0" text-anchor="end">0.1</text>
+        <line class="grid" x1="60" x2="640" y1="210.0" y2="210.0"/><text class="s" x="52" y="214.0" text-anchor="end">0.01</text>
+        <text class="s" x="60.0" y="228" text-anchor="middle">0</text>
+        <text class="s" x="229.6" y="228" text-anchor="middle">100</text>
+        <text class="s" x="399.2" y="228" text-anchor="middle">200</text>
+        <text class="s" x="568.8" y="228" text-anchor="middle">300</text>
+        <text class="s" x="350" y="246" text-anchor="middle">training step</text>
+        <polyline class="train" points="77.0,21.2 93.9,87.0 110.9,119.6 127.8,131.0 144.8,148.1 161.8,148.2 178.7,147.5 195.7,146.0 212.6,156.0 229.6,152.4 246.5,154.1 263.5,162.5 280.5,161.1 297.4,171.9 314.4,158.3 331.3,171.1 348.3,184.4 365.3,179.5 382.2,187.8 399.2,179.4 416.1,179.2 433.1,192.3 450.1,194.2 467.0,195.4 484.0,190.3 500.9,198.7 517.9,206.3 534.9,194.7 551.8,183.3 568.8,189.4 585.7,183.5 602.7,199.4 619.6,192.6 636.6,200.3"/>
+        <polyline class="val" points="205.8,150.5 351.7,165.0 497.5,185.8 640.0,187.9"/>
+        <circle class="hit" cx="77.0" cy="21.2" r="8"><title>Step 10: training loss 0.971</title></circle>
+        <circle class="hit" cx="93.9" cy="87.0" r="8"><title>Step 20: training loss 0.197</title></circle>
+        <circle class="hit" cx="110.9" cy="119.6" r="8"><title>Step 30: training loss 0.090</title></circle>
+        <circle class="hit" cx="127.8" cy="131.0" r="8"><title>Step 40: training loss 0.068</title></circle>
+        <circle class="hit" cx="144.8" cy="148.1" r="8"><title>Step 50: training loss 0.045</title></circle>
+        <circle class="hit" cx="161.8" cy="148.2" r="8"><title>Step 60: training loss 0.045</title></circle>
+        <circle class="hit" cx="178.7" cy="147.5" r="8"><title>Step 70: training loss 0.045</title></circle>
+        <circle class="hit" cx="195.7" cy="146.0" r="8"><title>Step 80: training loss 0.047</title></circle>
+        <circle class="hit" cx="212.6" cy="156.0" r="8"><title>Step 90: training loss 0.037</title></circle>
+        <circle class="hit" cx="229.6" cy="152.4" r="8"><title>Step 100: training loss 0.040</title></circle>
+        <circle class="hit" cx="246.5" cy="154.1" r="8"><title>Step 110: training loss 0.039</title></circle>
+        <circle class="hit" cx="263.5" cy="162.5" r="8"><title>Step 120: training loss 0.032</title></circle>
+        <circle class="hit" cx="280.5" cy="161.1" r="8"><title>Step 130: training loss 0.033</title></circle>
+        <circle class="hit" cx="297.4" cy="171.9" r="8"><title>Step 140: training loss 0.025</title></circle>
+        <circle class="hit" cx="314.4" cy="158.3" r="8"><title>Step 150: training loss 0.035</title></circle>
+        <circle class="hit" cx="331.3" cy="171.1" r="8"><title>Step 160: training loss 0.026</title></circle>
+        <circle class="hit" cx="348.3" cy="184.4" r="8"><title>Step 170: training loss 0.019</title></circle>
+        <circle class="hit" cx="365.3" cy="179.5" r="8"><title>Step 180: training loss 0.021</title></circle>
+        <circle class="hit" cx="382.2" cy="187.8" r="8"><title>Step 190: training loss 0.017</title></circle>
+        <circle class="hit" cx="399.2" cy="179.4" r="8"><title>Step 200: training loss 0.021</title></circle>
+        <circle class="hit" cx="416.1" cy="179.2" r="8"><title>Step 210: training loss 0.021</title></circle>
+        <circle class="hit" cx="433.1" cy="192.3" r="8"><title>Step 220: training loss 0.015</title></circle>
+        <circle class="hit" cx="450.1" cy="194.2" r="8"><title>Step 230: training loss 0.015</title></circle>
+        <circle class="hit" cx="467.0" cy="195.4" r="8"><title>Step 240: training loss 0.014</title></circle>
+        <circle class="hit" cx="484.0" cy="190.3" r="8"><title>Step 250: training loss 0.016</title></circle>
+        <circle class="hit" cx="500.9" cy="198.7" r="8"><title>Step 260: training loss 0.013</title></circle>
+        <circle class="hit" cx="517.9" cy="206.3" r="8"><title>Step 270: training loss 0.011</title></circle>
+        <circle class="hit" cx="534.9" cy="194.7" r="8"><title>Step 280: training loss 0.015</title></circle>
+        <circle class="hit" cx="551.8" cy="183.3" r="8"><title>Step 290: training loss 0.019</title></circle>
+        <circle class="hit" cx="568.8" cy="189.4" r="8"><title>Step 300: training loss 0.016</title></circle>
+        <circle class="hit" cx="585.7" cy="183.5" r="8"><title>Step 310: training loss 0.019</title></circle>
+        <circle class="hit" cx="602.7" cy="199.4" r="8"><title>Step 320: training loss 0.013</title></circle>
+        <circle class="hit" cx="619.6" cy="192.6" r="8"><title>Step 330: training loss 0.015</title></circle>
+        <circle class="hit" cx="636.6" cy="200.3" r="8"><title>Step 340: training loss 0.013</title></circle>
+        <circle class="dot" cx="205.8" cy="150.5" r="5"><title>Step 86: validation loss 0.042</title></circle>
+        <circle class="dot" cx="351.7" cy="165.0" r="5"><title>Step 172: validation loss 0.030</title></circle>
+        <circle class="dot" cx="497.5" cy="185.8" r="5"><title>Step 258: validation loss 0.018</title></circle>
+        <circle class="dot" cx="640.0" cy="187.9" r="5"><title>Step 342: validation loss 0.017</title></circle>
+        <text class="s" x="650" y="185.9">validation 0.017</text>
+        <text class="s" x="650" y="212.3">training 0.013</text>
+      </g>
+    </svg>
+    </div>
+    <figcaption>Loss (the model's error on its training task, logarithmic scale) for the released model: 1,365 examples, two passes, 2 hours 14 minutes. A low loss does not show that the answers are right: the first Llama fine-tune also lowered its loss, and then answered far fewer questions.</figcaption>
+  </figure>
+  <p><b>What this does not show.</b> The same 623 questions also chose the starting model and the answer format, so 429 may be slightly too good. Questions for which the passages hold only a part of the figures were left out. The right passage was given in these tests. With its own search the system answers 20 of 51 FinanceBench questions, so finding the passage is the weaker part. The questions ask for figures, not for explanations, and each model was trained once, so the effect of chance in training is not known.</p>
+  <p><b>Lesson.</b> Compare base models on the real task before the first fine-tune, and build a test that is large enough to tell two models apart.</p>
+
+  <h2 id="search-tests">The search, step by step</h2>
+  <p>When the right passage is supplied, the fine-tuned model answers 33 of 51 numeric FinanceBench questions correctly (FinanceBench is a public set of questions about 10-K filings); when it must rely on the search, 18 with the first search design and 20 with the current one (below). The search is therefore the main lever for further improvement.</p>
+  <h3>A bug that a standard metric could not see</h3>
+  <p>Questions such as Alphabet's or Tesla's total revenue were declined although the figure is in the report. Each report is split into passages of about 300 words, and the split often fell inside a financial statement: the title, the row of years and the first lines stayed in one passage, the rest of the table went to the next without any year. The model then could not tell which column belonged to which year. Now a passage boundary inside a statement repeats the statement's title and year row. Both questions are answered correctly since ($402,836 million and $94,827 million).</p>
+  <p>The usual retrieval metric, &ldquo;is the evidence page among the passages found&rdquo;, did not change (45% before and after), because it checks that text overlaps with the page, not that the figure and its year are present. A new test that checks for the answer figure itself is the next step (below).</p>
+  <h3>A vector database</h3>
+  <p>The passages first lived in memory. Moving them to Qdrant made companies added by visitors persist and cut search time from 242 ms to 29 ms. The share of questions whose evidence is found among the four passages went from 45% to 49%, a difference within chance (McNemar p = 0.23).</p>
+  <h3>A test that checks for the answer itself</h3>
+  <p><i>Answer-bearing recall@4</i> is the share of questions for which the four passages found print every number the answer is built from, next to its line item. The numbers come from each company's XBRL data (the machine-readable figures filed with the report), so no question is labelled by hand. Test set: 1,420 questions on the 10-Ks of 42 companies not used in training. One setting was changed at a time.</p>
+  <div class="card tbl scroll">
+    <table class="abl">
+      <tr><th>Search setting</th><th class="num">Answer-bearing recall@4</th><th class="num">Casual wording</th><th class="num">Words read</th></tr>
+      <tr><td>First design: meaning and keywords weighted equally, 300-word passages</td><td class="num">54.9%</td><td class="num">39.8%</td><td class="num">1,039</td></tr>
+      <tr><td>Meaning-based search only</td><td class="num">34.9%</td><td class="num"></td><td class="num">967</td></tr>
+      <tr><td>Keyword search only</td><td class="num">61.8%</td><td class="num"></td><td class="num">1,086</td></tr>
+      <tr><td>No preference for number-dense passages</td><td class="num">40.5%</td><td class="num"></td><td class="num">1,041</td></tr>
+      <tr><td>Passages of 150 / 200 words</td><td class="num">40.0% / 43.8%</td><td class="num"></td><td class="num">514 / 691</td></tr>
+      <tr><td>Passages of 450 / 600 words</td><td class="num">61.9% / 63.9%</td><td class="num"></td><td class="num">1,540 / 2,029</td></tr>
+      <tr><td>Second design: keywords only for questions about reported numbers, statement titles added to the keywords</td><td class="num">63.4%</td><td class="num">64.3%</td><td class="num">1,083</td></tr>
+      <tr class="ours"><td>Current: also leaves out the company's name and adds the report's words for everyday phrases (1,431 questions)</td><td class="num">71.4%</td><td class="num">81.8%</td><td class="num"></td></tr>
+    </table>
+  </div>
+  <p class="muted">The last row was measured on 1,431 questions, the others on 1,420. The two versions of the test give similar scores: the second design reached 63.4% and 64.3% on the first, 64.4% and 64.9% on the second. Longer passages find more answers but the model must read them all; 450 words would add about 10 seconds to each answer on the server and was not adopted. Questions about text (risks, strategy) still use both kinds of search.</p>
+  <p>End to end, with the model: 24 of 51 numeric FinanceBench questions correct with the second design against 18 with the first. Six questions changed from wrong or declined to correct and none the other way (McNemar p = 0.031). Declined answers fell from 17 to 8; wrong answers rose from 16 to 19, which led to the next safeguard, a check of each figure against the company's XBRL data.</p>
+  <p>The current design helps loosely worded questions: of 87 facts asked in six wordings, 364 of 522 answers are correct against 326 before. On FinanceBench it lost three questions (21 against 24, p = 0.25), because the statement pages it needs print the company's name. The larger tests decided for the change. An everyday wording written after the change gives the fairest estimate: 25 of 87 correct against 19, a difference that may be chance (p = 0.24).</p>
+
+  <h2 id="studies">Comparative studies and ablations</h2>
+  <p>An ablation changes one part of the system and keeps everything else fixed, so that the effect of that part can be measured. All comparisons below use the same questions, prompts and decoding settings; where two results are compared question by question, McNemar's exact test gives the probability <i>p</i> that a difference this large arises by chance.</p>
+
+  <h3>1. Base models: which small model to start from</h3>
+  <p class="muted">Held-out test, plain prompt, passage given. Lookup: 208 questions; calculation: 239; multi-step: 83; invented: answers given to 93 questions the passage cannot answer.</p>
+  <div class="card tbl scroll">
+    <table class="abl">
+      <tr><th>Model</th><th class="num">Lookup</th><th class="num">Calculation</th><th class="num">Multi-step</th><th class="num">Invented</th><th>Fine-tunable in 8 GB</th></tr>
+      <tr><td>Llama 3.2 3B (first prototype)</td><td class="num">69%</td><td class="num">56%</td><td class="num">31%</td><td class="num">73</td><td>yes</td></tr>
+      <tr class="ours"><td>Gemma 4 E2B (chosen)</td><td class="num">85%</td><td class="num">54%</td><td class="num">16%</td><td class="num">34</td><td>yes</td></tr>
+      <tr><td>Qwen3 4B Instruct 2507</td><td class="num">87%</td><td class="num">78%</td><td class="num">59%</td><td class="num">19</td><td>yes</td></tr>
+      <tr><td>Phi-4-mini</td><td class="num">78%</td><td class="num">48%</td><td class="num">0%</td><td class="num">30</td><td>yes</td></tr>
+      <tr><td>Ministral 3 3B</td><td class="num">77%</td><td class="num">56%</td><td class="num">14%</td><td class="num">26</td><td>yes</td></tr>
+      <tr><td>Granite 4.1 3B</td><td class="num">68%</td><td class="num">31%</td><td class="num">8%</td><td class="num">19</td><td>yes</td></tr>
+      <tr><td>Gemma 4 E4B (reference)</td><td class="num">79%</td><td class="num">67%</td><td class="num">47%</td><td class="num">24</td><td>no</td></tr>
+      <tr><td>Qwen3.5 4B (reference)</td><td class="num">93%</td><td class="num">66%</td><td class="num">30%</td><td class="num">24</td><td>no</td></tr>
+    </table>
+  </div>
+  <p class="muted">Gemma 4 E2B was chosen because it is the fastest, reads single figures well and has one clear weakness, multi-step calculation, that fine-tuning can target. Qwen3 4B is stronger overall and was kept as a reference.</p>
+
+  <h3>2. Answer format: plain answer versus show-your-work with a calculator</h3>
+  <div class="card tbl scroll">
+    <table class="abl">
+      <tr><th>Model</th><th class="num">Correct of 530, plain &rarr; show work</th><th class="num">Multi-step of 83</th><th class="num">Invented of 93</th><th class="num"><i>p</i></th></tr>
+      <tr><td>Gemma 4 E2B</td><td class="num">317 &rarr; 365</td><td class="num">13 &rarr; 48</td><td class="num">34 &rarr; 77</td><td class="num">&lt; 0.0001</td></tr>
+      <tr><td>Gemma 4 E4B</td><td class="num">363 &rarr; 432</td><td class="num">39 &rarr; 62</td><td class="num">24 &rarr; 39</td><td class="num">&lt; 0.0001</td></tr>
+      <tr><td>Qwen3 4B Instruct 2507</td><td class="num">416 &rarr; 414</td><td class="num">49 &rarr; 47</td><td class="num">19 &rarr; 29</td><td class="num">not significant</td></tr>
+    </table>
+  </div>
+  <p class="muted">The calculator fixes arithmetic, but instructions alone make the small model compute something even when the figures are missing (invented 34 &rarr; 77). Qwen3 mostly ignored the format.</p>
+
+  <h3>3. Fine-tuning: what the training itself contributed</h3>
+  <div class="card tbl scroll">
+    <table class="abl">
+      <tr><th>Gemma 4 E2B, show-your-work prompt</th><th class="num">Correct of 530</th><th class="num">Calculation</th><th class="num">Multi-step</th><th class="num">Invented</th><th class="num">Shown answers correct</th></tr>
+      <tr><td>Untrained, built exactly like the fine-tune (control)</td><td class="num">308</td><td class="num">93</td><td class="num">47</td><td class="num">70</td><td class="num">59%</td></tr>
+      <tr><td>Untrained, as released through Ollama</td><td class="num">365</td><td class="num">153</td><td class="num">48</td><td class="num">77</td><td class="num">71%</td></tr>
+      <tr class="ours"><td>Fine-tuned (served on this site)</td><td class="num">429</td><td class="num">195</td><td class="num">61</td><td class="num">13</td><td class="num">86%</td></tr>
+      <tr><td>Gemma 4 E4B, twice the size, untrained</td><td class="num">432</td><td class="num">184</td><td class="num">62</td><td class="num">39</td><td class="num">85%</td></tr>
+    </table>
+  </div>
+  <p class="muted">Fine-tuned versus control: <i>p</i> = 2&times;10<sup>&minus;19</sup>; versus the released model: <i>p</i> = 8&times;10<sup>&minus;8</sup>; versus Gemma 4 E4B: <i>p</i> = 0.85, no significant difference in accuracy, with three times fewer invented figures (<i>p</i> = 3&times;10<sup>&minus;6</sup>).</p>
+
+  <div class="card callout" id="why-e2b">
+    <p><b>Why Gemma 4 E2B, not Qwen3 4B, although Qwen3 4B scored higher before training.</b></p>
+    <ol>
+      <li><b>A weakness that training can fix.</b> Qwen3 4B already calculated well (calculation 78%, multi-step 59%), so a fine-tune would have had little to add. Gemma 4 E2B read single values almost as well (lookup 85% versus 87%) but solved only 16% of multi-step questions. Fine-tuning raised its multi-step score from 48 to 61 of 83.</li>
+      <li><b>Speed on a processor.</b> Gemma 4 E2B has about half the effective parameters of Qwen3 4B. Reading the prompt (prefill) is about 70% of the answer time on the server, and its cost grows roughly with model size.</li>
+      <li><b>The answer format.</b> The calculator check needs the show-your-work format. Qwen3 4B largely ignored it (416 &rarr; 414 correct); Gemma 4 E2B followed it (317 &rarr; 365).</li>
+      <li><b>The result.</b> Fine-tuned Gemma 4 E2B: 429 correct of 530; untrained Qwen3 4B with its better prompt (plain): 416 (<i>p</i> = 0.25, no significant difference), with 13 versus 19 invented answers, at the speed of the smaller model.</li>
+    </ol>
+    <p class="muted">Not tested: a fine-tuned Qwen3 4B. It fits the same 8 GB card and might score higher; this is a planned follow-up experiment.</p>
+  </div>
+
+  <h3>4. Earlier fine-tunes of Llama 3.2 3B</h3>
+  <div class="card tbl scroll">
+    <table class="abl">
+      <tr><th>Version</th><th>Change</th><th class="num">FinanceBench, right page given</th></tr>
+      <tr><td>Base model</td><td>&mdash;</td><td class="num">48%</td></tr>
+      <tr><td>v1</td><td>7,171 public question-answer pairs (short paragraphs)</td><td class="num">20%</td></tr>
+      <tr><td>v2</td><td>Passages from our own search, answers verified with XBRL</td><td class="num">30%</td></tr>
+      <tr><td>v3</td><td>Plus answers from a larger teacher model (Qwen2.5 7B)</td><td class="num">45%</td></tr>
+      <tr><td>v3.1</td><td>Plus multi-step question types; held-out: 284 vs base 295 correct, invented 32 vs 71</td><td class="num">tie</td></tr>
+    </table>
+  </div>
+
+  <h3>5. Search</h3>
+  <p class="muted">FinanceBench, 112 questions: share whose evidence page is among the passages given to the model.</p>
+  <div class="card tbl scroll">
+    <table class="abl">
+      <tr><th>Configuration</th><th class="num">Top 4</th><th class="num">Top 8</th><th class="num">Search time</th></tr>
+      <tr><td>Meaning (bge-small) and keywords (BM25), first version</td><td class="num">14%</td><td class="num">23%</td><td class="num"></td></tr>
+      <tr><td>Keywords only, before / after the finance glossary and table preference</td><td class="num">4.5% &rarr; 38%</td><td class="num">9% &rarr; 50%</td><td class="num"></td></tr>
+      <tr><td>Both, with glossary, table preference and company matching</td><td class="num">45%</td><td class="num">54%</td><td class="num">242 ms</td></tr>
+      <tr><td>+ cross-encoder reranker MiniLM-L-6, replacing the order</td><td class="num">33%</td><td class="num">44%</td><td class="num">2.0 s</td></tr>
+      <tr><td>+ cross-encoder reranker bge-reranker-base, replacing the order</td><td class="num">32%</td><td class="num">46%</td><td class="num">9.5 s</td></tr>
+      <tr><td>+ MiniLM-L-6, fused with the original order</td><td class="num">35%</td><td class="num">52%</td><td class="num">1.8 s</td></tr>
+      <tr><td>Statement-aware passage splitting</td><td class="num">44.6%</td><td class="num">52%</td><td class="num"></td></tr>
+      <tr class="ours"><td>Same, in Qdrant (served)</td><td class="num">49.1%</td><td class="num">55%</td><td class="num">29 ms</td></tr>
+    </table>
+  </div>
+  <p class="muted">The rerankers, trained on web search, made the search worse and stay off. The last two rows differ within chance (<i>p</i> = 0.23).</p>
+
+  <h3>6. How much the model reads</h3>
+  <div class="card tbl scroll">
+    <table class="abl">
+      <tr><th>FinanceBench, 51 numeric questions, fine-tuned model</th><th class="num">Correct</th><th class="num">Wrong</th></tr>
+      <tr><td>Right page given instead of searched (upper bound)</td><td class="num">33</td><td class="num">14</td></tr>
+      <tr><td>4 passages, first search design (measured 22 Dec)</td><td class="num">15</td><td class="num">13</td></tr>
+      <tr><td>3 passages, first search design (22 Dec; 31% faster)</td><td class="num">13</td><td class="num">10</td></tr>
+      <tr><td>4 passages, second search design</td><td class="num">24</td><td class="num">19</td></tr>
+    </table>
+  </div>
+  <p class="muted">Shortening each passage to the lines that share words with the question was also tested on the server setup: 19 correct with whole passages, 13, 6 and 5 at 1,200, 800 and 500 characters. Both speed-ups were rejected. The search in use today gives 20 correct answers; the difference to 24 may be chance, and the larger tests of the search decided for it.</p>
+
+  <h3>7. Speed of the model on the processor</h3>
+  <div class="card tbl scroll">
+    <table class="abl">
+      <tr><th>Setting (2 processor cores, about 2,300-token prompt)</th><th class="num">Time to first word</th></tr>
+      <tr><td>Batch 128</td><td class="num">30.8 s</td></tr>
+      <tr><td>Batch 512 (previous default)</td><td class="num">27.5&ndash;30.0 s</td></tr>
+      <tr><td>Batch 2048, no flash attention</td><td class="num">33.3 s</td></tr>
+      <tr><td>Batch 512 with flash attention</td><td class="num">25.2 s</td></tr>
+      <tr class="ours"><td>Batch 2048 with flash attention</td><td class="num">22.1 s</td></tr>
+    </table>
+  </div>
+  <p class="muted">On the AWS server, the model server built for the processor's AVX-512 and AMX units read the prompt at 151 tokens per second against 79 for a portable build; a simpler 4-bit format (Q4_0) gave no gain (144.6 vs 143.7 tokens per second).</p>
+
+  <h2 id="results">Results at each stage</h2>
+  <p>Each stage was measured on its own, so that a gain or a loss can be attributed to one change. &ldquo;Held-out&rdquo; is the project's test set of 623 questions on 40 companies never used in training; FinanceBench is a public set of questions about 10-K filings.</p>
+  <div class="card scroll" style="padding:4px 6px">
+    <table class="stages">
+      <tr><th>Stage</th><th>Measured on</th><th class="num">Before</th><th class="num">After</th><th>What changed</th></tr>
+      <tr><td><b>Reading the reports</b></td><td>Words of Microsoft's 10-K kept after parsing</td><td class="num">25%</td><td class="num">96%</td><td>Repeated page headers no longer cut sections short</td></tr>
+      <tr><td rowspan="3"><b>Search</b></td><td>FinanceBench, 112 questions: evidence among the 4 passages found</td><td class="num">14%</td><td class="num">45&ndash;49%</td><td>Analyst terms mapped to accounting terms, tables preferred for figures, company names matched</td></tr>
+      <tr><td>Revenue of Alphabet and Tesla</td><td class="num">declined</td><td class="num">correct</td><td>Statements split with their title and year row</td></tr>
+      <tr><td>Search time per question</td><td class="num">242 ms</td><td class="num">29 ms</td><td>Passages moved to the Qdrant database</td></tr>
+      <tr><td rowspan="3"><b>Model</b></td><td>Held-out, 530 questions, passage given: correct</td><td class="num">317</td><td class="num">429</td><td>Show-your-work format with a calculator (365), then fine-tuning</td></tr>
+      <tr><td>Held-out, 83 multi-step calculations: correct</td><td class="num">13</td><td class="num">61</td><td>Same</td></tr>
+      <tr><td>Held-out, 93 unanswerable questions: figure invented</td><td class="num">34</td><td class="num">13</td><td>Fine-tuning taught it to decline (instructions alone raised it to 77)</td></tr>
+      <tr><td rowspan="2"><b>Answer checks</b></td><td>Held-out: share of shown answers that are correct</td><td class="num">71%</td><td class="num">86%</td><td>Fine-tuned model with the checks</td></tr>
+      <tr><td>FinanceBench, 112 questions (first model): correct answers shown</td><td class="num">9</td><td class="num">14</td><td>Computed figures accepted; uncited figures attributed to the source that holds them</td></tr>
+      <tr><td rowspan="3"><b>End to end</b></td><td>FinanceBench, 51 numeric questions, right page given: correct</td><td class="num">22</td><td class="num">33</td><td>Llama 3.2 3B replaced by the fine-tuned Gemma 4 E2B</td></tr>
+      <tr><td>Same, with the search: correct / wrong</td><td class="num">14 / 31</td><td class="num">15 / 13</td><td>Same; wrong answers fell by more than half</td></tr>
+      <tr><td>Same, current search and checks: correct / shown answers that are correct</td><td class="num">15</td><td class="num">20 / 20 of 27</td><td>Search redesigned twice; rows found by their name; long tables keep their years; results compared with SEC data</td></tr>
+      <tr><td rowspan="2"><b>Speed</b></td><td>Time per new answer on the server</td><td class="num">30&ndash;33 s</td><td class="num">about 21 s</td><td>Model server built for the processor's AVX-512 and AMX units</td></tr>
+      <tr><td>Prompt reading speed</td><td class="num">79 tokens/s</td><td class="num">151 tokens/s</td><td>Same</td></tr>
+    </table>
+  </div>
+  <p class="muted" style="margin-top:8px">The gap between 33 correct with the right page and 20 with the search shows where the next gain lies: finding the right passage. Live figures from the running server are on the <a href="/performance">performance page</a>.</p>
+</main>
+
+<footer>
+  <div class="wrap narrow">
+    <p>{{product}}, an independent project by Yoga Suhas &middot; <a href="{{repo_url}}">Source code</a></p>
+  </div>
+</footer>
+</body>
+</html>
