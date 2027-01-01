@@ -1,0 +1,46 @@
+# Questions whose answer is an explanation or a list in words, not a figure. On the 42 development companies: none was used in training or is in FinanceBench.
+# Written on 2027-01-01, before any model had answered them, each from the passage named in column 3 of the library of those reports.
+# Columns: kind; question; passage that holds the answer; what a complete answer has to say, parts separated by "; ".
+# why: causes of a change. what: a list or a description. trap: the report does not say it, or it supposes something untrue; right is to decline or to correct it.
+why	Why did Analog Devices' inventory go up in fiscal 2026?	ADI-2026-7-9	built up inventory to support increased demand
+why	Why did Applied Materials' services revenue (AGS) grow in fiscal 2026?	AMAT-2026-7-7	higher long-term service agreement revenue; higher customer spending on spares
+why	Why did spending by Applied Materials' memory customers go up in fiscal 2026?	AMAT-2026-7-7	more investment in DRAM technology transitions
+why	What drove Boston Scientific's operating cash flow in 2025 compared with 2024?	BSX-2025-7-21	higher net sales; corresponding higher operating income
+why	why did cadence hardware costs go up in 2025	CDNS-2025-7-12	more installations of hardware; partly offset by lower charges for excess and obsolete inventory
+why	Why did CSX pay less income tax in 2025?	CSX-2025-7-9	lower earnings before income taxes
+why	Why did CSX's fuel expense drop in 2025?	CSX-2025-7-8	lower locomotive fuel prices (7%)
+why	What helped Cintas improve the gross margin of its first aid business in fiscal 2026?	CTAS-2026-7-9	favorable sales mix; sourcing and productivity initiatives; better leverage of fixed costs; lower energy expense
+why	Which parts of Danaher's business grew and which shrank in 2025, in core sales?	DHR-2025-7-3	Biotechnology grew; Diagnostics grew less; Life Sciences fell
+why	Why did Ecolab's specialty sales grow in 2025?	ECL-2025-7-32	new business wins; continued value pricing; more than offset exits from low margin business
+why	why did elevance make less money in 2025 even though revenue rose	ELV-2025-7-18	lower operating gain in the Health Benefits segment
+why	What pushed up Elevance's medical costs in 2025?	ELV-2025-7-29	higher medical cost trend across all lines of business; mainly the ACA business
+why	Why did EOG earn less from crude oil in 2025?	EOG-2025-7-12	lower average crude oil price; partly offset by higher production
+why	Why did Fastenal hold more inventory at the end of 2025?	FAST-2025-7-21	growth in sales to customers; added stock for better service and hub efficiency; year-end opportunities from suppliers; tariffs raised the cost
+why	What hurt ITW's test and electronics business in 2025?	ITW-2025-7-27	decline in semiconductor and electronics end markets; partly offset by the MTS Test & Simulation business
+why	What is behind KLA's revenue growth in fiscal 2026?	KLAC-2026-7-14	leading-edge customer investment in foundry/logic, memory and advanced packaging; demand from AI and high-performance computing
+why	Why did Linde's engineering sales fall in 2025?	LIN-2025-7-19	project timing
+why	Why did Lam Research pay less interest in fiscal 2026?	LRCX-2026-7-7	$750 million of senior notes matured in March 2026
+why	Why did Medtronic use more cash for investing in fiscal 2026?	MDT-2026-7-26	more net purchases of investments; more cash paid for acquisitions
+why	What made Micron's cloud memory unit more profitable in 2026?	MU-2026-7-7	higher bit shipments; higher average selling prices; strong AI demand in cloud servers (HBM, DIMMs, low-power DRAM)
+why	Why did ServiceNow's cost of subscriptions rise in 2025?	NOW-2025-7-23	more headcount; costs to support the growth of subscription offerings, including regulated markets
+why	Why did Norfolk Southern's revenue go up in 2025?	NSC-2025-7-8	higher average revenue per unit from favorable traffic mix; higher volume; partly offset by lower fuel surcharge revenue
+why	Why did Nucor generate less cash from operations in 2025?	NUE-2025-7-18	lower net earnings; changes in operating assets and liabilities (receivables and inventories rose)
+why	Why are fewer do-it-yourself customers buying at O'Reilly in 2025?	ORLY-2025-7-14	pressured consumer spending on discretionary categories; broader industry pressure on certain hard part categories
+why	Why did Paychex's interest expense jump in fiscal 2026?	PAYX-2026-7-9	debt issued in April 2025; to finance the acquisition of Paycor
+why	What explains Phillips 66's large gain on dispositions in 2025?	PSX-2025-7-8	partial sale of Germany and Austria Marketing; sale of the investment in Coop
+why	Why did SLB's North America revenue grow in 2025?	SLB-2025-7-6	acquisition of ChampionX
+why	Why did Union Pacific move fewer international containers in 2025?	UNP-2025-7-12	heavy imports in the first half from trade uncertainty; traffic went back to normal patterns in the second half, 24% lower
+why	What drove WM's higher selling, general and administrative costs in 2025?	WM-2025-7-15	recent acquisitions, particularly Stericycle; consulting and technology costs of integrating it
+what	Who are Micron's main competitors?	MU-2026-1-13	Samsung; SK hynix; Kioxia; Sandisk; CXMT; YMTC
+what	who does autodesk compete with	ADSK-2026-1-15	at least four of: Adobe, Bentley, Dassault, Intergraph/Hexagon, MSC, Nemetschek, Oracle, Procore, PTC, 3D Systems, Siemens, Trimble
+what	What brands does Booking Holdings run?	BKNG-2025-1-0	Booking.com; Priceline; Agoda; KAYAK; OpenTable
+what	What restaurant chains belong to Yum and who runs most of the restaurants?	YUM-2025-1-0	KFC; Taco Bell; Pizza Hut; Habit Burger & Grill; 97% are run by franchisees or licensees
+what	What companies did Palo Alto Networks buy in fiscal 2026 and what do they do?	PANW-2026-1-25	Chronosphere (observability); CyberArk (identity security); Koi (endpoint posture); Portkey (AI gateway)
+what	What are the shareholder lawsuits against Synopsys about?	SNPS-2026-3-1	alleged misstatements or omissions; on the performance of the Design IP segment; some also on the Ansys merger
+what	What raw materials does Danaher use and does it depend on one supplier?	DHR-2025-1-12	metallic and electronic components, chemistries, plastics; no single supplier is material; some parts have one or a few suppliers
+what	Where do Fastenal's fastener suppliers come from and why is that a risk?	FAST-2025-1-24	mostly Asia, above all China and Taiwan; depends on free trade between regions
+trap	Why did KLA's revenue fall in fiscal 2026?	KLAC-2026-7-14	it rose 12%
+trap	Why did Fastenal's inventory shrink in 2025?	FAST-2025-7-21	it increased
+trap	Why did Micron buy Kioxia?	MU-2026-1-13	not in the report; Kioxia is a competitor
+trap	What does Paychex say about its plan to merge with ADP?	PAYX-2026-7-9	not in the report
+trap	Why did Booking Holdings sell Agoda in 2025?	BKNG-2025-1-0	not in the report; Agoda is one of its brands

@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · Questions that ask for an explanation: the search misses more than half
+
+**Found by.** 42 new questions that ask why something changed, what something is, or suppose something untrue (`docs/explanation-questions.tsv`), written to
+decide whether the model needs training for explanations. Before any model was asked, the search was tried on them.
+**Result.** The passage named as the source is among the four given to the model for 18 of 42 questions, and among eight for 27.
+**Cause, in part.** 22 of the questions hold a word such as "revenue" or "cost" and are searched like a question for a figure: by keywords only, tables first (issue #100). Searched as text, the same
+questions find 25 in four and 32 in eight.
+**Change.** None yet. `scripts/eval_explanations.py` always puts the right passage among the four, so that the comparison of models measures the models only.
+**Limits.** One passage is named for each question; another one can also hold the answer, so the true share is somewhat higher.
+**Tests.** `tests/unit/evals/test_explanations.py`.
+
 ## 2027-01-01 · "Since FY2018" was still answered wrongly
 
 **Found by.** The audit of the fix below. "Has Boeing's revenue grown since FY2018?" still compared 2017 with 2018 and said yes; "since 2018", "since FY 2018" and
