@@ -101,6 +101,21 @@ def is_a_range(question: str) -> bool:
     return _RANGE.search(in_full(question)) is not None
 
 
+_SINCE = re.compile(rf"\bsince\s+{_ONE}", re.IGNORECASE)
+
+
+def since(question: str) -> int | None:
+    """2018 in "Boeing revenue since 2018", when the question names no other year."""
+    question = in_full(question)
+    found = _SINCE.search(question)
+    return int(found[1]) if found and len(years_in(question)) == 1 else None
+
+
+def up_to(question: str, last: int) -> str:
+    """ "Boeing revenue since 2018" -> "Boeing revenue from 2018 to 2025"."""
+    return _SINCE.sub(rf"from \1 to {last}", in_full(question))
+
+
 def several_years(question: str) -> tuple[tuple[int, ...], str] | None:
     """The years of a question about more than one year, in order, and the question without
     them. None for one year, or when it is not certain which years are meant."""

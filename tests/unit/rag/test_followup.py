@@ -208,13 +208,41 @@ def test_other_questions_are_left_as_they_are(question: str) -> None:
     "previous",
     [
         "Adobe revenue in Q3 2025",
-        "Adobe revenue since 2020",
+        "Adobe revenue since March 2020",
         "What was the revenue of Adobe's competitor Canva in 2025?",
         "Target and Adobe revenue 2025",
     ],
 )
 def test_a_new_item_needs_a_question_before_that_is_clear(previous: str) -> None:
     assert complete("net income", previous, COMPANIES) is None
+
+
+SINCE = "Has Adobe's revenue grown since FY2020?"
+
+
+@pytest.mark.parametrize(
+    ("previous", "question", "expected"),
+    [
+        (SINCE, "what about net income?", "net income for Adobe Inc. since 2020?"),
+        (SINCE, "What was net income instead?", "What was net income for Adobe Inc. since 2020?"),
+        ("Adobe revenue since 2020", "gross margin", "gross margin for Adobe Inc. since 2020"),
+        (SINCE, "net income 2021", "net income for Adobe Inc. in fiscal 2021"),
+        # A word that belongs to no item, no company and no year.
+        (SALES, "net income instead please", "net income for Adobe Inc. in fiscal 2025"),
+        (SALES, "net income instead of revenue", "net income for Adobe Inc. in fiscal 2025"),
+        (SALES, "2021 instead", "Adobe net sales in fiscal 2021"),
+        (SALES, "Microsoft instead?", "Microsoft Corp net sales in fiscal 2025?"),
+        (SALES, "net income as well", "net income for Adobe Inc. in fiscal 2025"),
+        # Nothing else is said, or something else is asked.
+        (SALES, "instead", None),
+        (SALES, "please", None),
+        (SINCE, "why did it fall instead?", None),
+        (SINCE, "What was Tesla doing instead?", None),
+    ],
+)
+def test_since_and_instead(previous: str, question: str, expected: str | None) -> None:
+    found = complete(question, previous, COMPANIES)
+    assert (found and found.rstrip("?")) == (expected and expected.rstrip("?"))
 
 
 @pytest.mark.parametrize("question", ["2022", "and Microsoft?"])

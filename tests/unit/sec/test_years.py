@@ -12,6 +12,8 @@ from finsight.sec.years import (
     printed,
     report_year,
     several_years,
+    since,
+    up_to,
     years_left_out,
 )
 
@@ -49,6 +51,26 @@ from finsight.sec.years import (
 def test_several_years(question: str, years: tuple[int, ...] | None) -> None:
     found = several_years(question)
     assert (found[0] if found else None) == years
+
+
+@pytest.mark.parametrize(
+    ("question", "start"),
+    [
+        ("Boeing revenue since 2018", 2018),
+        ("Boeing revenue since FY18", 2018),
+        ("Boeing net income SINCE fiscal year 2018?", 2018),
+        ("Boeing revenue in 2018", None),
+        ("Boeing revenue since 2018 and in 2022", None),
+        ("Boeing revenue since March 2018", None),
+        ("Boeing revenue since the merger", None),
+    ],
+)
+def test_since(question: str, start: int | None) -> None:
+    assert since(question) == start
+
+
+def test_since_ends_with_the_last_year() -> None:
+    assert up_to("Boeing revenue since FY2018?", 2025) == "Boeing revenue from 2018 to 2025?"
 
 
 MGM = (

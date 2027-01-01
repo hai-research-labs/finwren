@@ -131,6 +131,29 @@ def test_one_year_not_held_is_answered_from_sec_figures() -> None:
     assert lookup().match("apple revenue in 2017") is None  # no year list: off
 
 
+def test_since_reaches_to_the_last_year_filed() -> None:
+    s = lookup()
+    last = s.latest_filed("WMT")
+    assert last is not None
+    question = f"Walmart revenue since {last - 2}"
+    assert s.up_to_last_filed(question) == f"Walmart revenue from {last - 2} to {last}"
+    # The last year itself, a year to come, no company, and no "since": nothing to add.
+    for other in (
+        f"Walmart revenue since {last}",
+        f"Walmart revenue since {last + 1}",
+        "Nike revenue since 2018",
+        "Walmart revenue in 2018",
+    ):
+        assert s.up_to_last_filed(other) == other
+
+
+def test_only_a_question_with_since_asks_the_sec_for_its_last_year() -> None:
+    s = lookup(Broken)
+    assert s.up_to_last_filed("Walmart revenue in 2018") == "Walmart revenue in 2018"
+    with pytest.raises(RuntimeError):
+        s.up_to_last_filed("Walmart revenue since 2018")
+
+
 def test_facts_are_cached() -> None:
     s = lookup()
     FakeEdgar.calls = 0

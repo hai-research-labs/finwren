@@ -9,6 +9,16 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · Follow-up questions lost the company or the years
+
+**Found by.** Questions asked on staging after the yes/no questions were added.
+**Symptom.** After "Has Boeing's revenue grown since 2018?", the question "What was net income instead?" was answered as if no company had been named, and "what about net income?" showed the single year 2018.
+**Cause.** "Instead" was counted as a word of the question that nobody understood, so nothing was added to it. "Since 2018" was read as the year 2018 wherever a table or a ratio was asked for; only yes/no questions read it as a period. "Boeing operating margin since 2018" therefore gave one year also as a first question.
+**Change.** Words that exchange the item or are only polite ("instead", "instead of revenue", "please", "too") are left out at the end of a follow-up. A follow-up keeps "since 2018". For a standard item or ratio, "since 2018" now means every year from 2018 to the last one filed.
+**Also changed.** The user tests (`scripts/user_tests.py`) failed twice on staging although the site was right: more than ten questions in a minute were asked, and two of the checks did not wait as the others do. All ways to ask now wait for their turn.
+**Limits.** A follow-up with another company after "since 2018" ("and Microsoft?") is still not completed. "Since March 2018" is not read as a period.
+**Tests.** `test_since_and_instead`, `test_since`, `test_since_reaches_to_the_last_year_filed`, `test_since_a_year_gives_every_year_up_to_the_last`, `test_every_way_to_ask_waits_for_its_turn`, and three questions in `scripts/user_tests.py`.
+
 ## 2027-01-01 · An explanation gave the figure of one division for the company
 
 **Found by.** The audit of the explanations on staging (pull request 176): 4 of 14 explanations that were shown were wrong. Eighteen more questions for a reason found two others.
