@@ -109,7 +109,8 @@ _BESIDE = re.compile(
     re.IGNORECASE,
 )
 _IT = re.compile(
-    r"^((?:(?:and|so|ok|okay),? )?(?:is|was|did|does|has)) (?:it|this|that)\b(?! gr[eo]w)",
+    r"^((?:(?:and|so|ok|okay),? )?(?:is|was|did|does|has)) (?:it|this|that)\b"
+    r"(?! gr(?:ow|own|ew)\b)",
     re.IGNORECASE,
 )
 _OWN = re.compile(r"\b(?:its|their|the company's)\b", re.IGNORECASE)
@@ -123,18 +124,24 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
     if len(before) != 1 or len(named) > 1 or _MONTH.search(previous) or _MONTH.search(question):
         return None
     ticker = named[0] if named else before[0]
+    # "Since 2018" is carried as it is, and the rest of the question read as if about one year.
+    open_since = since(previous)
+    plain_before = (
+        re.sub(r"\bsince\b", "in", previous, flags=re.IGNORECASE) if open_since else previous
+    )
+    since_then = f" since {open_since}" if open_since else None
     old_years = years_in(previous)
     changed = _CHANGE.search(previous) is not None
     # "Growth from 2024 to 2025" is the growth of 2025.
     one_year = len(old_years) == 1 or (
         changed and len(old_years) == 2 and max(old_years) - min(old_years) == 1
     )
-    if not named and (item := _judged_item(previous, ticker, known)):
+    if not named and (item := _judged_item(plain_before, ticker, known)):
         asked = _IT.sub(lambda m: f"{m[1]} {known[ticker]}'s {item}", question)
         if asked != question and judge(
             asked, ticker, known, _a_last_year(asked)
         ):  # "is it improving?"
-            years = period_of(asked) or period_of(previous)
+            years = period_of(asked) or since_then or period_of(previous)
             return _join(_PERIOD.sub("", asked), years, "?") if years else None
     if (shorter := _BESIDE.sub("", question)).strip(" ?.!,"):
         question = shorter
@@ -159,7 +166,6 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
         elif basis["word"].lower() != "from":
             return None  # "net income over 2024" asks for a change, not for one year
     period, old_period = period_of(question), period_of(previous)
-    open_since = since(previous)
     if period is None or old_period is None:
         return None  # not clear which years are meant
     if _may_name_ticker(question, named):
@@ -168,21 +174,20 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
     if asks_nothing(_AGAIN.sub(" ", question), ticker, known):
         if not period and same:
             return None  # "ok", or the company's name alone
-        if _OTHER_PERIOD.search(previous):
+        if _OTHER_PERIOD.search(plain_before):
             return None
-        body = _PERIOD.sub("", previous)
+        body = _PERIOD.sub("", plain_before)
         if not same:
             body = mention(before[0], known[before[0]]).sub(
                 lambda m: known[ticker] + ("'s" if re.search(r"'s?$", m[0]) else ""), body
             )
-        return _join(body, period or old_period, "?" if previous.rstrip().endswith("?") else "")
+        return _join(
+            body, period or since_then or old_period, "?" if previous.rstrip().endswith("?") else ""
+        )
     if named and period:
         return None  # complete
     # Only a question that is understood completely says for certain which company and years
     # were meant: "Adobe revenue in Q3 2025" and "Target and Adobe revenue 2025" are not.
-    plain_before = (
-        re.sub(r"\bsince\b", "in", previous, flags=re.IGNORECASE) if open_since else previous
-    )
     old_item = asked_item(_PERIOD.sub("", plain_before), before[0], known)
     if not (
         old_item
@@ -201,7 +206,7 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
             if period:  # "net income 2024" -> "net income for Adobe Inc. in fiscal 2024"
                 body = _PERIOD.sub("", body)
     if not period and (same or lead):
-        period = f" since {open_since}" if open_since else old_period
+        period = since_then or old_period
     elif named:
         return None  # another company and no year: a question of its own
     body = _PERIOD.sub("", body)

@@ -233,13 +233,23 @@ SINCE = "Has Adobe's revenue grown since FY2020?"
         (SALES, "2021 instead", "Adobe net sales in fiscal 2021"),
         (SALES, "Microsoft instead?", "Microsoft Corp net sales in fiscal 2025?"),
         (SALES, "net income as well", "net income for Adobe Inc. in fiscal 2025"),
+        # Another year or company, or "it".
+        (SINCE, "and in 2021 instead?", "Has Adobe's revenue grown in fiscal 2021?"),
+        ("Adobe revenue since 2020", "2022", "Adobe revenue in fiscal 2022"),
+        ("Adobe revenue since 2020", "and Microsoft?", "Microsoft Corp revenue since 2020"),
+        ("Adobe operating margin since 2020", "is it improving?",
+         "is Adobe Inc.'s operating margin improving since 2020?"),
+        ("Adobe operating margin since 2020", "is it improving in 2022?",
+         "is Adobe Inc.'s operating margin improving in fiscal 2022?"),
+        ("Adobe revenue since 2020", "is it growing?",
+         "is Adobe Inc.'s total revenue growing since 2020?"),
         # Nothing else is said, or something else is asked.
         (SALES, "instead", None),
         (SALES, "please", None),
         (SINCE, "why did it fall instead?", None),
         (SINCE, "What was Tesla doing instead?", None),
     ],
-)
+)  # fmt: skip
 def test_since_and_instead(previous: str, question: str, expected: str | None) -> None:
     found = complete(question, previous, COMPANIES)
     assert (found and found.rstrip("?")) == (expected and expected.rstrip("?"))
@@ -247,7 +257,8 @@ def test_since_and_instead(previous: str, question: str, expected: str | None) -
 
 @pytest.mark.parametrize("question", ["2022", "and Microsoft?"])
 def test_an_open_period_is_not_exchanged(question: str) -> None:
-    assert complete(question, "Adobe revenue since 2020", COMPANIES) is None
+    for previous in ("Adobe revenue since March 2020", "Adobe revenue before 2020"):
+        assert complete(question, previous, COMPANIES) is None
 
 
 @pytest.mark.parametrize(

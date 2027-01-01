@@ -9,6 +9,21 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · "Growth since 2018" gave the growth up to 2018
+
+**Found by.** The audit of pull request 179, with its own wordings.
+**Symptom.** "revenue growth of Boeing since 2018" gave 7.6%. That is the growth from 2017 to 2018; from 2018 to 2025 revenue fell by 11.5%. "How much has Boeing's revenue grown since 2018?" was wrong in the same way. "Boeing revenue since 2025" said that there is no report for 2025, although the SEC has the figure. After "Boeing operating margin since 2018", the question "is it improving?" lost the company.
+**Cause.** "Since" was read as a period for figures, ratios and yes/no questions, but not where growth is asked for without a yes or no. Such a question went to the model, which took the growth that the report of 2018 prints. The check of the years lets every question with "since" pass, because it names no last year. The period was also not extended when it starts with the last year filed, and a follow-up did not carry a period without an end.
+**Change.**
+- Growth, change, increase, decline and similar words with "since 2018" are answered from SEC data: the percentage, both amounts and the calculation. There is no percentage when one of the two is a loss or zero.
+- "Average growth since 2018" asks which growth is meant, as "from 2018 to 2025" already did.
+- If the model is asked after all, an answer without a figure of a later year is not shown (`nothing_since` in `sec/years.py`).
+- "Since 2025" means 2025 when that is the last year filed.
+- "Is it improving?", "and in 2020 instead?" and "and Microsoft?" are completed after a question with "since".
+**Measured.** 102 questions on 34 companies in four wordings: 96 percentages agree with the two figures of the table for the same years, 6 have a loss at one end and give no percentage.
+**Limits.** "Boeing revenue growth since 2025" still says that there is no report for 2025, and not that there is nothing to compare yet. The growth of one division since a year is not answered.
+**Tests.** New cases in `test_the_answer_comes_from_the_filed_figures`, `test_what_figures_do_not_settle_gets_no_verdict` and `test_since_and_instead`; `test_a_change_before_the_year_is_none_since`, `test_growth_since_a_year_is_not_the_growth_of_that_year`, and five questions in `scripts/user_tests.py`.
+
 ## 2027-01-01 · A figure a thousand times too small, because the answer named the wrong source
 
 **Found by.** The user tests on a laptop with a graphics card. The same question is declined on staging, so the tests there could not show it. The test itself had passed: it knew one wrong figure, not this one.
@@ -26,7 +41,7 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 **Cause.** "Instead" was counted as a word of the question that nobody understood, so nothing was added to it. "Since 2018" was read as the year 2018 wherever a table or a ratio was asked for; only yes/no questions read it as a period. "Boeing operating margin since 2018" therefore gave one year also as a first question.
 **Change.** Words that exchange the item or are only polite ("instead", "instead of revenue", "please", "too") are left out at the end of a follow-up. A follow-up keeps "since 2018". For a standard item or ratio, "since 2018" now means every year from 2018 to the last one filed.
 **Also changed.** The user tests (`scripts/user_tests.py`) failed twice on staging although the site was right: more than ten questions in a minute were asked, and two of the checks did not wait as the others do. All ways to ask now wait for their turn.
-**Limits.** A follow-up with another company after "since 2018" ("and Microsoft?") is still not completed. "Since March 2018" is not read as a period.
+**Limits.** "Since March 2018" is not read as a period.
 **Tests.** `test_since_and_instead`, `test_since`, `test_since_reaches_to_the_last_year_filed`, `test_since_a_year_gives_every_year_up_to_the_last`, `test_every_way_to_ask_waits_for_its_turn`, and three questions in `scripts/user_tests.py`.
 
 ## 2027-01-01 · An explanation gave the figure of one division for the company

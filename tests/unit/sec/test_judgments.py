@@ -115,6 +115,17 @@ def ask(question: str, edgar: type[Sec] = Sec, **chosen: Any) -> AskResponse:
         ("Is Nike's revenue up versus 2021?", "Yes. Total revenue rose from $500"),
         ("Did Nike's revenue grow from 2021 to now?", "Yes. Total revenue rose from $500"),
         ("How has Nike's revenue changed since 2021?", "Total revenue rose from $500"),
+        ("Nike revenue growth since 2020", "Total revenue rose by 37.5%, from $400 million in"
+         " fiscal 2020 to $550 million in fiscal 2023, each as first reported."),
+        ("revenue growth of Nike since FY2020", "Total revenue rose by 37.5%, from $400"),
+        ("How much has Nike's revenue grown since 2020?", "Total revenue rose by 37.5%"),
+        ("By how much did Nike's revenue increase since 2020?", "Total revenue rose by 37.5%"),
+        ("percentage change in Nike revenue since 2020", "Total revenue rose by 37.5%"),
+        ("Nike revenue decline since 2022", "Total revenue rose by 22.2%, from $450"),
+        ("Nike gross margin change since 2021", "Gross margin"),
+        # Zero or a loss at one end: no percentage.
+        ("Nike net income growth since 2022", "Net income fell from $60 million"),
+        ("Nike net income growth since 2021", "Net income rose from -$10 million"),
         ("How does Nike's revenue compare to 2021?", "Total revenue rose from $500"),
         ("Has Nike's net income increased since 2022?", "No. Net income fell from $60 million"),
         ("Did Nike's revenue grow in 2022 over 2021?", "Yes. Total revenue rose from $500"),
@@ -194,6 +205,16 @@ def test_the_answer_comes_from_the_filed_figures(question: str, said: str | None
         "Has Nike's revenue grown since 2030?",
         "Was Nike's revenue higher in 2022 than before 2021?",
         "Will Nike's revenue grow in 2022?",
+        "Nike revenue growth since 2023",  # the last one filed
+        "Nike average revenue growth since 2020",
+        "Nike revenue growth in each year since 2020",
+        "Nike footwear revenue growth since 2020",
+        "Nike revenue and net income growth since 2020",
+        "Nike revenue growth since March 2020",
+        "Nike loss increase since 2021",
+        "Nike revenue growth in 2022",
+        "Nike revenue growth from 2020 to 2022",  # asks which growth is meant
+        "Nike revenue since 2020",  # every year
         "Are Nike's gross margins historically consistent?",
         "Did Nike's revenue grow more than Boeing's in 2022?",
         "Why did Nike's revenue grow in 2022?",

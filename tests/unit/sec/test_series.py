@@ -137,9 +137,11 @@ def test_since_reaches_to_the_last_year_filed() -> None:
     assert last is not None
     question = f"Walmart revenue since {last - 2}"
     assert s.up_to_last_filed(question) == f"Walmart revenue from {last - 2} to {last}"
-    # The last year itself, a year to come, no company, and no "since": nothing to add.
+    # Since the last year itself: that year, and nothing that could have changed.
+    assert s.up_to_last_filed(f"Walmart revenue since {last}") == f"Walmart revenue in {last}"
+    # A year to come, no company, and no "since": nothing to add.
     for other in (
-        f"Walmart revenue since {last}",
+        f"Walmart revenue growth since {last}",
         f"Walmart revenue since {last + 1}",
         "Nike revenue since 2018",
         "Walmart revenue in 2018",

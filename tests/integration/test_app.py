@@ -464,6 +464,28 @@ def test_since_a_year_gives_every_year_up_to_the_last(start: Start) -> None:
     assert str(years[-1]) in margin["answer"] and "2021" in margin["answer"]
 
 
+def test_growth_since_a_year_is_not_the_growth_of_that_year(start: Start, sec: SecSite) -> None:
+    def model(_: Sequence[Message]) -> str:
+        return (
+            "Inputs:\nA = Net sales, 2022: $394,328 million [Source 1]\n"
+            "B = Net sales, 2021: $365,817 million [Source 1]\n"
+            "Formula: (A - B) / B * 100\nAnswer: 7.8% [Source 1]"
+        )
+
+    question, client = "revenue growth of Apple since 2022", start(model)
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert "fell by 2.8%, from $394,328 million in fiscal 2022" in result["answer"]
+        assert result["verification"] == "sec_verified"
+    other = ask(client, "is it improving?", previous="Apple net margin since 2021")
+    assert "net profit margin improving since 2021" in other["interpreted"]
+    assert other["verdict"]
+    last = ask(client, "Apple revenue since 2023")
+    assert "$383,285 million" in last["answer"] and last["verification"] == "sec_verified"
+    sec.down = True  # the model reads the growth from 2021 to 2022 in the report
+    withheld = ask(start(model), question)
+    assert withheld["refused"] and "7.8%" not in withheld["answer"]
+
+
 def test_since_a_year_without_the_sec_is_read_from_the_report(start: Start, sec: SecSite) -> None:
     sec.down = True
     assert ask(start(), "Apple revenue since 2021")["answer"]

@@ -285,8 +285,19 @@ class AnswerService:
         company = self.series.company(req.question, req.filters.ticker if req.filters else None)
         if company is None:
             return []
+        from finsight.sec.judgments import judge
+        from finsight.sec.years import since
+
         ticker, name = company
-        return growth_choices(req.question, ticker, {ticker: display_name(name)})
+        question, start = req.question, since(req.question)
+        if start is not None:
+            if judge(question, ticker, {ticker: name}, start + 1):
+                return []  # "growth since 2018" is the one up to the last year filed
+            try:
+                question = self.series.up_to_last_filed(question, ticker)
+            except Exception as e:  # SEC unreachable: the report is read instead
+                log.warning("the last year filed is not known: %s", e)
+        return growth_choices(question, ticker, {ticker: display_name(name)})
 
     def _nothing_asked(self, req: AskRequest) -> tuple[str, list[str]] | None:
         """For a question that names one listed company and nothing to look up ("ok adobe
@@ -657,14 +668,22 @@ class AnswerService:
         verification: Verification | None = "in_source"
         sec_reached = True
         from_sec = no_reason = False
-        from finsight.sec.years import listed, other_years, years_left_out
+        from finsight.sec.years import listed, nothing_since, other_years, years_left_out
 
         other = other_years(req.question, text) if out.ok else None
-        if other is not None:
+        too_early = nothing_since(req.question, text) if out.ok else None
+        if other is not None or too_early is not None:
             with tracer.step("year check") as t:
                 t.ok = False
                 t.detail = "Failed: the answer is not about the years asked for"
-            message, out = _years_message(*other), Verdict(False, Reason.OTHER_YEAR)
+            if too_early is not None:
+                message = (
+                    f"The question is about the time since {too_early[0]}, but the figures I "
+                    f"found are for {listed(too_early[1])}, so I won't show an answer."
+                )
+            elif other is not None:
+                message = _years_message(*other)
+            out = Verdict(False, Reason.OTHER_YEAR)
             if self._can_ask_sec(req):
                 check = self._filed_value(req, tracer)
                 sec_reached = check.sec_reached

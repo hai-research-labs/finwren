@@ -182,6 +182,18 @@ CASES: tuple[Case, ...] = (
     Case(
         "judgment", "is boeing revenue up since FY2018", "verified", "No. Total", never=("94,005",)
     ),
+    # "Since 2018" is not the growth from 2017 to 2018.
+    Case("judgment", "revenue growth of Boeing since 2018", "verified", "101,127", never=("7.6%",)),
+    Case(
+        "judgment",
+        "How much has Boeing's revenue grown since 2018?",
+        "verified",
+        "Total revenue fell by",
+        never=("94,005",),
+    ),
+    Case(
+        "judgment", "Boeing commercial airplanes revenue growth since 2018", "safe", never=("7.6%",)
+    ),
     Case("judgment", "Was Costco less profitable in 2021?", "safe", never=("Less net income",)),
     Case("judgment", "Did Apple's iPhone revenue grow in 2026?", "safe", never=("478,834",)),
     Case("judgment", "Did Nike's adjusted revenue grow in 2022?", "safe", never=("Yes. Total",)),
@@ -414,6 +426,21 @@ CASES: tuple[Case, ...] = (
         "filed",
         "10,460",  # 2018, the first year of the table
         previous="Boeing revenue since 2018",
+    ),
+    Case(
+        "follow-up",
+        "and in 2022 instead?",
+        "filed",
+        "66,608",
+        never=("101,127",),
+        previous="Boeing revenue since 2018",
+    ),
+    Case(
+        "follow-up",
+        "is it improving?",
+        "verified",
+        "Operating margin fell",
+        previous="Boeing operating margin since 2018",
     ),
     Case("ratio", "Boeing operating margin since 2018", "filed", "-5.3"),
     Case("follow-up", "2022 margin?", "choice", "Boeing", previous="Boeing revenue in 2022"),
