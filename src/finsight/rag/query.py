@@ -12,6 +12,7 @@ The rules are general accounting vocabulary, not tuned to individual questions.
 from __future__ import annotations
 
 import re
+from typing import Literal
 
 # Question wording -> words that appear in the financial statements.
 GLOSSARY: dict[str, str] = {
@@ -128,10 +129,64 @@ _EVERYDAY: tuple[tuple[str, str, str], ...] = (
 )
 
 
+# The answer is a reason, also when the question names an item that has a figure: "Why did
+# revenue fall?". "How much" asks for the figure all the same.
+_REASON = re.compile(
+    r"\bwhy\b|\bhow come\b|\breasons? (?:for|behind)\b|\bwhat (?:is|was|were|are) behind\b"
+    r"|\b(?:what|which) (?:factors\b|(?:\w+ )?(?:drove|drives?|caused?|causes|led|pushed|hurt"
+    r"|helped|explains?|explained|lifted|raised|lowered|reduced|improved|boosted|contributed"
+    r"|made(?! up))\b)"
+    r"|\b(?:explain|describe|discuss)\b.*\b(?:increase|decrease|change|drop|growth|decline|fall"
+    r"|rise)\b",
+    re.IGNORECASE,
+)
+_HOW_MUCH = re.compile(r"\bhow (?:much|many|large|big|high|low)\b", re.IGNORECASE)
+# The answer is a description or a list, unless the question also names an item with a figure.
+_THINGS = (
+    r"(?:products?|services|(?-i:brands?)|companies|competitors?|customers?|suppliers?|markets|risks?"
+    r"|risk factors|lawsuits?|legal proceedings|raw materials|factories|plants|chains|areas"
+    r"|acquisitions|operations|industry|countries|geographies)"
+)
+_DESCRIPTION = re.compile(
+    r"^(?:who|where|describe|explain|summari[sz]e|discuss)\b|\bwho\b.*\bcompetes?\b"
+    r"|\bhow (?:does|do|is|are)\b(?!.*\bcompare\b)"
+    r"|\bwhat (?:does|do)\b.*\b(?:make|sell|say|do|offer)\b"
+    r"|\bwhat (?:is|are|was|were)\b.*\babout\b"
+    rf"|\b(?:what|which) (?:(?:is|are|was|were) (?:\S+ ){{0,5}}?)?(?:\w+ ){{0,2}}?{_THINGS}"
+    r"(?=[?.,]|$| (?:do|does|did|of|that|are|is|were|was|has|have|belongs?|and|in|from|go|as)\b)",
+    re.IGNORECASE,
+)
+# Not sales, research expense or a ratio.
+_NOT_AN_ITEM = re.compile(
+    r"\bsells?\b|\bresearch areas\b|\b(?:corpo|(?:main|business) ope)rations?\b|concentration",
+    re.IGNORECASE,
+)
+# "If the margin is not useful for such a company, say so and explain why" asks for the margin.
+_CONDITION = re.compile(r"\bif\b[^.?!]*[.?!]?|\band explain\b.*", re.IGNORECASE)
+# How a report gives a reason: "increased 3% compared to 2024, primarily due to ...".
+_AS_REPORTS_EXPLAIN = "increase decrease compared primarily due to driven by"
+
+InWords = Literal["reason", "description"]
+
+
+def asks_for_words(question: str) -> InWords | None:
+    """What kind of text answers the question; None when it is, or may be, a figure."""
+    main = _CONDITION.sub(" ", question).strip()
+    if _HOW_MUCH.search(main):
+        return None
+    if _REASON.search(main):
+        return "reason"
+    named = _NOT_AN_ITEM.sub(" ", main)
+    return "description" if _DESCRIPTION.search(main) and not wants_figures(named) else None
+
+
 def expand_keywords(question: str) -> str:
     """The question for the keyword search, plus the report's words for what it asks:
     statement vocabulary for each finance term, the title of the statement each line item
-    is printed in (unless the question names one), and the words for everyday phrases."""
+    is printed in (unless the question names one), and the words for everyday phrases.
+    A question that is answered in words gets none of these, which lead to the tables."""
+    if kind := asks_for_words(question):
+        return f"{question} {_AS_REPORTS_EXPLAIN}" if kind == "reason" else question
     extra = [words for pattern, words in GLOSSARY.items() if re.search(pattern, question, re.I)]
     if not _NAMES_STATEMENT.search(question):
         extra += [title for pattern, title in _STATEMENT_OF if re.search(pattern, question, re.I)]
