@@ -9,6 +9,20 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · Wrong yes/no answers for "since 2018" and "less profitable"
+
+**Found by.** The audit of the yes/no questions on staging, before their release. "Has Boeing's revenue grown since 2018?" got "Yes", with the figures of
+2017 and 2018; the right answer is no. "Was Costco less profitable in 2021?" got "Less net income was negative".
+**Cause.** One year in a question was always taken as the year asked about and compared with the year before it, whatever word stood in front of it. "Less" was
+read as a minus sign, because "revenue less cost of sales" is a calculation.
+**Change.** A year after "since", "than", "from", "versus" or "compared to", or before "to now", is where the comparison starts. It ends in the last year
+filed, or in the year chosen beside the question. After "before", "after", "by", "until" or "over" a single year gets no verdict, and the same holds for
+"more", "less" and "as profitable". "In 2021 and 2022" asks about each year, so it gets no verdict either; before, only the first and the last counted.
+**Limits.** The first 91 questions held no single year after such a word, so they could not show the fault. 9 such questions are added:
+of the 100, 98 are right, 2 are not answered and none is wrong. "Did Eaton's revenue rise in 2024 and 2025?", answered before, now gets no verdict.
+**Tests.** `test_the_answer_comes_from_the_filed_figures`, `test_what_figures_do_not_settle_gets_no_verdict`, `test_without_a_year_the_last_filed_one_is_meant`,
+2 questions as a visitor.
+
 ## 2026-12-31 · The figure of the whole company for a brand beside it
 
 **Found by.** The user test on staging: "Block's Square gross profit 2020" still showed 2,733,409 thousand, the gross profit of all of Block, as "Found

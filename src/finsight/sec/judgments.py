@@ -25,7 +25,7 @@ from finsight.sec.asked import asked_item
 from finsight.sec.facts import METRICS
 from finsight.sec.formulas import OPERAND, Query, Unit, evaluate_with, read
 from finsight.sec.ratios import Result, calculation_info, written
-from finsight.sec.years import YEAR, in_full, several_years, years_in
+from finsight.sec.years import YEAR, in_full, is_a_range, several_years, years_in
 
 Claim = Literal["up", "down", "better", "worse", "changed"]
 
@@ -53,6 +53,25 @@ _COMPARED = re.compile(
     r"|yoy|or not)\b",
     _FLAGS,
 )
+# "since 2018", "than in 2018", "2018 to now": the year is where the comparison starts.
+_START = re.compile(
+    r"\b(?:since|than|from|versus|vs\.?|against|relative to|compared? (?:to|with))"
+    r" (?:(?:the|it|they|was|were|is|did|back|in|at|end|of|fiscal|year|fy) )*"
+    r"(?P<year>(?:19|20)\d{2})\b"
+    r"|\b(?P<year2>(?:19|20)\d{2}) ?(?:to|until|till|through|-|\u2013)"
+    r" ?(?:now|today|date|present)\b",
+    _FLAGS,
+)
+# With these a year is neither the year asked about nor where a comparison starts.
+_ELSEWHERE = re.compile(
+    r"\b(?:before|after|until|till|through|by|past|beyond|prior to|up to)"
+    r" (?:(?:the|end|of|fiscal|year|fy) )*(?:19|20)\d{2}\b",
+    _FLAGS,
+)
+_OVER = re.compile(r"\b(?:over|on) (?:(?:the|fiscal|year|fy) )*(?:19|20)\d{2}\b", _FLAGS)
+_NOW = re.compile(r"\b(?:(?:to|until|till|through|up to|as of) )?(?:now|today|to date)\b", _FLAGS)
+# "Less profitable" compares with a year that is not named, and "less" alone is read as a minus.
+_MORE_OR_LESS = re.compile(r"\b(?:more|less|most|least|fewer|minus|as profitable)\b", _FLAGS)
 _THAN = re.compile(r"\bthan\b", _FLAGS)
 _SIGN = re.compile(r"\b(?P<sign>positive|negative)\b", _FLAGS)
 _PROFITABLE = re.compile(
@@ -153,18 +172,30 @@ def _measure(item: str, year: int, ticker: str, companies: Mapping[str, str]) ->
     return _Measure(found.label, found.unit, found.decimals, found.formulas[0][1])
 
 
+def starts_at(question: str) -> int | None:
+    """The one year of a question that a comparison with the last filed year starts from:
+    2018 in "Has Boeing's revenue grown since 2018?"."""
+    text = in_full(question)
+    m = _START.search(text)
+    return int(m["year"] or m["year2"]) if m and len(years_in(text)) == 1 else None
+
+
 def judge(
     question: str, ticker: str, companies: Mapping[str, str], latest: int | None = None
 ) -> Judgment | None:
     """The judgment a question asks for, or None if any of its words is not understood.
-    `latest`: the year meant when the question names none."""
+    `latest`: the year meant when the question names none, or only where it starts."""
     text = _CAVEAT.sub("", in_full(question.replace("\u2019", "'"))).strip()
     if m := _LARGEST.match(text):
         return _largest(m["rest"], ticker, companies, latest)
+    start = starts_at(text)
+    elsewhere = _ELSEWHERE.search(text)
     changed = _CHANGED.match(text)
     if changed:
         text = (changed["item"] or changed["item2"]) + " " + (changed["rest"] or changed["rest2"])
     elif not _YES_NO.match(text):
+        return None
+    if _MORE_OR_LESS.search(text):
         return None
     moves = {m.lastgroup for m in _MOVE.finditer(text)}
     liquidity = _LIQUIDITY.search(text)
@@ -176,24 +207,36 @@ def judge(
     named = sorted(several[0] if several else years_in(text))
     if not named and latest is None:
         return None
-    last = named[-1] if named else latest
-    assert last is not None
+    unsure = elsewhere or _OVER.search(text) or _NOW.search(text)
+    if start is None and len(named) == 1 and unsure:
+        return None
+    last = latest if start or not named else named[-1]
+    if last is None or (start and last <= start):
+        return None
 
     if moves or changed:
-        if _LOSS.search(text) or (named[2:] and last - named[0] != len(named) - 1):
-            return None  # a loss that "grows" goes down; "2019, 2021 and 2024" is a list
-        first = named[0] if len(named) > 1 else last - 1
+        if _LOSS.search(text):
+            return None  # a loss that "grows" goes down
+        if len(named) > 1 and not is_a_range(text):
+            # "in 2021 and 2022" asks about each year, not about the way from one to the other.
+            compared = any(p.search(text) for p in (_COMPARED, _START, _OVER))
+            if elsewhere or len(named) > 2 or not (compared or (changed and changed["item2"])):
+                return None
+        if named[2:] and last - named[0] != len(named) - 1:
+            return None  # "2018 to 2020 and 2022"
+        first = start or (named[0] if len(named) > 1 else last - 1)
         claim = "changed"
         if len(moves) == 1 and not changed:
             claim = str(next(iter(moves)))
         spoken = [int(y[0][-4:]) for y in YEAR.finditer(text)]
         if _THAN.search(text) and len(spoken) > 1 and spoken[0] < spoken[-1]:
             claim = "changed"  # "higher in 2021 than in 2022": say what happened
-        item = _without_period(_COMPARED.sub(" ", _MOVE.sub(" ", text)))
+        rest = _NOW.sub(" ", _START.sub(" ", text)) if start else text
+        item = _without_period(_COMPARED.sub(" ", _MOVE.sub(" ", rest)))
         item = _DIVIDENDS.sub("dividends paid", item)
         return _move(item, first, last, claim, ticker, companies)
 
-    if len(named) > 1:
+    if len(named) > 1 or start:
         return None
     if liquidity:
         kind: Literal["mark", "sign"] = "mark"

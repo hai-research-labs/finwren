@@ -99,6 +99,22 @@ def ask(question: str, edgar: type[Sec] = Sec, **chosen: Any) -> AskResponse:
         ("Was Nike's revenue higher in 2022 than in 2021?", "Yes. Total revenue rose"),
         ("How much has Nike's gross margin changed between 2021 and 2022?", "Gross margin rose"),
         ("How does Nike's gross margin in 2022 compare to 2021?", "Gross margin rose from 40.0%"),
+        # One year after "since" or "than" is where the comparison starts; it ends in the last one.
+        ("Has Nike's revenue grown since 2020?",
+         "Yes. Total revenue rose from $400 million in fiscal 2020 to $550 million in fiscal 2023,"
+         " each as first reported."),
+        ("Is Nike's revenue lower than in 2022?", "No. Total revenue rose from $450 million in"
+         " fiscal 2022 to $550 million in fiscal 2023."),
+        ("Is Nike's revenue higher now than it was in fiscal 2021?",
+         "Yes. Total revenue rose from $500 million in fiscal 2021 to $550"),
+        ("Is Nike's revenue up from 2020?", "Yes. Total revenue rose from $400"),
+        ("Is Nike's revenue down compared to FY21?", "No. Total revenue rose from $500"),
+        ("Is Nike's revenue up versus 2021?", "Yes. Total revenue rose from $500"),
+        ("Did Nike's revenue grow from 2021 to now?", "Yes. Total revenue rose from $500"),
+        ("How has Nike's revenue changed since 2021?", "Total revenue rose from $500"),
+        ("How does Nike's revenue compare to 2021?", "Total revenue rose from $500"),
+        ("Has Nike's net income increased since 2022?", "No. Net income fell from $60 million"),
+        ("Did Nike's revenue grow in 2022 over 2021?", "Yes. Total revenue rose from $500"),
         ("Did Nike increase its dividends in 2022?", "No. Dividends paid stayed about the same"),
         ("Did Nike's free cash flow fall in 2022?",
          "Yes. Free cash flow fell from $30 million in fiscal 2021 to -$10 million"),
@@ -151,6 +167,21 @@ def test_the_answer_comes_from_the_filed_figures(question: str, said: str | None
         "Did Nike's revenue grow and its net income fall in 2022?",
         "Was Nike profitable and growing in 2022?",
         "Was Nike profitable in 2021 and 2022?",
+        "Was Nike profitable since 2021?",
+        "Was Nike less profitable in 2021?",
+        "Was Nike more profitable in 2022?",
+        "Was Nike as profitable in 2022?",
+        "Was Nike's net income less in 2022?",
+        "Was Nike profitable before 2022?",
+        "Did Nike's revenue grow in 2020, 2021 and 2022?",  # in each of them
+        "Did Nike's revenue grow in 2021 and 2022?",
+        "How has Nike's revenue changed in 2021 and 2022?",
+        "Did Nike's revenue grow after 2021?",
+        "Did Nike's revenue grow by 2022?",
+        "Did Nike's revenue grow over 2022?",
+        "Has Nike's revenue grown since 2023?",  # the last one filed
+        "Has Nike's revenue grown since 2030?",
+        "Was Nike's revenue higher in 2022 than before 2021?",
         "Will Nike's revenue grow in 2022?",
         "Are Nike's gross margins historically consistent?",
         "Did Nike's revenue grow more than Boeing's in 2022?",
@@ -172,7 +203,10 @@ def test_without_a_year_the_last_filed_one_is_meant() -> None:
     assert said is not None and said.endswith("to $550 million in fiscal 2023.")
     chosen = ask("Is Nike's revenue growing?", ticker="NKE", year=2021).verdict
     assert chosen is not None and "fiscal 2021" in chosen
-    # The year of the question counts, not the one chosen beside it.
+    # A year chosen beside the question is where "since" ends.
+    since = ask("Has Nike's revenue grown since 2020?", ticker="NKE", year=2021).verdict
+    assert since is not None and since.endswith("to $500 million in fiscal 2021.")
+    # Otherwise the year of the question counts, not the one chosen beside it.
     both = ask("Did Nike's revenue grow in 2022?", ticker="NKE", year=2021).verdict
     assert both is not None and "fiscal 2022" in both
 

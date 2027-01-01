@@ -33,7 +33,7 @@ from finsight.sec.asked import asked_item
 from finsight.sec.facts import METRICS, Metric
 from finsight.sec.fiscal import year_end_note
 from finsight.sec.formulas import Query, read
-from finsight.sec.judgments import Judgment, judge
+from finsight.sec.judgments import Judgment, judge, starts_at
 from finsight.sec.ratios import Result, calculate, filing_url
 from finsight.sec.years import listed, several_years, years_in
 
@@ -223,8 +223,9 @@ class SeriesLookup:
         if company is None:
             return None
         known = self.companies()
-        found = judge(question, company[0], known, year or _FIRST_YEAR)
-        if found is None or year or years_in(question):
+        later = max(years_in(question), default=_FIRST_YEAR - 1) + 1
+        found = judge(question, company[0], known, year or later)
+        if found is None or year or (years_in(question) and starts_at(question) is None):
             return found
         return judge(question, company[0], known, self.latest_filed(company[0]))
 
