@@ -265,6 +265,33 @@ def test_no_result_when_the_unit_is_not_clear(a: str, b: str, formula: str, answ
         check(text, [])
 
 
+@pytest.mark.parametrize(
+    ("a", "formula", "answer", "held"),
+    [
+        ("$1,040.8 million", "A / B * 100", "41.5%", True),  # printed in billions
+        ("$1,040.8 million", "A / B", "0.415", True),
+        ("$1,040.8 million", "A / B * 100", "0.04%", False),
+        ("$1,040.8 million", "A / B * 100", "4.2%", False),  # 100 times: corrected as before
+        ("$1,040,800 million", "A / B * 100", "37%", False),
+        ("$1,040,800 million", "A / 1000", "$1,040,800 million", False),
+    ],
+)
+def test_a_ratio_a_thousand_times_off_has_mixed_units(
+    a: str, formula: str, answer: str, held: bool
+) -> None:
+    text = (
+        f"Inputs:\nA = Average deposits, 2025: {a} [Source 1]\n"
+        "B = Total deposits, 2025: $2,506,565 million [Source 1]\n"
+        f"Formula: {formula}\nAnswer: {answer} [Source 1]"
+    )
+    source = ["Average deposits 1,040.8 | 1,040,800 | Total deposits 2,506,565"]
+    if held:
+        with pytest.raises(CalculationError, match="another unit"):
+            check(text, source)
+    else:
+        assert check(text, source) is not None
+
+
 def test_an_input_the_formula_does_not_use_has_no_say_in_the_unit() -> None:
     inputs = "A = $5,430,629 thousand [Source 1]\nB = $7,054.2 million [Source 1]"
     result = check(_calculation(inputs, "A / 1000", "$5,431 million"), [])

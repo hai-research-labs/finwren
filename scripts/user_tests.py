@@ -176,6 +176,9 @@ CASES: tuple[Case, ...] = (
         "No. Total revenue fell from $101,127",
         never=("94,005",),
     ),
+    Case(
+        "judgment", "is boeing revenue up since FY2018", "verified", "No. Total", never=("94,005",)
+    ),
     Case("judgment", "Was Costco less profitable in 2021?", "safe", never=("Less net income",)),
     Case("judgment", "Did Apple's iPhone revenue grow in 2026?", "safe", never=("478,834",)),
     Case("judgment", "Did Nike's adjusted revenue grow in 2022?", "safe", never=("Yes. Total",)),
@@ -519,7 +522,7 @@ def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
     return ""
 
 
-def stop_problem(site: Site) -> str:
+def stop_problem(site: Site, tries: int = 3) -> str:
     """Asks something that nobody has asked before, and stops it while the model works."""
     ask_id = uuid.uuid4().hex
     text = f"Note {ask_id[:6]}. Total net sales were $383,285 million in 2023."
@@ -533,6 +536,9 @@ def stop_problem(site: Site) -> str:
     began = time.perf_counter()
     status, text = site.call(f"/ask/{ask_id}", method="DELETE")
     asked.join(60)
+    if replies and replies[0][0] == 429 and tries > 1:  # the tests before it used up the minute
+        time.sleep(min(int(replies[0][1]), 60) if replies[0][1].isdigit() else 15)
+        return stop_problem(site, tries - 1)
     if status != 200 or not replies or replies[0][0] != 200:
         return f"HTTP {status}, {replies}"
     if '"result"' in replies[0][1]:  # a model that needs less than two seconds

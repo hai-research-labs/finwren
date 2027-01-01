@@ -9,6 +9,26 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · "Since FY2018" was still answered wrongly
+
+**Found by.** The audit of the fix below. "Has Boeing's revenue grown since FY2018?" still compared 2017 with 2018 and said yes; "since 2018", "since FY 2018" and
+"since FY18" were right.
+**Cause.** The pattern for the start of a comparison allowed "FY" only with a space behind it. What it did not recognize counted as a question about that year.
+**Change.** "FY" before a year is taken away before anything is read, so that every spelling meets the same rules. And when a word such as "since" or "than" is left without its
+year ("since at least 2018"), there is no verdict instead of a guess. "Since 2019 and 2020" gets none either.
+**Tests.** `test_every_way_to_write_the_year_is_read_alike` asks 29 words before the year in 7 spellings each, which would have shown the fault.
+
+## 2027-01-01 · A percentage made from billions and millions (issue #173)
+
+**Found by.** The user test on staging, once: "JPMorgan average deposits 2025" showed $1,040.8 million / $2,506,565 million = 0.0%. The model answers the same
+question differently from time to time and mostly declines it.
+**Cause.** The report gives the first amount in billions. The model wrote "million" beside it, and the calculator trusts a written unit. Its own result, 41.5%, was right for the amounts it
+had read, and was "corrected" to 0.0%.
+**Change.** When the model's ratio and the recomputed one are 1,000 or 1,000,000 times apart, one input is in another unit than it says, and the answer is held back.
+Not for an amount of money, which may be written in another unit than its inputs.
+**Limits.** Not caught when the model makes the same mistake in its own result. That a percentage was given where an amount was asked for is not checked.
+**Tests.** `test_a_ratio_a_thousand_times_off_has_mixed_units`, `test_an_answer_that_fails_a_check_is_withheld` and the question as a visitor.
+
 ## 2027-01-01 · Wrong yes/no answers for "since 2018" and "less profitable"
 
 **Found by.** The audit of the yes/no questions on staging, before their release. "Has Boeing's revenue grown since 2018?" got "Yes", with the figures of

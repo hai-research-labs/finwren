@@ -481,6 +481,11 @@ INPUT_A = "A = Net sales, 2023: $383,285 million [Source 1]"
         ("Total net sales, 2023: $999,999 million [Source 1]", "ungrounded_numbers"),
         ("There are many risks in the business of the company.", "missing_citation"),
         (f"Inputs:\n{INPUT_A}\nFormula: A / B\nAnswer: 2 [Source 1]", "bad_calculation"),
+        (  # one input is 1,000 times too small, and the result shows it
+            f"Inputs:\n{INPUT_A}\nB = Net sales, 2022: $394.3 million [Source 1]\n"
+            "Formula: B / A * 100\nAnswer: 102.9% [Source 1]",
+            "bad_calculation",
+        ),
         (
             "Inputs:\nA = Net sales, 2023: $111,111 million [Source 1]\nFormula: A * 2\n"
             "Answer: $222,222 million [Source 1]",

@@ -101,3 +101,18 @@ def test_the_source_has_to_show_the_figure(ut: Any) -> None:
     cut = {**ANSWER, "citations": [{**source, "text": "The income of the ..."}]}
     assert ut.problem(case, 200, whole) == ""
     assert ut.problem(case, 200, cut) == "the source shown does not hold 820"
+
+
+def test_stop_is_tried_again_when_the_minute_is_used_up(
+    ut: Any, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    waited: list[float] = []
+    monkeypatch.setattr(ut.time, "sleep", waited.append)
+    replies = [(429, "9"), (200, "data: stopped")]
+
+    class Site:
+        def call(self, path: str, *_: Any, **__: Any) -> tuple[int, str]:
+            return replies.pop(0) if path == "/ask/stream" else (200, '{"stopped": true}')
+
+    assert ut.stop_problem(Site()) == ""
+    assert waited == [2, 9, 2] and not replies
