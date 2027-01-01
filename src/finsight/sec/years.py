@@ -96,6 +96,11 @@ def in_full(question: str) -> str:
     return _SHORT_END.sub(end, _SHORT.sub(r"20\1", question))
 
 
+def is_a_range(question: str) -> bool:
+    """ "2018 to 2020" or "between 2018 and 2020", not "2018 and 2020"."""
+    return _RANGE.search(in_full(question)) is not None
+
+
 def several_years(question: str) -> tuple[tuple[int, ...], str] | None:
     """The years of a question about more than one year, in order, and the question without
     them. None for one year, or when it is not certain which years are meant."""

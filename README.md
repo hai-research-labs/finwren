@@ -1,9 +1,5 @@
 <h1>
-  <picture>
-    <!-- <source media="(prefers-color-scheme: dark)" srcset="src/finsight/static/brand/logo-dark.svg"> -->
-    <source media="(prefers-color-scheme: dark)" srcset="src/finsight/static/brand/share.png">
-    <img src="src/finsight/static/brand/share.png" alt="FinWren" width="270" height="60">
-  </picture>
+  <img src="docs/brand/banner.png" alt="FinWren: answers from SEC filings you can verify" width="640">
 </h1>
 
 Answers to questions about US companies' SEC 10-K annual reports, with every number cited to

@@ -95,3 +95,12 @@ future	Does Micron expect gross margin to improve?	-
 policy	Did ServiceNow change its revenue recognition policy in 2025?	-
 policy	Does Regeneron pay dividends?	-
 policy	Did Cintas acquire a company in 2026?	-
+since	Has Nucor's revenue grown since 2023?	no
+since	is csx revenue lower than in 2023	yes
+since	Has Emerson's revenue grown since 2024?	yes
+since	Has Marathon Petroleum's net income increased since 2023?	no
+since	How has CSX's revenue changed since 2024?	fell
+limit	Was CSX less profitable in 2025?	-
+limit	Did Nucor's revenue grow in 2024 and 2025?	-
+limit	Was Nucor's revenue higher before 2025?	-
+limit	Has CSX been profitable since 2023?	-

@@ -2,6 +2,7 @@ import re
 import struct
 from collections.abc import Iterator
 from importlib.resources import files
+from pathlib import Path
 from typing import Any
 from xml.etree import ElementTree
 
@@ -142,6 +143,15 @@ def test_a_new_address_of_the_site_is_one_setting() -> None:
     moved = Settings(backend="fake", site_url="https://new.example/")
     assert "<loc>https://new.example/development</loc>" in sitemap(moved)
     assert 'rel="canonical" href="https://new.example/"' in render("{{head}}", moved)
+
+
+def test_the_picture_of_the_readme_keeps_its_shape() -> None:
+    """It was squeezed when the README gave both a width and a height."""
+    root = Path(__file__).parents[2]
+    tag = re.search(r"<img [^>]+>", (root / "README.md").read_text(encoding="utf-8"))
+    assert tag and "width=" in tag[0] and "height=" not in tag[0]
+    source = re.search(r'src="([^"]+)"', tag[0])
+    assert source and (root / source[1]).read_bytes()[16:24] == struct.pack(">II", 2400, 680)
 
 
 def test_the_pictures_are_what_their_names_say(site: TestClient) -> None:
