@@ -6,7 +6,7 @@ import pytest
 
 from finsight.checks.units import NO_UNIT
 from finsight.llm import FakeLLM
-from finsight.prompts import REFUSAL, Message
+from finsight.prompts import REFUSAL, SYSTEM_PROMPTS, AnswerFormat, Message
 from finsight.rag.index import Chunk
 from finsight.schemas import AskRequest, Filters
 from finsight.service import AnswerService, Passage, SecCheck, _citations, split_context
@@ -207,6 +207,38 @@ def test_show_work_prompt_is_sent_when_configured() -> None:
     llm = FakeLLM()
     ask(AnswerService(llm=llm, answer_format="show_work"), "What were total net sales?")
     assert "Formula:" in llm.calls[0][0]["content"]
+
+
+@pytest.mark.parametrize(
+    "question, answer_format, prompt",
+    [
+        ("Why did total net sales grow?", "show_work", "in_words"),
+        ("How does the company sell its products?", "show_work", "in_words"),
+        ("What were total net sales?", "show_work", "show_work"),
+        ("Why did total net sales grow?", "plain", "plain"),
+    ],
+)
+def test_a_question_for_words_gets_the_prompt_for_text(
+    question: str, answer_format: AnswerFormat, prompt: str
+) -> None:
+    llm = FakeLLM()
+    ask(AnswerService(llm=llm, answer_format=answer_format), question)
+    assert llm.calls[0][0]["content"] == SYSTEM_PROMPTS[prompt]
+
+
+def test_an_explanation_with_two_sources_in_one_bracket_is_shown() -> None:
+    reply = "Net sales grew because of higher demand for services [Source 1, Source 2]."
+    service = AnswerService(llm=FakeLLM(reply=reply), answer_format="show_work")
+    out = ask(service, "Why did net sales grow?", context=TWO_YEARS)
+    assert out["refused"] is False
+    assert [c["tag"] for c in out["citations"]] == ["Source 1", "Source 2"]  # type: ignore[attr-defined]
+
+
+def test_a_figure_that_no_source_holds_is_blocked_in_an_explanation_too() -> None:
+    reply = "Net sales grew because demand for services rose 37.5% [Source 1]."
+    service = AnswerService(llm=FakeLLM(reply=reply), answer_format="show_work")
+    out = ask(service, "Why did net sales grow?", context=TWO_YEARS)
+    assert out["refused"] is True and out["reason"] == "ungrounded_numbers"
 
 
 def test_calculator_replaces_the_models_arithmetic() -> None:

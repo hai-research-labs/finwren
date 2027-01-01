@@ -1,4 +1,5 @@
 from finsight.prompts import (
+    IN_WORDS_PROMPT,
     REFUSAL,
     SHOW_WORK_PROMPT,
     SYSTEM_PROMPT,
@@ -57,6 +58,12 @@ def test_render_chat_matches_the_training_template() -> None:
     answer = {"role": "assistant", "content": "A [Source 1]"}
     full = render_chat([*msgs, answer], add_generation_prompt=False)  # type: ignore[list-item]
     assert full.endswith("<|start_header_id|>assistant<|end_header_id|>\n\nA [Source 1]<|eot_id|>")
+
+
+def test_questions_for_words_have_a_prompt_without_formulas() -> None:
+    system = build_messages("Q", ["p"], answer_format="in_words")[0]["content"]
+    assert system == IN_WORDS_PROMPT
+    assert "Formula" not in system and "[Source 2]" in system and REFUSAL in system
 
 
 def test_show_work_format_uses_its_own_system_prompt() -> None:

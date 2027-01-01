@@ -9,6 +9,48 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · "Why" and "what" questions are searched as text and get their own prompt (issue #100)
+
+**Found by.** The two entries below: the search missed the passage for more than half of the questions that ask for an explanation, and the prompt for figures kept the model from explaining.
+**Cause.** A word such as "revenue" made every question one for a figure. "Why did revenue fall?" was searched by keywords only, with tables first, and even "operations" and "sell its products" counted
+as items with a figure. Then the model got a prompt that asks for a value or a formula.
+**Change.** One function, `asks_for_words` in `rag/query.py`, decides whether a question asks for a reason, for a description, or for something else. The first two are searched by meaning and by keywords.
+A reason is also searched with the words that reports use for one ("increase compared, primarily due to"). Both get the prompt for text. "How much did it fall, and why?" still counts as a question for a figure.
+An answer that names two sources in one bracket, "[Source 1, Source 4]", was withheld as one without a source; now each is read.
+**Measured.** 29 more questions were written before the change, from passages drawn at random, so that the rules were not tested only on questions they were made with.
+
+| The passage with the answer is among the four given to the model | Before | After |
+|---|---|---|
+| First 37 questions, search of the site (Qdrant) | 16 | 24 |
+| 25 new questions, search of the site | 16 | 23 |
+| First 37 questions, built-in search | 16 | 27 |
+| 25 new questions, built-in search | 18 | 24 |
+
+Of 1,506 questions of the other test sets, 17 are now searched as text, and all of them ask for a reason or a list (16 of FinanceBench, 1 of the yes/no file).
+The 42 answers of the fine-tuned model from the entry below pass all checks of the service unchanged.
+**Limits.** No model has answered the new questions yet, and the two effects (search and prompt) have not been measured together. On the site the search still misses 13 of the first 37.
+A question that asks for a figure and its reason gets only the figure.
+**Tests.** `test_a_reason_is_searched_in_the_words_of_an_explanation`, `test_a_description_is_searched_as_it_is_asked`, `test_a_question_for_a_figure_is_not_one_for_words`,
+`test_a_question_for_words_gets_the_prompt_for_text`, `test_sources_named_in_one_bracket_are_read_one_by_one`, `test_a_question_that_asks_why_is_answered_in_words`.
+
+## 2027-01-01 · The model can explain; our prompt keeps it from doing so
+
+**Question.** Does the model need training for explanations? The 42 questions of `docs/explanation-questions.tsv` went to four writers with the same passages (`scripts/eval_explanations.py`);
+the answers were graded without knowing who had written them, and the names were read only after the grades had been saved.
+
+| 37 questions with an answer in the passages | Complete and right | In part | Declined or no cause named | Wrong |
+|---|---|---|---|---|
+| Fine-tuned Gemma, prompt of the site | 21 | 4 | 10 | 2 |
+| Fine-tuned Gemma, prompt for text | 29 | 4 | 1 | 3 |
+| Original Gemma 4 E2B, prompt for text | 31 | 4 | 0 | 2 |
+| Large model (Claude Haiku 5.5), prompt for text | 36 | 1 | 0 | 0 |
+
+**Reading.** The prompt of the site asks for a figure or a calculation, so the model declines or lists figures when a cause is asked for. With a prompt for text the same model goes from 21 to 29 (11 won, 3 lost,
+p = 0.06). The fine-tuned and the original model do not differ there (3 and 3), so the training on figures did not take the skill away. The large model stays ahead (7 and 0, p = 0.02).
+On the 5 questions that suppose something untrue, both fine-tuned runs and the large model were right, the original model in 3.
+**Limits.** Small set, one grader, one run each. The right passage was always given; the search finds fewer. Most causes stand in one sentence of the report, so questions that need several passages are not tested.
+One expected answer was wrong (ITW: the cause of 2024 instead of 2025); it was found while grading, with the passages and before the names were known, and is corrected in the file.
+
 ## 2027-01-01 · Questions that ask for an explanation: the search misses more than half
 
 **Found by.** 42 new questions that ask why something changed, what something is, or suppose something untrue (`docs/explanation-questions.tsv`), written to

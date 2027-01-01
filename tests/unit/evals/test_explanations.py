@@ -36,6 +36,11 @@ def test_the_file_holds_different_questions() -> None:
     assert (WHY.ticker, TRAP.ticker) == ("CSX", "BRK-B")
 
 
+def test_the_second_part_is_known_as_such() -> None:
+    first = [q for q in QUESTIONS if q.part == "first"]
+    assert len(first) == 42 and {q.part for q in QUESTIONS} == {"first", "second"}
+
+
 def test_no_question_is_about_a_company_of_the_training_or_of_financebench() -> None:
     seen = {*TRAIN_TICKERS, *VAL_TICKERS, *FINANCEBENCH_TICKERS, *FINANCEBENCH_TICKERS.values()}
     assert "KO" in seen and not {q.ticker for q in QUESTIONS} & seen

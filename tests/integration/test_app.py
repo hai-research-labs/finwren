@@ -20,7 +20,7 @@ from finsight.api import create_app
 from finsight.config import Settings
 from finsight.llm import FakeLLM
 from finsight.ops.storage import Store
-from finsight.prompts import Message
+from finsight.prompts import IN_WORDS_PROMPT, Message
 from finsight.rag.index import Chunk, HybridIndex
 from tests.helpers import HashEmbedder, ModelServer, load_script
 from tests.integration import sec_site
@@ -588,6 +588,28 @@ def test_the_table_row_that_is_asked_for_reaches_the_model(start: Start) -> None
     result = ask(client, "What does Tesla report for battery storage deployed in fiscal 2024?")
     assert row in prompts[-1] and prompts[-1].count("[Source ") >= 4
     assert "31,407" in result["answer"] and not result["refused"]
+
+
+def test_a_question_that_asks_why_is_answered_in_words(start: Start) -> None:
+    """Searched as text and asked with the prompt for text, on the page and over MCP; the same
+    item asked as a figure keeps the prompt for figures."""
+    cause, asked = "primarily due to cost savings", []
+
+    def model(messages: Sequence[Message]) -> str:
+        asked.append(messages[0]["content"])
+        sources = re.findall(r"\[Source (\d+)\]\n(.*?)(?=\n\n|\Z)", messages[-1]["content"], re.S)
+        found = [n for n, text in sources if cause in " ".join(text.split())]
+        other = next(n for n, _ in sources if n not in found)
+        return f"Cost savings and a different mix of products [Source {found[0]}, Source {other}]."
+
+    client = start(model)
+    why = "Why did Apple's gross margin percentage increase in 2023?"
+    for result in (ask(client, why), by_mcp(client, "ask_10k", question=why + " Explain.")):
+        assert "Cost savings" in result["answer"] and not result["refused"]
+        assert any(cause in c["text"] for c in result["citations"])
+    assert asked == [IN_WORDS_PROMPT] * 2
+    ask(client, "What were Apple's retail stores in China in the spring of 2023?")
+    assert IN_WORDS_PROMPT not in asked[2:]
 
 
 def test_a_visitor_adds_a_company_and_asks_about_it(start: Start, settings: Settings) -> None:

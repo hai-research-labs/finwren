@@ -13,19 +13,6 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 
 from finsight.evals.scoring import mcnemar_p
-from finsight.prompts import REFUSAL
-
-# For the comparison only: the prompt of the site is written for figures and calculations.
-EXPLAIN_PROMPT = (
-    "You are a financial analyst assistant. Answer the question using only the "
-    "numbered sources, which are excerpts from SEC 10-K filings. Answer in one to "
-    "four sentences or a short list. Give every cause or part that the sources state "
-    "for exactly what the question asks about, and nothing that they do not state. "
-    "Keep numbers exactly as written. After each statement name its source, like "
-    "[Source 2]. If the question supposes something that the sources contradict, say "
-    "what they state instead. If the sources do not contain the answer, reply "
-    f"exactly: {REFUSAL}"
-)
 
 GRADES = {
     "full": "every needed point, nothing wrong",
@@ -41,6 +28,7 @@ class Explanation:
     question: str
     passage: str  # id of the passage that holds the answer
     points: tuple[str, ...]  # what a complete answer has to say
+    part: str = "first"  # "second": written after the answers to the first had been read
 
     @property
     def ticker(self) -> str:
@@ -59,8 +47,8 @@ def load(text: str) -> list[Explanation]:
     out = []
     for line in text.splitlines():
         if line.strip() and not line.startswith("#"):
-            kind, question, passage, points = line.split("\t")
-            out.append(Explanation(kind, question, passage, tuple(points.split("; "))))
+            kind, question, passage, points, *part = line.split("\t")
+            out.append(Explanation(kind, question, passage, tuple(points.split("; ")), *part))
     return out
 
 

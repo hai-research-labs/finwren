@@ -26,7 +26,6 @@ import httpx
 from finsight.api import build_retriever
 from finsight.config import Settings, get_settings
 from finsight.evals.explanations import (
-    EXPLAIN_PROMPT,
     Explanation,
     Written,
     grading_sheet,
@@ -38,12 +37,12 @@ from finsight.evals.explanations import (
 from finsight.help.routes import build_help_llm
 from finsight.llm import LLM, DecodingParams, OllamaLLM
 from finsight.paths import DATA_DIR, PROJECT_ROOT
-from finsight.prompts import SHOW_WORK_PROMPT, Message, build_user_prompt
+from finsight.prompts import IN_WORDS_PROMPT, SHOW_WORK_PROMPT, Message, build_user_prompt
 from finsight.schemas import Filters
 
 QUESTIONS = PROJECT_ROOT / "docs" / "explanation-questions.tsv"
 INDEX_DIR = DATA_DIR / "library" / "breakdown"
-PROMPTS = {"site prompt": SHOW_WORK_PROMPT, "text prompt": EXPLAIN_PROMPT}
+PROMPTS = {"site prompt": SHOW_WORK_PROMPT, "text prompt": IN_WORDS_PROMPT}
 
 
 def build_writers(settings: Settings, finetuned: str, original: str) -> dict[str, tuple[LLM, str]]:
@@ -85,12 +84,14 @@ def find_passages(settings: Settings, asked: list[Explanation]) -> dict[str, dic
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--run-name", required=True)
+    parser.add_argument("--part", choices=["first", "second"], help="only these questions")
     parser.add_argument("--limit", type=int, default=None, help="only the first N questions")
     parser.add_argument("--finetuned", default="finsight-e2b-sw-r16", help="its name in Ollama")
     parser.add_argument("--original", default="gemma4:e2b", help="its name in Ollama")
     parser.add_argument("--score", action="store_true", help="count the grades in grades.tsv")
     args = parser.parse_args()
-    asked = load(QUESTIONS.read_text("utf-8"))[: args.limit]
+    asked = load(QUESTIONS.read_text("utf-8"))
+    asked = [q for q in asked if args.part in (None, q.part)][: args.limit]
     out_dir = DATA_DIR / "eval" / args.run_name
     if args.score:
         key = json.loads((out_dir / "key.json").read_text("utf-8"))

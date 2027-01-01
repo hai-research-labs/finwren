@@ -4,6 +4,7 @@ from finsight.checks.guardrails import (
     Reason,
     check_input,
     check_output,
+    cite_one_by_one,
     cited_sources,
     finance_score,
 )
@@ -114,6 +115,20 @@ def test_missing_or_invalid_citation_is_blocked() -> None:
 
 def test_model_refusal_is_reported() -> None:
     assert check_output(REFUSAL, SOURCES).reason is Reason.MODEL_REFUSED
+
+
+@pytest.mark.parametrize(
+    "written, read",
+    [
+        ("Lower fuel prices [Source 1, Source 4].", "Lower fuel prices [Source 1] [Source 4]."),
+        ("Lower fuel prices [Sources 1 and 4].", "Lower fuel prices [Source 1] [Source 4]."),
+        ("Lower fuel prices [Source 2].", "Lower fuel prices [Source 2]."),
+        ("Lower fuel prices [1, 4].", "Lower fuel prices [1, 4]."),
+        ("Costs in [2023 and 2024]", "Costs in [2023 and 2024]"),
+    ],
+)
+def test_sources_named_in_one_bracket_are_read_one_by_one(written: str, read: str) -> None:
+    assert cite_one_by_one(written) == read
 
 
 def test_cited_sources_unique_sorted() -> None:
