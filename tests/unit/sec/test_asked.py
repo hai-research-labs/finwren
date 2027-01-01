@@ -6,7 +6,7 @@ import pytest
 
 from finsight.data.companies import FINANCEBENCH_TICKERS
 from finsight.evals.search import EVERYDAY, label_of
-from finsight.sec.asked import Asked, asked_item, future_result, one_year
+from finsight.sec.asked import Asked, asked_item, future_result, item_of_the_whole, one_year
 from finsight.sec.formulas import read
 from finsight.service import display_name
 
@@ -170,6 +170,15 @@ def test_an_item_may_be_typed_in_the_singular(question: str, key: str) -> None:
 def test_a_word_of_the_name_that_is_said_again_is_a_part(question: str, key: str | None) -> None:
     asked = asked_item(question, "WM", {"WM": "WASTE MANAGEMENT INC"})
     assert (asked.key if asked else None) == key
+
+
+def test_the_item_of_the_whole_is_known_when_a_part_is_named() -> None:
+    block = {"XYZ": "Block, Inc."}
+    item = item_of_the_whole("Block's Square gross profit 2020", "XYZ", block)
+    assert item == Asked("gross_profit", 2020)
+    for question in ("Block gross profit 2020", "Block's Square sellers 2020"):
+        assert item_of_the_whole(question, "XYZ", block) is None
+    assert item_of_the_whole("Block's Square gross profit 2020", "XYZ", {}) is None
 
 
 @pytest.mark.parametrize(

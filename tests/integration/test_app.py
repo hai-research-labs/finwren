@@ -124,6 +124,25 @@ def test_stop_frees_the_model_for_the_next_question() -> None:
             assert (stats["questions"], stats["answered"], stats["stopped"]) == (2, 1, 1)
 
 
+@pytest.mark.parametrize("figure", ["$383,285 million", "$1,234 million"])
+def test_the_total_is_not_shown_for_a_part_with_a_name_of_its_own(
+    start: Start, monkeypatch: pytest.MonkeyPatch, figure: str
+) -> None:
+    from finsight.rag.retriever import ALIASES, mention
+
+    monkeypatch.setitem(ALIASES, "AAPL", ("macintosh",))
+    mention.cache_clear()
+    client = start(lambda _: f"Total net sales, 2023: {figure} [Source 1]")
+    question = "Apple's Macintosh net sales in 2023"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert result["refused"] and figure[1:-8] not in result["answer"]
+        assert result["verification"] == "withheld"
+        assert ("of the whole company" in result["answer"]) == (figure == "$383,285 million")
+    # The same name in brackets is only another name of the company.
+    assert "383,285" in ask(client, "Apple (Macintosh) net sales in 2023")["answer"]
+    mention.cache_clear()
+
+
 STORES = "How many retail stores did Apple have in China in 2023?"
 
 

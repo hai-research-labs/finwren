@@ -425,6 +425,15 @@ def explain_asked(result: AskedCheck, company: str) -> str:
     )
 
 
+def not_the_part(asked: Asked, company: str) -> str:
+    """The message shown instead of the company's total, when a part of it was asked for."""
+    return (
+        f"I won't show the figure I found: it is the {asked.label} of the whole company "
+        f"{company}, not of the part you named. You can ask for the figure of the company, or "
+        "for one of its segments by the name that the report uses."
+    )
+
+
 def filed_sentence(asked: Asked, year: int, filed: Sequence[float], company: str) -> str:
     """What the company filed for the item: the value of the first report that states it."""
     value = _written(filed[0], asked.fmt)

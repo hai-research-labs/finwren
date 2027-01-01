@@ -9,6 +9,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The figure of the whole company for a brand beside it
+
+**Found by.** The user test on staging: "Block's Square gross profit 2020" still showed 2,733,409 thousand, the gross profit of all of Block, as "Found
+in the filing". Only the label "SEC verified" had gone with the change before (see "A brand or a word of the name beside the company, again").
+**Cause.** The rule for a part with a name of its own stood in the reading of the question for SEC data. The reader of the printed tables takes the
+names of the company out of the question and found the row "Gross profit". The language model can do the same.
+**Change.** When a question names such a part, an answer that equals the figure the whole company filed is held back, whoever wrote it. The message says
+that the figure is the one of the whole company, and to ask for a segment by the name that the report uses.
+**Limits.** Caught only for standard items that the company files, and only when the SEC can be reached.
+**Tests.** `test_the_item_of_the_whole_is_known_when_a_part_is_named`, `test_the_total_is_not_shown_for_a_part_with_a_name_of_its_own` and the question as a visitor.
+
 ## 2026-12-31 · Yes/no questions about standard figures were declined
 
 **Found by.** Sorting the 150 public questions of FinanceBench: 29 ask for a judgment on standard figures, such as "Does it have an improving

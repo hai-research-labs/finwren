@@ -251,6 +251,18 @@ def asked_item(question: str, ticker: str, companies: Mapping[str, str]) -> Aske
         return None
     if ticker in companies and names_a_part(question, ticker, companies[ticker]):
         return None
+    return _one_item(question, ticker, companies)
+
+
+def item_of_the_whole(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:
+    """The item that a question asks for a part of the company with a name of its own
+    ("Block's Square gross profit"). The figure of the whole company is then a wrong answer."""
+    if ticker not in companies or not names_a_part(question, ticker, companies[ticker]):
+        return None
+    return _one_item(question, ticker, companies)
+
+
+def _one_item(question: str, ticker: str, companies: Mapping[str, str]) -> Asked | None:
     text = _TELL_US.sub(" ", _UNITED_STATES.sub("US ", _ASIDE.sub(" ", question)))
     text = _COMPANY_SALES.sub(_ONE_WORD, text)
     parts = [_left(p) for p in _PART.split(without_names(text, [ticker], dict(companies)))]
