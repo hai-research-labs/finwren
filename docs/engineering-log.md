@@ -9,6 +9,16 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · A figure a thousand times too small, because the answer named the wrong source
+
+**Found by.** The user tests on a laptop with a graphics card. The same question is declined on staging, so the tests there could not show it. The test itself had passed: it knew one wrong figure, not this one.
+**Symptom.** "amex USCS billed business 2022" gave "$553.0 million [Source 1]". The report says 553.0 billion, in the table after the cited one.
+**Cause.** The model named a passage that does not hold the figure. That the number stands in one of the passages was checked, but not in which. The unit, the year and the row of a figure are read in the cited passage, so here they could not be checked at all, and the visitor was sent to the wrong passage.
+**Change.** `cite_where_printed` in `checks/guardrails.py` corrects the source before the other checks: if the cited passage does not print the figure and another one does, that one is named. It takes the passage with a row named as in the answer, or the only one with the figure.
+**Measured.** In 1,448 saved answers of earlier runs, 10 change (6 different questions). All then name a passage that prints the figure. One wrong unit is corrected: Norfolk Southern's earnings per share, $11.57 and not $11.57 million.
+**Limits.** A short number such as 11% stays with the source that the model named, because it can stand in any passage by chance. Inputs of a calculation were already checked in the source they name.
+**Tests.** `test_the_passage_that_prints_the_figure_is_cited`, `test_each_line_gets_its_own_passage_and_two_named_passages_stay`, `test_a_figure_with_the_wrong_source_is_checked_where_it_is_printed`, and the question above in `scripts/user_tests.py`.
+
 ## 2027-01-01 · Follow-up questions lost the company or the years
 
 **Found by.** Questions asked on staging after the yes/no questions were added.

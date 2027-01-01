@@ -5,6 +5,7 @@ from finsight.checks.guardrails import (
     check_input,
     check_output,
     cite_one_by_one,
+    cite_where_printed,
     cited_sources,
     finance_score,
 )
@@ -224,3 +225,45 @@ def test_share_price_question_explained(q: str) -> None:
 )
 def test_price_words_in_report_questions_allowed(q: str) -> None:
     assert check_input(q).ok
+
+
+INCOME = "Table 9 (Millions)\n | 2022 | 2021\nRevenues | $ | 21,500 | $ | 18,000"
+CARDS = "Table 10 (Millions)\n | 2022 | 2021\nBilled business (billions) | $ | 553.0 | $ | 444.2"
+PROSE = "Spending was strong. We had 11 offices and 553.0 billion of spending in total."
+
+
+@pytest.mark.parametrize(
+    ("answer", "sources", "cited"),
+    [
+        # Only the second passage prints the figure.
+        ("Billed business, 2022: $553.0 million [Source 1]", [INCOME, CARDS], 2),
+        # Two do: the one with a row of that name.
+        ("Billed business, 2022: $553.0 million [Source 1]", [INCOME, PROSE, CARDS], 3),
+        # A sentence, with the only passage that holds the figure.
+        ("Spending reached 553.0 billion [Source 1].", [INCOME, PROSE], 2),
+        # The cited passage prints it, or the larger unit of it: nothing to correct.
+        ("Billed business, 2022: $553.0 billion [Source 1]", [CARDS, PROSE], 1),
+        ("Revenues, 2022: $21.5 billion [Source 1]", [INCOME, "Another 21.5 of things"], 1),
+        # A short number can stand anywhere by chance, and two passages without a row may both
+        # be wrong.
+        ("Share of sales, 2022: 11% [Source 1]", [INCOME, PROSE], 1),
+        ("Spending reached 553.0 billion [Source 1].", [INCOME, PROSE, CARDS], 1),
+        # No passage has it, no figure at all, a passage that does not exist, two passages.
+        ("Billed business, 2022: $999.9 million [Source 1]", [INCOME, CARDS], 1),
+        ("Billed business grew in 2022 [Source 1].", [INCOME, CARDS], 1),
+        ("Billed business, 2022: $553.0 million [Source 7]", [INCOME, CARDS], 7),
+    ],
+)
+def test_the_passage_that_prints_the_figure_is_cited(
+    answer: str, sources: list[str], cited: int
+) -> None:
+    assert cited_sources(cite_where_printed(answer, sources)) == [cited]
+
+
+def test_each_line_gets_its_own_passage_and_two_named_passages_stay() -> None:
+    lines = "Revenues, 2022: $21,500 million [Source 2]\nBilled business: $553.0 billion [Source 1]"
+    assert cite_where_printed(lines, [INCOME, CARDS]) == (
+        "Revenues, 2022: $21,500 million [Source 1]\nBilled business: $553.0 billion [Source 2]"
+    )
+    both = "Billed business, 2022: $553.0 million [Source 1] [Source 3]"
+    assert cite_where_printed(both, [INCOME, CARDS, INCOME]) == both

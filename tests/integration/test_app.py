@@ -342,6 +342,30 @@ def test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it(start: Start)
     assert "1,250.5" not in ask(total, "What was Apple's net income in fiscal 2023?")["answer"]
 
 
+@pytest.mark.usefixtures("only_the_model")
+def test_a_figure_with_the_wrong_source_is_checked_where_it_is_printed(start: Start) -> None:
+    question = "What was the net income of Apple's retail stores in fiscal 2023?"
+
+    def model(figure: str) -> TestClient:
+        def written(messages: Sequence[Message]) -> str:
+            line = from_the_table(
+                messages, "Net income of the retail stores", figure, "$ in millions |"
+            )
+            return (
+                line.replace("[Source 1]", "[Source 9]")
+                .replace("[Source 2]", "[Source 1]")
+                .replace("[Source 9]", "[Source 2]")
+            )
+
+        return start(written)
+
+    client = model("$1,250.5 billion")  # the report: 1,250.5 million
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert "$1,250.5 million" in result["answer"] and "billion" not in result["answer"]
+        assert "| 1,250.5 |" in result["citations"][0]["text"]
+    assert ask(model("$1,100.4 million"), question)["reason"] == "wrong_cell"  # that is 2022
+
+
 def test_a_correct_word_of_the_question_is_not_changed(start: Start) -> None:
     client = start()
     assert ask(client, "Asset value of Apple's factory stores in 2023")["interpreted"] is None

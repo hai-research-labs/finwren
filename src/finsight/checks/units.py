@@ -228,7 +228,7 @@ def as_printed(answer: str, sources: Sequence[str], question: str = "") -> str:
         n = int(m["source"])
         if not (m["cur"] or m["scale"]) or not 1 <= n <= len(sources):
             return m[0]
-        row = _find_row(m["label"], m["num"], sources[n - 1])
+        row = _find_row(m["label"], m["num"], sources[n - 1])[1]
         if row is None:
             return m[0]
         written = (m["scale"] or "").lower()
@@ -273,7 +273,7 @@ def with_unit(label: str, printed: str, passage: str) -> str | None:
         return printed
     if "(dollars)" in label.lower():
         return f"-${printed[1:]}" if printed.startswith("-") else f"${printed}"
-    row = _find_row(label, printed.lstrip("-"), passage)
+    row = _find_row(label, printed.lstrip("-"), passage)[1]
     if row is None:
         return None
     money, scale = _unit(label, row, "")
@@ -345,11 +345,18 @@ def _stems(text: str) -> set[str]:
     return {w[:5] for w in re.findall(r"[a-z]{4,}", text.lower())}
 
 
-def _find_row(label: str, number: str, passage: str) -> _Row | None:
-    """The row that prints the number and shares most words with the label of the answer."""
+def words_shared_with_row(label: str, number: str, passage: str) -> int:
+    """How many words the label has in common with the row that prints the number: 0 when no
+    row of the passage does."""
+    return _find_row(label, number, passage)[0]
+
+
+def _find_row(label: str, number: str, passage: str) -> tuple[int, _Row | None]:
+    """The row that prints the number and shares most words with the label of the answer, and
+    how many they share."""
     lines = [[c.strip() for c in line.split(" | ")] for line in passage.split("\n")]
     asked = _stems(label)
-    best: tuple[int, _Row] | None = None
+    best: tuple[int, _Row | None] = 0, None
     for i, cells in enumerate(lines):
         if number not in [m[1] for c in cells if (m := _CELL_NUMBER.fullmatch(c))]:
             continue
@@ -359,10 +366,10 @@ def _find_row(label: str, number: str, passage: str) -> _Row | None:
             continue
         name = next(c for c in lines[start] if _is_name(c))
         shared = len(asked & _stems(name))
-        if shared and (best is None or shared > best[0]):
+        if shared > best[0]:
             money = any("$" in c for line in lines[start : i + 1] for c in line if c != name)
             best = shared, _Row(name, money, *_headings(lines[:start]))
-    return best[1] if best else None
+    return best
 
 
 def _is_name(cell: str) -> bool:

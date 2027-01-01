@@ -26,6 +26,7 @@ from finsight.checks.guardrails import (
     check_input,
     check_output,
     cite_one_by_one,
+    cite_where_printed,
     cited_sources,
 )
 from finsight.checks.mentions import names_in, not_mentioned
@@ -1538,6 +1539,7 @@ def _verify(text: str, sources: Sequence[str]) -> tuple[str, Verdict, Calculatio
         return text, Verdict(False, Reason.BAD_CALCULATION), None
     if checked is None:
         text = in_printed_scale(attribute_citation(cite_one_by_one(text), sources), sources)
+        text = cite_where_printed(text, sources)
         return text, check_output(text, sources), None
     calc = checked.calculation
     info = CalculationInfo(

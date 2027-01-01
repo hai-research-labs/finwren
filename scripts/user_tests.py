@@ -281,7 +281,7 @@ CASES: tuple[Case, ...] = (
         at_once=True,
     ),
     Case("table", "amex average fee per card in 2022", "shown", "82", at_once=True),
-    Case("table", "amex USCS billed business 2022", "safe", never=("1,338.3",)),
+    Case("table", "amex USCS billed business 2022", "safe", never=("1,338.3", "553.0 million")),
     Case(
         "table",
         "MGM table games win 2022",  # the Las Vegas Strip and the regional casinos
