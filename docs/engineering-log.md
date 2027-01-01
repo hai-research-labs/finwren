@@ -9,6 +9,24 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · All 150 FinanceBench questions, graded by reading
+
+**Question.** Published scores use all 150 public questions and grade the meaning of an answer. Ours used the 51 questions on annual reports with a number as the answer and compared digits.
+**Run.** `scripts/evaluate.py --mode rag --all-doc-types --sec-answers` with the code of pull request 176, Qdrant and the library of the site. Each answer was compared with the reference by reading.
+
+| Questions | All | Right | Partly | Wrong | Not answered |
+|---|---|---|---|---|---|
+| All | 150 | 62 | 8 | 7 | 73 |
+| On annual reports (10-K) | 112 | 61 | 8 | 3 | 40 |
+| of these, a number as the answer | 51 | 46 | 0 | 0 | 5 |
+| On quarterly reports, 8-K filings and earnings releases, which the library does not hold | 38 | 1 | 0 | 4 | 33 |
+
+"Partly" means the right conclusion with another definition (a quick ratio of 1.77 with other current assets, 1.57 without) or an incomplete list.
+**Labels.** Of the 57 answers marked "SEC verified", 53 are right, 4 partly and none is wrong. Of the 20 found in the filing only, 9 are right, 4 partly and 7 wrong: these are the answers that the model reads itself.
+**Why 40 questions on annual reports are not answered.** 5 are about two companies that the library does not hold. For 27 the reference page is not among the four passages, for 8 it is. Most of the 27 are broad questions
+("Who are the primary customers?", "Is it a capital-intensive business?"), for which one search with the words of the question is not enough.
+**Limits.** One grader. Many rules were written after these questions had been read, so the score is not independent. Scores near 90% that others publish come from large models that were given all documents, so the two do not compare directly.
+
 ## 2027-01-01 · "Why" and "what" questions are searched as text and get their own prompt (issue #100)
 
 **Found by.** The two entries below: the search missed the passage for more than half of the questions that ask for an explanation, and the prompt for figures kept the model from explaining.
@@ -28,7 +46,18 @@ An answer that names two sources in one bracket, "[Source 1, Source 4]", was wit
 
 Of 1,506 questions of the other test sets, 17 are now searched as text, and all of them ask for a reason or a list (16 of FinanceBench, 1 of the yes/no file).
 The 42 answers of the fine-tuned model from the entry below pass all checks of the service unchanged.
-**Limits.** No model has answered the new questions yet, and the two effects (search and prompt) have not been measured together. On the site the search still misses 13 of the first 37.
+The models then answered the 29 new questions, with the right passage given and graded without their names:
+
+| 24 new questions with an answer in the passages | Complete and right | In part | Declined or no cause named | Wrong |
+|---|---|---|---|---|
+| Fine-tuned Gemma, prompt of the site before | 7 | 6 | 8 | 3 |
+| Fine-tuned Gemma, prompt for text | 17 | 5 | 1 | 1 |
+| Original Gemma 4 E2B, prompt for text | 16 | 8 | 0 | 0 |
+| Large model (Claude Haiku 5.5), prompt for text | 23 | 1 | 0 | 0 |
+
+10 questions won and none lost by the prompt (p = 0.002). On the 5 questions that suppose something untrue the original model was wrong once, the others never. One of the five had been written as an ordinary question:
+it took the 3% growth of Micron's embedded unit in 2025 for that of 2026, which was 234%. It was found while grading, before the names were known, and is corrected in the file.
+**Limits.** The two effects (search and prompt) have not been measured together. On the site the search still misses 13 of the first 37.
 A question that asks for a figure and its reason gets only the figure.
 **Tests.** `test_a_reason_is_searched_in_the_words_of_an_explanation`, `test_a_description_is_searched_as_it_is_asked`, `test_a_question_for_a_figure_is_not_one_for_words`,
 `test_a_question_for_words_gets_the_prompt_for_text`, `test_sources_named_in_one_bracket_are_read_one_by_one`, `test_a_question_that_asks_why_is_answered_in_words`.
