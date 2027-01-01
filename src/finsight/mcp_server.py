@@ -74,6 +74,8 @@ def ask_10k(question: str, ticker: str | None = None, year: int | None = None) -
     can be added on the website by its ticker.
     A ratio of standard items is computed from SEC data: `calculation` then holds the inputs,
     the formula and, in `filings`, the 10-Ks they come from, and there are no citations.
+    `verdict` is the answer to a yes/no question about standard figures ("Did revenue grow in
+    2022?"); it is also the first line of `answer`.
     With `from_sec` true, `answer` still gives the value the company filed with the SEC.
     """
     return get_service().answer(AskRequest(question=question, filters=_filters(ticker, year)))

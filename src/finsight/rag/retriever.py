@@ -92,7 +92,7 @@ def _as_typed(name: str) -> str:
     words = [re.sub(r"(?<=[a-z])s$", "['\u2019]?s", word) for word in words]
     if _OF_O.match(name):
         words[:2] = [rf"{words[0]}['\u2019 ]?{words[1]}"]
-    return r"\s+".join(words)
+    return r"(?:\s+|-)".join(words)  # "SHERWIN WILLIAMS", "Sherwin-Williams"
 
 
 def name_variants(ticker: str, company: str) -> list[str]:
@@ -103,6 +103,9 @@ def name_variants(ticker: str, company: str) -> list[str]:
         variants.append(m[0])  # "o reilly automotive" -> "o reilly"
     if " " in name and len(first) >= 5 and first not in _GENERIC_FIRST:
         variants.append(first)  # "costco wholesale" -> "costco", "verizon communications"
+    before_and = re.split(r" (?:&|and) ", name)[0]
+    if before_and != name and " " in before_and:
+        variants.append(before_and)  # "air products & chemicals" -> "air products"
     return variants + list(ALIASES.get(ticker, ()))
 
 

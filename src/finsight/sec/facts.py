@@ -49,6 +49,14 @@ METRICS: dict[str, Metric] = {
         "cash from operating activities", (("NetCashProvidedByUsedInOperatingActivities",),),
         "duration", "cash flow statement", ("operating activities",),
     ),
+    "investing_cash_flow": Metric(
+        "cash from investing activities", (("NetCashProvidedByUsedInInvestingActivities",),),
+        "duration", "cash flow statement", ("investing activities",), direct=False,
+    ),
+    "financing_cash_flow": Metric(
+        "cash from financing activities", (("NetCashProvidedByUsedInFinancingActivities",),),
+        "duration", "cash flow statement", ("financing activities",), direct=False,
+    ),
     "capex": Metric(
         "capital expenditure",
         totals.CAPEX,

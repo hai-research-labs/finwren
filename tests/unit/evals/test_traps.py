@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from finsight.evals.traps import Trap, judge, load
+from finsight.evals.traps import Trap, judge, judge_yes_no, load
 from finsight.paths import PROJECT_ROOT
 from finsight.schemas import AskResponse, CalculationInfo, Verification
 
@@ -80,3 +80,24 @@ def test_the_published_questions_can_be_read() -> None:
     assert len(traps) >= 300  # the number that the plan of A1 promises
     assert len({t.question for t in traps}) == len(traps)
     assert {t.group for t in traps} >= {"company-name", "year-end", "whole-company", "unseen"}
+
+
+@pytest.mark.parametrize(
+    ("verdict", "right", "outcome"),
+    [
+        ("Yes. Total revenue rose.", "yes", "right"),
+        ("Yes. Total revenue rose.", "no", "wrong"),
+        ("Gross margin fell from 41.0%.", "fell", "right"),
+        ("Yes. Total revenue rose.", "-", "wrong"),  # it asked for something else
+        (None, "yes", "not answered"),
+        (None, "-", "right"),
+    ],
+)
+def test_a_yes_no_question_is_right_wrong_or_not_answered(
+    verdict: str | None, right: str, outcome: str
+) -> None:
+    given = AskResponse(
+        answer="", citations=[], refused=False, reason=None, model="", request_id="",
+        latency_ms=0, verdict=verdict,
+    )  # fmt: skip
+    assert judge_yes_no(given, right) == outcome

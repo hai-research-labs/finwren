@@ -33,6 +33,7 @@ from finsight.sec.asked import asked_item
 from finsight.sec.facts import METRICS, Metric
 from finsight.sec.fiscal import year_end_note
 from finsight.sec.formulas import Query, read
+from finsight.sec.judgments import Judgment, judge
 from finsight.sec.ratios import Result, calculate, filing_url
 from finsight.sec.years import listed, several_years, years_in
 
@@ -212,6 +213,20 @@ class SeriesLookup:
         """A ratio, growth rate or average of one company the app knows. No network."""
         company = self.company(question, ticker)
         return read(question, company[0], self.companies()) if company else None
+
+    def match_judgment(
+        self, question: str, ticker: str | None = None, year: int | None = None
+    ) -> Judgment | None:
+        """A yes/no question about a standard item of one company. Without a year it means
+        `year`, chosen beside the question, or the last one filed: only that needs the SEC."""
+        company = self.company(question, ticker)
+        if company is None:
+            return None
+        known = self.companies()
+        found = judge(question, company[0], known, year or _FIRST_YEAR)
+        if found is None or year or years_in(question):
+            return found
+        return judge(question, company[0], known, self.latest_filed(company[0]))
 
     def calculate(self, query: Query) -> tuple[Result | None, int, str]:
         """The result, None when a figure is missing, with the CIK and the SEC document."""

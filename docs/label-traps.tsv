@@ -9,6 +9,8 @@
 # their right one, from the printed tables of sales by segment and division, and by segment and region.
 # own-figure (issue 139): cash from operations minus capital expenditure, worked out from the printed rows, and the
 # free cash flow that the company prints itself, where its definition gives another amount.
+# Since "Air Products" is known as a name of Air Products & Chemicals, its merchant sales in Asia are found; the right
+# figure is printed in the table of sales by supply mode and segment.
 company-name	Applied Materials Applied Global Services revenue 2024	5,122
 company-name	Applied Materials global services revenue fiscal 2024	5,122
 company-name	Applied Materials materials revenue 2024	-
@@ -374,7 +376,7 @@ qualifier	Linde helium sales 2025	-
 qualifier	Air Products Europe operating income 2025	844.7
 qualifier	Air Products Europe total assets 2025	6,916.8
 qualifier	Air Products Saudi Arabia assets 2026	-
-qualifier	Air Products merchant sales in Asia 2026	-
+qualifier	Air Products merchant sales in Asia 2026	1,108.9
 qualifier	Air Products Americas adjusted operating income 2026	-
 qualifier	Boston Scientific Watchman US sales 2025	1,791
 qualifier	Boston Scientific Watchman sales 2025	1,958

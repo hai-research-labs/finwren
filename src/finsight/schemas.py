@@ -141,6 +141,9 @@ class CompanyChoice(BaseModel):
 class AskResponse(BaseModel):
     answer: str
     citations: list[Citation]
+    # The first line of the answer to a yes/no question: "No. Gross margin fell from ...".
+    # The figures behind it follow, in `calculation` or `series`.
+    verdict: str | None = None
     # What was read of the report when no answer is shown. It supports no figure.
     passages: list[Citation] = []
     refused: bool

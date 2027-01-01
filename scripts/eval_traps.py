@@ -1,4 +1,5 @@
-"""Ask the trap questions for the label "SEC verified" (finsight.evals.traps).
+"""Ask the trap questions for the label "SEC verified", and the yes/no questions
+(finsight.evals.traps).
 
     uv run python scripts/eval_traps.py
 
@@ -19,7 +20,7 @@ from types import SimpleNamespace
 from typing import Any
 
 from eval_breakdown import INDEX_DIR, StoredReports
-from finsight.evals.traps import judge, load
+from finsight.evals.traps import judge, judge_yes_no, load
 from finsight.llm import FakeLLM
 from finsight.paths import DATA_DIR, PROJECT_ROOT
 from finsight.prompts import Message
@@ -31,6 +32,7 @@ from finsight.sec.series import SeriesLookup
 from finsight.service import AnswerService, Passage
 
 TRAPS_FILE = PROJECT_ROOT / "docs" / "label-traps.tsv"
+YES_NO_FILE = PROJECT_ROOT / "docs" / "yes-no-questions.tsv"
 
 
 class StoredFacts:
@@ -86,6 +88,21 @@ class Library:
         return f"{self.reply} [Source 1]"
 
 
+def ask_yes_no(service: AnswerService, library: Library) -> int:
+    """How many yes/no questions get a wrong answer."""
+    library.reply = ""
+    counts: Counter[str] = Counter()
+    for trap in load(YES_NO_FILE.read_text("utf-8")):
+        right = trap.right[0] if trap.right else "-"
+        answer = service.answer(AskRequest(question=trap.question))
+        outcome = judge_yes_no(answer, right)
+        counts[outcome] += 1
+        if outcome != "right" or "-v" in sys.argv:
+            print(f"{outcome}: {trap.question}\n    right: {right}\n    said: {answer.verdict}")
+    print(f"\n{counts.total()} yes/no questions: {dict(counts)} (pass mark: 0 wrong)")
+    return counts["wrong"]
+
+
 def main() -> int:
     traps = load(TRAPS_FILE.read_text("utf-8"))
     library = Library()
@@ -109,7 +126,7 @@ def main() -> int:
         print(f"{group:<16}{asked:>7}{good:>17}{bad:>17}")
     wrong = sum(n for (_, outcome), n in counts.items() if outcome == "mislabelled")
     print(f"\n{len(traps)} questions, {wrong} wrong labels (pass mark: 0)")
-    return 1 if wrong else 0
+    return 1 if wrong + ask_yes_no(service, library) else 0
 
 
 if __name__ == "__main__":

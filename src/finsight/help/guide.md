@@ -15,7 +15,7 @@ Type a question about one company in the main chat, with the company, the figure
 Link: /
 
 ## What can be asked
-Standard figures (revenue, net income, assets, debt, cash flow, dividends), ratios and growth (margins, return on assets, growth between years), the figures of a segment, product or region (such as revenue in Greater China), and other figures printed in the report. Questions about text, such as risk factors, can be asked but are often declined.
+Standard figures (revenue, net income, assets, debt, cash flow, dividends), ratios and growth (margins, return on assets, growth between years), yes/no questions about them ("Is its gross margin improving?", "Was it profitable in 2022?"), the figures of a segment, product or region (such as revenue in Greater China), and other figures printed in the report. Questions about text, such as risk factors, can be asked but are often declined.
 Link: /architecture#flow
 
 ## What it cannot do and does not know, such as share prices

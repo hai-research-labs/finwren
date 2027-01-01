@@ -179,6 +179,37 @@ def test_a_calculation_shows_its_inputs_and_marks_them_in_the_source(page: Page)
     assert set(page.locator(".sources mark").all_inner_texts()) == {"29,915", "383,285"}
 
 
+@pytest.mark.parametrize(
+    ("question", "verdict", "figures"),
+    [
+        (  # calculated from two years
+            "Did Apple's revenue grow from 2021 to 2023?",
+            "Yes. Total revenue rose from $365,817 million in fiscal 2021",
+            ".calc",
+        ),
+        (  # one filed figure
+            "Was Apple's operating cash flow positive in 2023?",
+            "Yes. Cash from operating activities was positive in fiscal 2023: $110,543 million.",
+            ".series",
+        ),
+    ],
+)
+def test_a_yes_no_question_shows_its_verdict_first(
+    page: Page, question: str, verdict: str, figures: str
+) -> None:
+    ask(page, question)
+    answer = page.locator(".msg.a").last
+    expect(answer.locator(".verdict")).to_contain_text(verdict)
+    expect(answer.locator(".headline").first).to_contain_text("Yes.")
+    expect(answer.locator(figures)).to_be_visible()
+    expect(answer).to_contain_text("SEC verified")
+    assert last(page).count("Yes.") == 1  # the verdict is not said twice
+    text = copied(page)
+    assert text.count("Answer: Yes. ") == 1 and "undefined" not in text
+    page.reload()
+    expect(page.locator(".msg.a").last.locator(".verdict")).to_contain_text(verdict)
+
+
 def test_the_companys_own_free_cash_flow_stands_under_the_calculated_one(page: Page) -> None:
     ask(page, "Apple free cash flow 2023")
     expect(page.locator(".calc")).to_contain_text("99,584")

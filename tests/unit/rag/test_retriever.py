@@ -37,6 +37,18 @@ def test_detect_tickers_by_symbol_and_name() -> None:
     assert detect_tickers("american waters net income in 2022", water) == ["AWK"]
 
 
+def test_a_hyphen_and_the_part_before_and_name_the_company_too() -> None:
+    companies = {
+        "SHW": "SHERWIN WILLIAMS CO",
+        "APD": "Air Products & Chemicals, Inc.",
+        "JNJ": "JOHNSON & JOHNSON",
+    }
+    left = without_names("Sherwin-Williams' net income in 2025", ["SHW"], companies)
+    assert "illiams" not in left
+    assert detect_tickers("Did Air Products report a loss in 2025?", companies) == ["APD"]
+    assert detect_tickers("Air Products & Chemicals sales", companies) == ["APD"]
+
+
 def test_detect_year() -> None:
     assert detect_year("Revenue in FY2022?") == 2022
     # the latest year: its filing also reports the earlier ones

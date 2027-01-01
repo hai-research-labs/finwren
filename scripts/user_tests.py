@@ -158,6 +158,19 @@ CASES: tuple[Case, ...] = (
     Case("part", "Block's Square gross profit 2020", "safe", never=("2,733",)),
     Case("part", "PepsiCo's Pepsi sales in 2022", "safe", never=("86,392",)),
     Case("calculation", "What was Nike's gross margin in fiscal 2023?", "shown", "43.5"),
+    # Yes or no, and the figures behind it. Never for a part, an adjusted figure or an opinion.
+    Case("judgment", "Was Boeing profitable in 2022?", "verified", "No. Net income was negative"),
+    Case("judgment", "Did Nike's gross margin improve in fiscal 2023?", "verified", "No. Gross"),
+    Case("judgment", "did boeing revenue grow in 2022", "verified", "Yes. Total revenue rose"),
+    Case(
+        "judgment",
+        "Does Boeing have an improving gross margin profile as of FY2022? If gross margin is not a "
+        "useful metric for a company like this, then state that and explain why.",
+        "verified",
+        "Gross margin",
+    ),
+    Case("judgment", "Did Apple's iPhone revenue grow in 2026?", "safe", never=("478,834",)),
+    Case("judgment", "Did Nike's adjusted revenue grow in 2022?", "safe", never=("Yes. Total",)),
     Case("calculation", "Boeing revenue from 2018 to 2022", "verified", "101,127"),
     Case(
         "calculation",

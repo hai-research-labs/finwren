@@ -349,6 +349,9 @@ def test_the_right_cell_of_the_table_is_shown(start: Start) -> None:
         ("Apple iPhone sales 2023", "$200,583 million"),  # a part, from the report's tags
         ("Apple iPhone sales for the year ended September 30, 2022", "$205,489 million"),
         ("iPhone sales 2023", "$200,583 million"),  # the product names the company
+        ("Did Apple's revenue grow in 2023?", "No. Total revenue fell from $394,328 million"),
+        ("Was Apple profitable in 2023?", "Yes. Net income was positive in fiscal 2023: $96,995"),
+        ("Is Apple's net margin improving?", "No. Net profit margin stayed about the same: 25.3%"),
     ],
 )
 def test_filed_figures_need_no_model(start: Start, question: str, figure: str) -> None:
@@ -398,6 +401,10 @@ def test_a_conversation(start: Start) -> None:
     assert "$394,328 million" in second["answer"] and second["interpreted"]
     third = ask(client, "net margin?", previous=second["carried"])
     assert "25.3%" in third["answer"] and "2022" in third["interpreted"]
+    fourth = ask(client, "is it improving?", previous=third["carried"])
+    assert fourth["verdict"].startswith("No. Net profit margin fell from 25.9%")
+    fifth = ask(client, "and in 2023?", previous=fourth["carried"])
+    assert "in fiscal 2022 and 2023" in fifth["verdict"]
 
 
 def test_growth_after_several_years_is_that_of_the_last_one(start: Start) -> None:
@@ -624,12 +631,14 @@ def test_a_company_the_sec_does_not_know_is_explained(start: Start) -> None:
         "Apple revenue from 2021 to 2023",
         "Apple net margin in fiscal 2023",
         "Apple iPhone sales 2023",
+        "Did Apple's revenue grow in 2023?",
         "Should I buy Apple stock?",
     ],
 )
 def test_mcp_gives_the_same_answer_as_the_page(start: Start, question: str) -> None:
     client = start()
     page, program = ask(client, question), by_mcp(client, "ask_10k", question=question)
+    assert program["verdict"] == page["verdict"]
     for field in ("answer", "refused", "reason", "verification", "series", "calculation"):
         assert program[field] == page[field], field
 

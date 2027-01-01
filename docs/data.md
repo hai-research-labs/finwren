@@ -167,6 +167,11 @@ The corrected right figures are named at the top of the file, each with its plac
 fault. The last row says only that known faults are gone. The questions and the fixes have the same author, so it does not show that no other fault exists. Of
 the 679 answers, 221 were right and SEC verified; the others came without the label, as a question back or a refusal.
 
+**Yes/no questions.** [`yes-no-questions.tsv`](yes-no-questions.tsv) holds 91 questions such as "Did its gross margin improve in 2025?" on the 42
+development companies; the right answers were worked out from the printed tables before the first run. 36 of them ask for something that filed figures do
+not settle and must get no yes or no. The pass mark is no wrong answer. After the fixes 90 are right and 1 is not answered. `scripts/eval_traps.py`
+asks them too.
+
 **Year and row of a figure.** `scripts/eval_tables.py` measures the check in `checks/tables.py`. It draws 70 tagged figures from each of the 42 development reports and writes each into a
 made-up answer, once with its own year and once with the year beside it.
 

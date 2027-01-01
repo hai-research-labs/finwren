@@ -102,6 +102,12 @@ def facts(ticker: str) -> dict[str, Any]:
             }
             for year, millions in values.items()
         ]
+        # Each 10-K repeats the year before, as real ones do.
+        rows += [
+            {**row, "filed": f"{year + 1}-12-31", "accn": accession(ticker, year + 1)}
+            for row, year in zip(rows, values, strict=True)
+            if year + 1 in values
+        ]
         out[tag] = {"units": {"USD": rows}}
     return {"cik": TICKERS[ticker][0], "facts": {"us-gaap": out}}
 

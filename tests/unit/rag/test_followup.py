@@ -23,6 +23,27 @@ SALES = "Adobe 2025 net sales"
 @pytest.mark.parametrize(
     ("previous", "question", "expected"),
     [
+        # A yes/no question about the item before.
+        (
+            "What was Adobe's gross margin in 2025?",
+            "is it improving?",
+            "is Adobe Inc.'s gross margin improving in fiscal 2025?",
+        ),
+        (
+            SALES,
+            "and did it fall in 2024?",
+            "and did Adobe Inc.'s total revenue fall in fiscal 2024?",
+        ),
+        (
+            "Was Adobe profitable in 2025?",
+            "and in 2024?",
+            "Was Adobe profitable in fiscal 2024?",
+        ),
+        (
+            "Did Adobe's gross margin improve in 2025?",
+            "what about Microsoft?",
+            "Did Microsoft Corp's gross margin improve in fiscal 2025?",
+        ),
         # Another year.
         ("Adobe 2026 net sales", "ok adobe 2025", "Adobe net sales in fiscal 2025"),
         (
@@ -283,3 +304,17 @@ def test_pasted_text_is_asked_about_as_it_is() -> None:
     result = AnswerService(FakeLLM(reply="x"), retriever=Library()).answer(request)
     assert result.interpreted is None
     assert result.carried is None
+
+
+@pytest.mark.parametrize(
+    ("previous", "question"),
+    [
+        ("What was Adobe's gross margin in 2025?", "is it good?"),
+        ("What are Adobe's risk factors in 2025?", "is it improving?"),
+        ("What was Adobe's revenue growth in 2025?", "is it improving?"),
+        ("What was Adobe's gross margin?", "is it improving?"),  # no year to go by
+        ("What was Adobe's capex in 2025?", "is it improving?"),
+    ],
+)
+def test_it_is_not_judged_when_figures_do_not_settle_it(previous: str, question: str) -> None:
+    assert complete(question, previous, COMPANIES) is None

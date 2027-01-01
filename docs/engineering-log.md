@@ -9,6 +9,27 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · Yes/no questions about standard figures were declined
+
+**Found by.** Sorting the 150 public questions of FinanceBench: 29 ask for a judgment on standard figures, such as "Does it have an improving
+gross margin?". The model declined most of them, or gave a figure without saying yes or no.
+**Cause.** The question needs two figures and a comparison, and the model reads one passage. The figures themselves are filed with the SEC.
+**Change.** `sec/judgments.py` takes away the words that ask for the judgment. All the rest has to be read as one standard item or ratio, with the
+same rules as for the label "SEC verified". The figures then decide: up or down between years, above or below zero, the largest of the three cash
+flows, a liquidity ratio against its usual mark of 1. The answer starts with the verdict (`verdict` in the reply), and the calculation or the
+filed figure stands below it. "Is it improving?" and "and in 2021?" work as follow-ups.
+**Decisions.** Both years come from one 10-K, because a later report can restate the year before; over more years the answer says "each as first
+reported". "Improving" is answered only for items of which more, or less, is plainly better: not for capital expenditure, a tax rate or inventory. Parts of
+the company, adjusted figures, opinions ("capital-intensive"), causes and forecasts get no verdict and are answered as before.
+**Effect.** 91 new questions on companies that FinanceBench does not use, with the right answers worked out from the printed tables before the first run
+(`docs/yes-no-questions.tsv`): no wrong answer and 5 not answered in the first run (one right answer had been typed wrongly in the list), 1 not answered after the fixes.
+The rules were written after reading the questions of FinanceBench, so a gain there would not be an independent result.
+**Limits.** The questions and the rules have the same author. A company that files no debt or no net income under the usual names gets no verdict.
+**Also changed.** "Sherwin-Williams" with its hyphen and "Air Products" without "& Chemicals" are now read as the whole name, "AR" as accounts
+receivable, and "how many times did it sell its inventory" as the inventory turnover ratio.
+**Tests.** `unit/sec/test_judgments.py`, `test_a_yes_no_question_shows_its_verdict_first`, `test_filed_figures_need_no_model`, `test_a_conversation`,
+`test_a_hyphen_and_the_part_before_and_name_the_company_too`, 6 questions as a visitor.
+
 ## 2026-12-31 · The live numbers on the Performance page were hard to find, and some were empty
 
 **Found by.** The owner, on staging: "we dont have live metrics".

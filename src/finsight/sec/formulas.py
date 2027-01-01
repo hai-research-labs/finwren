@@ -314,6 +314,11 @@ _GROWTH = re.compile(
 _DID_GROW = re.compile(
     r"\b(?:by )?how (?:much|fast) (?:did|has) (?P<item>\S.*?) gr(?:ow|own)\b(?: by)?"
 )
+# "how many times did it sell its inventory in 2022" -> "inventory turnover ratio in 2022"
+_TIMES_SOLD = re.compile(
+    r"\b(?:roughly |about )?how many times (?:did|has|does) (?P<who>.*?)"
+    r"\b(?:sell|sold|turn(?:ed)? over) (?:its|their|the) (?:entire |whole )?inventory\b"
+)
 _AVERAGE_GROWTH = re.compile(r"\b(?:average|avg|mean)(?: (?:annual|yearly))?\b", re.IGNORECASE)
 # "FY2018 - FY2020", "for the year ended 2021", "at the end of 2021", "from 2016 to 2017"
 _JOIN = r"(?:in|for|of|at|from|between|during|over|the|fiscal|fy|years?|end|ended|ending|as|to|and)"
@@ -420,6 +425,7 @@ def _read(question: str, ticker: str, companies: Mapping[str, str]) -> Query | N
     text = _without_company(question, ticker, companies)
     text = re.sub(r"\bfy ?(?=(?:19|20)\d{2}\b)|\(s\)", "", in_full(text))
     text = _DID_GROW.sub(r"what was \g<item> growth", text)
+    text = _TIMES_SOLD.sub(r"\g<who> inventory turnover ratio", text)
     ended = [_date(m) for m in _YEAR_ENDED.finditer(text)]
     if len(ended) > 1:
         return None

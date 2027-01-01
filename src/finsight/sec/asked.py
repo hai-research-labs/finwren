@@ -72,7 +72,7 @@ _NAMES: tuple[tuple[str, str], ...] = (
     (r"net (?:pp&e|ppe|ppne|property(?: plant)? equipment)", "ppe"),
     (r"cogs|costs? (?:goods? sold|sales?|revenue)", "cogs"),
     (r"accounts? payable", "accounts_payable"),
-    (r"(?:net )?accounts? receivable", "accounts_receivable"),
+    (r"(?:net )?(?:accounts? receivable|ar)", "accounts_receivable"),
     (r"operating (?:(?:income|profit) )?margin", "operating_margin"),
     (rf"percent(?:age)? {_SALES} (?:keep|kept) {_OPERATING}", "operating_margin"),
     (r"net (?:profit |income )?margin", "net_margin"),
