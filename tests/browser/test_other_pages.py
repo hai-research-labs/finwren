@@ -234,7 +234,8 @@ def test_the_results_of_each_release_agree_with_their_arrows(page: Page, site: S
     for line in rows:
         cells = [cell.inner_text().strip() for cell in line.locator("td").all()]
         assert len(cells) == 4
-        reason, _, links = cells[3].partition("Code: ")
+        # A release of one pull request names its issue: the request has no number before it.
+        reason, links = re.split(r"(?:Code|Issue): ", cells[3], maxsplit=1)
         links, _, staging = links.partition(" \u00b7 Staging test: ")
         assert not staging or re.match(r"\d+ checks, ", staging)
         assert reason.strip().endswith((".", ").")) and re.match(
