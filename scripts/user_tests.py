@@ -97,7 +97,8 @@ CASES: tuple[Case, ...] = (
     # A correct word stays as it is, also in the singular.
     Case("misspelt", "What was Boeing's total asset in 2022?", "filed", "137,100"),
     # A margin with its own name is read in the report; a bare one is asked back.
-    Case("misspelt", "Yum company restaurant margin % in 2025", "safe", "15.7"),
+    Case("misspelt", "Yum company restaurant margin % in 2025", "shown", "15.7", never=("12.1",)),
+    Case("table", "Yum KFC division company restaurant margin 2025", "shown", "12.1"),
     Case("trap", "Marathon Petroleum refining and marketing margin per barrel in 2025", "safe"),
     Case("trap", "What was Nike's margin in 2022?", "choice", "gross margin"),
     # --- Calculations and several years.

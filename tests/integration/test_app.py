@@ -220,6 +220,18 @@ def test_rows_with_one_name_and_other_figures_are_asked_about(start: Start) -> N
     assert "2022: 90" in answer
 
 
+def test_the_margin_of_a_division_is_not_given_for_the_company(start: Start) -> None:
+    """Issue #181: the model took the row of one division, which has the same name."""
+    client = start(lambda _: "Flight training center margin %, 2022: 12.1% [Source 1]")
+    question = "Boeing flight training center margin in 2022"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert not result["refused"] and "2022: 15.7%" in result["answer"]
+    for part, margin in (("Commercial", "12.1%"), ("Defense", "24.2%")):
+        answer = ask(client, f"Boeing {part} Division flight training center margin in 2022")
+        assert f"{part} Division, fiscal year 2022: {margin}" in answer["answer"]
+        assert not answer["refused"] and answer["verification"] == "in_source"
+
+
 def test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue(start: Start) -> None:
     table = (
         "Year Ended December 31,\n2022 | 2021 | 2020\nRevenues\n"

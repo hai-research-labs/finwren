@@ -87,6 +87,26 @@ PASSAGES = [
         "Commercial Airplanes\nTotal revenue increased 20.5% to $19,493 million in 2021 due to "
         "higher deliveries of the smaller models.",
     ),
+    # One row name for a division, without the years above it, and for every division and the whole.
+    Chunk(
+        "b11",
+        "BA",
+        "BOEING CO",
+        2022,
+        "Item 7. MD&A",
+        "Flight training center profit | 12 | 11 | 9\nFlight training center margin % | 12.1 | % "
+        "| 12.2 | % | 13.7 | % | (0.1) | ppts.",
+    ),
+    Chunk(
+        "b12",
+        "BA",
+        "BOEING CO",
+        2022,
+        "Item 7. MD&A",
+        "The margins are reconciled below.\n2022\nCommercial Division | Defense Division | "
+        "Consolidated\nHours sold | 57 | 81 | 138\n"
+        "Flight training center margin % | 12.1 | % | 24.2 | % | 15.7 | %",
+    ),
     Chunk(
         "o1",
         "ORLY",

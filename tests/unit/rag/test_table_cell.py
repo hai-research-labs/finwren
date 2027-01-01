@@ -2,7 +2,14 @@ from __future__ import annotations
 
 import pytest
 
-from finsight.rag.table_cell import Cell, SameName, amount_of, find_cell, net_sales_apart
+from finsight.rag.table_cell import (
+    Cell,
+    SameName,
+    amount_of,
+    find_cell,
+    may_have_cell,
+    net_sales_apart,
+)
 from finsight.service import Passage
 
 HEAD = "(In millions)\n2025 | 2024 | 2023\n"
@@ -369,3 +376,84 @@ def test_net_sales_beside_a_larger_total(rows: str, figure: str) -> None:
     assert (found.printed if found else "") == figure
     assert net_sales_apart([passage(f"Segments\n{HEAD}{rows}")], 2025) is None
     assert net_sales_apart([passage(statement, item="8")], 2019) is None
+
+
+# As in the report of Yum: the table of a division lost its years, another has every division.
+OF_A_DIVISION = "Food profit | 128 | 120\nFood margin % | 12.1 | % | 12.2 | % | (0.1) | ppts."
+DIVISIONS = (
+    "The profit is reconciled below.\n{year}\nKFC Division | Taco Bell Division\n"
+    "Pizza Hut Division | Corporate and Unallocated | Consolidated\n"
+    "Food profit | $ | 128 | $ | 310 | $ | (1) | (22) | $ | {profit}\nAdd:\nFood costs "
+    "| 9 | 8 | 7 | — | 24\nFood margin % | 12.1 | % | 24.2 | % | (1.4) | % | N/A | {margin} | %"
+)
+BY_DIVISION = (
+    OF_A_DIVISION,
+    DIVISIONS.format(year=2025, profit=415, margin=15.7),
+    DIVISIONS.format(year=2024, profit=432, margin=16.9),
+)
+
+
+@pytest.mark.parametrize(
+    ("question", "year", "figure"),
+    [
+        ("food margin % in 2025", 2025, "15.7%"),
+        ("food margin 2024", 2024, "16.9%"),
+        ("food costs 2025", 2025, "24"),
+        ("KFC division food margin 2025", 2025, "12.1%"),
+        ("taco bell food margin % 2025", 2025, "24.2%"),
+        ("food profit of Pizza Hut in 2025", 2025, "-1"),
+        # Not sure, so the model reads on.
+        ("corporate food margin 2025", 2025, ""),  # not given, and a word of many tables
+        ("food margin in the U.S. 2025", 2025, ""),  # no column of its own
+        ("food margin in the US 2025", 2025, ""),
+        ("KFC and Taco Bell food margin 2025", 2025, ""),
+        ("Habit food margin 2025", 2025, ""),
+        ("food margin 2023", 2023, ""),
+        ("food margin growth 2025", 2025, ""),
+        ("why did the food margin fall in 2025", 2025, ""),
+    ],
+)
+def test_the_whole_company_and_its_parts_side_by_side(
+    question: str, year: int, figure: str
+) -> None:
+    assert printed(question, OF_A_DIVISION, year=year, report=BY_DIVISION) == figure
+
+
+def test_a_row_without_years_sends_the_reader_to_the_whole_report() -> None:
+    here = [passage(OF_A_DIVISION)]
+    assert may_have_cell("food margin 2025", 2025, here)
+    assert may_have_cell("room nights 2025", 2025, [passage(ROOMS)])
+    for other in ("food 2025", "food margin growth 2025", "why food margin 2025", "drinks sold"):
+        assert not may_have_cell(other, 2025, here), other
+
+
+@pytest.mark.parametrize(
+    "table",
+    [
+        "2025\nKFC Division | Consolidated\nFood margin % | 12.1 | % | 15.7 | % | 3 | %",
+        "2025\nKFC Division | Total\nFood margin % | 12.1 | % | 15.7 | %",  # of what?
+        "KFC Division | Consolidated\nFood margin % | 12.1 | % | 15.7 | %",  # which year?
+        "December 31, 2025\nKFC Division | Consolidated\nFood margin % | 12.1 | % | 15.7 | %",
+        "2025\n2024\nKFC Division | Consolidated\nFood margin % | 12.1 | % | 15.7 | %",
+        "2025\nKFC Division | Consolidated\nFood margin % | 12.1 | % | N/A",
+        # Two tables that do not agree.
+        "2025\nKFC Division | Consolidated\nFood margin % | 12.1 | % | 15.7 | %\n"
+        "2025\nKFC Division | Consolidated\nFood margin % | 12.1 | % | 16.7 | %",
+    ],
+)
+def test_a_column_that_leaves_a_doubt_is_not_read(table: str) -> None:
+    assert printed("food margin 2025", OF_A_DIVISION, report=(OF_A_DIVISION, table)) == ""
+
+
+def test_the_year_may_stand_below_the_names_and_change_down_the_table() -> None:
+    table = (
+        "KFC Division | Consolidated\n2025\nFood margin % | 12.1 | % | 15.7 | %\n"
+        "2024\nFood margin % | 12.2 | % | 16.9 | %"
+    )
+    for year, figure in ((2025, "15.7%"), (2024, "16.9%")):
+        assert printed("food margin", OF_A_DIVISION, year=year, report=(table,)) == figure
+
+
+def test_the_united_states_is_a_part_also_when_no_table_names_it() -> None:
+    for place in ("in the US", "in the U.S.", "international"):
+        assert printed(f"room nights {place} 2025", ROOMS) == "", place

@@ -28,6 +28,9 @@ class Row:
     years: tuple[int, ...]  # the heading above the columns; () when there is none in the passage
     dates: bool  # the heading gives the last days of the years: "January 31, 2026"
     printed: tuple[str, ...] = ()  # the same values with their sign and "%": "-299", "11.4%"
+    # "2025" above "KFC Division | Taco Bell Division | Consolidated": one year for the table.
+    columns: tuple[str, ...] = ()
+    table_year: int | None = None
 
 
 @dataclass(frozen=True)
@@ -119,12 +122,18 @@ def rows(passage: str) -> list[Row]:
     ended: int | None = None  # the line before ended in a date of this year
     label = ""
     values: list[tuple[str, str]] = []  # and as printed
+    columns: tuple[str, ...] = ()
+    above: tuple[str, ...] = ()  # the names on the line before, when they fill two lines
+    named_columns = False  # no row since the names of the columns
+    table_year: int | None = None
 
     def close() -> None:
-        nonlocal label, values
+        nonlocal label, values, named_columns
         if any(value for value, _ in values):
             plain, printed = zip(*values, strict=True)
-            out.append(Row(label, plain, years, dates, printed))
+            names = above + columns if len(above + columns) == len(plain) else columns
+            out.append(Row(label, plain, years, dates, printed, names, table_year))
+            named_columns = False
         label, values = "", []
 
     for line in _whole_dates(passage).split("\n"):
@@ -147,9 +156,16 @@ def rows(passage: str) -> list[Row]:
             if not (heading and len(named) == 1):
                 close()
                 # "Year Ended December 31, 2025", and "2024" and "2023" on the next lines
+                # A year alone is that of the whole table, before or after the names.
+                alone = len(cells) == 1
+                table_year, columns = (int(in_heading[0][1]), columns) if alone else (None, ())
+                if _DATE_CELL.fullmatch(named[0]):
+                    table_year = None  # "January 31, 2026" can be the last day of fiscal 2025
                 years = (
                     (ended,) if ended and len(named) == 1 and ended != int(in_heading[0][1]) else ()
                 )
+            else:
+                table_year = None  # several years below each other
             years += tuple(int(m[1]) for m in in_heading)
             if any(m is None for m in found[1 : found.index(in_heading[0])]):
                 years = ()  # "| Total | 2027 | 2028": another column stands before the years
@@ -172,6 +188,9 @@ def rows(passage: str) -> list[Row]:
         close()
         if not numbers and (len(named) > 1 or len(line) > 90):
             years = ()  # names of other columns, or a sentence: a new table begins
+            above = columns if named_columns else ()
+            columns, named_columns = tuple(named) if len(named) > 1 else (), len(named) > 1
+            table_year = table_year if columns else None
         label = named[0]
         if begun and numbers and label[0].islower():  # "Railway", then "operating ratio | 65.8"
             label = f"{begun} {label}"

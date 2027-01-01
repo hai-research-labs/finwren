@@ -9,6 +9,19 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · The margin of one division was given for the whole company
+
+**Found by.** The user tests on a laptop with a graphics card (issue #181). Staging declined the same question.
+**Symptom.** "Yum company restaurant margin % in 2025" gave 12.1%, the margin of the KFC division. The company's is 15.7%. "Yum KFC division company restaurant margin 2025" gave 15.7% on staging.
+**Cause.** The report has a row with this name for each division and for the company. The search found only those of the divisions. In one of these passages the years above the columns were missing, and in another the changes follow the years, so the table reader could not read them and did not look at the rest of the report. The model then took one of them.
+**Change.**
+- When a passage has the row asked for but its year cannot be told, the whole report is read (`may_have_cell` in `rag/table_cell.py`).
+- A table with the columns "KFC Division | Taco Bell Division | ... | Consolidated" gives the figure of the company, and that of a division when the question names it (`_in_columns`). `checks/tables.py` now keeps the names of the columns and the one year of such a table.
+- "In the US", "international" and similar words always name a part. Before, a figure of the whole company could be given when no table of the report uses the word.
+**Measured.** 8,428 questions made from the row names of the reports at hand, with the code before and after: 32 questions without "U.S." change. All get the figure of the company or of the division that the question names, and no figure is lost. Examples: Coca-Cola's net operating revenues 2017 ($35,410 million) and American Water's depreciation 2020 ($604 million) were asked back before.
+**Limits.** Only the heading "Consolidated" is trusted. "Total" heads too many other tables, such as those on equity or taxes. When a question words the item differently from the report, the model still answers and can take the row of a division.
+**Tests.** `test_the_whole_company_and_its_parts_side_by_side`, `test_a_row_without_years_sends_the_reader_to_the_whole_report`, `test_a_column_that_leaves_a_doubt_is_not_read`, `test_the_year_may_stand_below_the_names_and_change_down_the_table`, `test_the_united_states_is_a_part_also_when_no_table_names_it`, `test_the_margin_of_a_division_is_not_given_for_the_company`, and two questions in `scripts/user_tests.py`.
+
 ## 2027-01-01 · "In U.S. dollars" was read as the name of a division
 
 **Found by.** The user tests of 0.8.1 on a laptop with a graphics card. The same test had passed in every run before.
