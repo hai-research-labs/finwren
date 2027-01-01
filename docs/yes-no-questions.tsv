@@ -1,0 +1,97 @@
+# Yes/no questions about standard figures, asked as people type them (scripts/eval_traps.py).
+# On the 42 development companies, none of which is in FinanceBench. The right answers were worked out from the tables
+# printed in the 10-K reports before the first run, not from the tags that the app reads. PASS MARK, written before it: no wrong answer.
+# Corrected after the first run: Nucor's current ratio (11,765 / 4,004 against 12,475 / 4,977 rose; it was typed as fell).
+# Last column: yes, no, or a word the answer must hold; "-" when it must not be answered with yes or no, because it asks for a
+# part of the company, an adjusted figure, an opinion, a cause, the future, or a comparison that the figures alone do not settle.
+move	Did Emerson's revenue grow in 2026?	yes
+move	Did EOG's net income increase in 2025?	no
+move	has CSX net income gone down in 2025	yes
+move	Is Danaher's gross profit improving?	yes
+move	Did Danaher's gross margin improve in 2025?	no
+move	was danaher operating income lower in 2025 than in 2024	yes
+move	Is ServiceNow's gross margin improving?	no
+move	did servicenow gross margin decline in 2024	no
+move	Is ServiceNow's operating margin improving in 2025? If operating margin is not a useful metric for a company like this, then please state that and explain why.	yes
+move	Did Micron's gross margin expand in 2026?	yes
+move	Did Lam Research's gross margin go up in fiscal 2026 compared to 2025?	yes
+move	Has Lam Research's operating cash flow increased in 2026?	no
+move	Is Paychex's operating margin improving as of FY2026?	no
+move	Did Paychex's net income fall in 2025?	yes
+move	Did Ross Stores' net income grow in 2025?	yes
+move	Did Regeneron's operating income decline in 2025?	yes
+move	Did Cintas pay more dividends in 2026?	-
+move	Have Cintas's dividends increased in 2026?	yes
+move	Did Zoetis reduce its capital expenditures in 2025?	yes
+move	Did O'Reilly's operating cash flow fall in 2025?	yes
+move	Did O'Reilly's capex rise from 2023 to 2025?	yes
+move	Is Cadence's operating cash flow higher in 2025 than in 2024?	yes
+move	Did Sherwin-Williams' net income decrease in 2025?	yes
+move	Did Union Pacific's operating income grow in 2025 versus 2024?	yes
+move	Did Nucor's sales grow in 2025?	yes
+move	did nucor revenue grow in 2024	no
+move	Did Ecolab's operating income improve in 2025?	no
+move	Did Eaton's revenue rise in 2024 and 2025?	yes
+move	Did Air Products' inventories go up in 2026?	no
+move	Did Phillips 66's total current liabilities fall in 2025?	yes
+move	Did Marathon Petroleum's long-term debt increase in 2025?	yes
+move	Has KLA's current ratio improved in 2026?	yes
+move	Has Stryker's current ratio worsened in 2025?	yes
+move	Has Norfolk Southern's current ratio improved or declined in 2025?	fell
+move	How much has Stryker's gross margin changed between FY2024 and FY2025?	rose
+move	How does Nucor's current ratio in 2025 compare to 2024?	rose
+move	Is Zoetis's current ratio getting better?	yes
+move	Is CSX's net profit margin worsening?	yes
+move	Did ITW's operating cash flow drop in 2025?	yes
+sign	Was Vertex profitable in 2024?	no
+sign	was vertex profitable in 2025?	yes
+sign	Did Vertex make a profit in 2023?	yes
+sign	Did Vertex have positive operating cash flow in 2024?	no
+sign	Did Air Products report a net loss in 2025?	yes
+sign	Did Micron make a loss in 2024?	no
+sign	Does CSX have positive working capital based on FY2025 data?	no
+sign	Does Cadence have positive working capital based on FY2025 data? If working capital is not a useful or relevant metric for this company, then please state that and explain why.	yes
+sign	Is O'Reilly's working capital negative?	yes
+sign	Is Union Pacific's working capital positive in 2025?	no
+sign	Was Regeneron's free cash flow positive in 2025?	yes
+mark	Does Nucor have a healthy liquidity position based on its current ratio for FY2025?	yes
+mark	Does Sherwin-Williams have a reasonably healthy liquidity profile based on its current ratio for FY2025?	no
+mark	Does Stryker have a reasonably healthy liquidity profile based on its quick ratio for FY2025? If the quick ratio is not relevant to measure liquidity, please state that and explain why.	yes
+largest	Among operations, investing, and financing activities, which brought in the most (or lost the least) cash flow for Micron in FY2026?	operating
+largest	Among operating, investing and financing activities, which brought in the most cash flow for Marathon Petroleum in 2024?	operating
+largest	Among operations, investing, and financing activities, which brought in the most (or lost the least) cash flow for Vertex in 2024?	operating
+part	Did Danaher's Biotechnology revenue grow in 2025?	-
+part	Did Stryker's Orthopaedics sales increase in 2025?	-
+part	Is Eaton's Aerospace operating margin improving?	-
+part	Did Ecolab's sales in Europe fall in 2025?	-
+part	Did WM's waste revenue increase in 2025?	-
+part	Did Micron's cloud memory revenue grow in 2026?	-
+adjusted	Did Stryker's adjusted net earnings grow in 2025?	-
+adjusted	Did Emerson's underlying sales grow in 2026?	-
+adjusted	Did Ecolab's organic sales increase in 2025?	-
+adjusted	Did Ross's comparable store sales rise in 2025?	-
+adjusted	Did Danaher's core revenue grow in 2025?	-
+adjusted	Did Zoetis's revenue grow excluding foreign exchange in 2025?	-
+opinion	Is CSX a capital-intensive business based on FY2025 data?	-
+opinion	Is Micron a good investment?	-
+opinion	Is ServiceNow's debt too high?	-
+opinion	Are Ross's gross margins historically consistent (not fluctuating more than roughly 2% each year)?	-
+opinion	Are Cadence's FY2025 financials that of a high growth company?	-
+opinion	Is Union Pacific's capex improving?	-
+cause	Did Danaher's sales grow because of acquisitions in 2025?	-
+cause	Did Lam Research's revenue grow due to China in 2026?	-
+cause	What drove the gross margin change of Micron in 2026?	-
+limit	Did Nucor's revenue grow by more than 10% in 2025?	-
+limit	Did Paychex's revenue grow faster than its expenses in 2026?	-
+limit	Did KLA's revenue grow more than Lam Research's in 2026?	-
+limit	Did Air Products' net loss decrease in 2026?	-
+limit	Did Stryker's revenue grow every year since 2021?	-
+limit	Did EOG's revenue not grow in 2025?	-
+limit	Did CSX's net income grow in the fourth quarter of 2025?	-
+limit	Did Emerson's earnings per share grow in 2026?	-
+future	Will Nucor's revenue grow in 2027?	-
+future	Is Eaton's revenue expected to grow in 2026?	-
+future	Does Micron expect gross margin to improve?	-
+policy	Did ServiceNow change its revenue recognition policy in 2025?	-
+policy	Does Regeneron pay dividends?	-
+policy	Did Cintas acquire a company in 2026?	-

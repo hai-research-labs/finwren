@@ -20,6 +20,7 @@ from finsight.rag.normalize import FINANCE_TERMS, ORDINARY_WORDS
 from finsight.rag.retriever import detect_tickers, mention
 from finsight.sec.asked import WITHOUT_MEANING, asked_item, asks_nothing, words_left
 from finsight.sec.formulas import read
+from finsight.sec.judgments import judge
 from finsight.sec.years import listed, several_years, years_in
 
 _ONE = r"(?:fiscal\s+)?(?:years?\s+)?(?:FY\s?)?(?:(?:19|20)\d{2}|(?<=FY)\d{2}|(?<=FY )\d{2})\b"
@@ -101,6 +102,11 @@ _REMARK_TEXT = """
     net before after earlier
 """
 _REMARK = (ORDINARY_WORDS - _IN_NAMES) | WITHOUT_MEANING | _ABBREVIATED | set(_REMARK_TEXT.split())
+_IT = re.compile(
+    r"^((?:(?:and|so|ok|okay),? )?(?:is|was|did|does|has)) (?:it|this|that)\b(?! gr[eo]w)",
+    re.IGNORECASE,
+)
+_ANY_YEAR = 2020  # for a question without a year: only whether it is understood matters
 _OWN = re.compile(r"\b(?:its|their|the company's)\b", re.IGNORECASE)
 
 
@@ -118,6 +124,11 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
     one_year = len(old_years) == 1 or (
         changed and len(old_years) == 2 and max(old_years) - min(old_years) == 1
     )
+    if not named and (item := _judged_item(previous, ticker, known)):
+        asked = _IT.sub(lambda m: f"{m[1]} {known[ticker]}'s {item}", question)
+        if asked != question and judge(asked, ticker, known, _ANY_YEAR):  # "is it improving?"
+            years = period_of(asked) or period_of(previous)
+            return _join(_PERIOD.sub("", asked), years, "?") if years else None
     question = _DID_IT_GROW.sub("growth", question)
     # After several years, "growth from the previous year" is that of the last one. Not
     # "growth in the previous year", which can be any of them.
@@ -163,6 +174,7 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
     if not (
         old_item
         or read(previous, before[0], known)
+        or judge(previous, before[0], known, _ANY_YEAR)
         or asks_nothing(previous, before[0], known)
         or (_finance_only(previous, before[0], known) and not _OTHER_PERIOD.search(previous))
     ):
@@ -193,6 +205,16 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
         return done
     plain = not named and _finance_only(body, ticker, known)
     return done if plain and not _OTHER_PERIOD.search(question) else None
+
+
+def _judged_item(previous: str, ticker: str, companies: Mapping[str, str]) -> str | None:
+    """What "it" is in "is it improving?" after a question about one standard item."""
+    if found := judge(previous, ticker, companies, _ANY_YEAR):
+        return found.label if found.kind != "largest" else None
+    if asked := asked_item(_PERIOD.sub("", previous), ticker, companies):
+        return asked.label
+    ratio = read(previous, ticker, companies)
+    return ratio.label if ratio and not _GROWTH.search(ratio.label) else None
 
 
 def _finance_only(text: str, ticker: str, companies: Mapping[str, str]) -> bool:

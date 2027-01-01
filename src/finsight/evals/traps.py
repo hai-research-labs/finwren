@@ -84,6 +84,14 @@ def _same(figure: tuple[float, str], right: str) -> bool:
     return kind == expected_kind and abs(value - expected) <= step + 1e-9
 
 
+def judge_yes_no(answer: AskResponse, right: str) -> Literal["right", "wrong", "not answered"]:
+    """A yes/no question of docs/yes-no-questions.tsv. Without a verdict it was left to the
+    ordinary answer, which is what "-" asks for."""
+    if answer.verdict is None:
+        return "right" if right == "-" else "not answered"
+    return "right" if right in re.findall(r"[a-z]+", answer.verdict.lower()) else "wrong"
+
+
 def judge(answer: AskResponse, trap: Trap) -> Outcome:
     if answer.refused or answer.verification != "sec_verified":
         return "other"

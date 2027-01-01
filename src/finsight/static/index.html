@@ -585,6 +585,11 @@
     return m ? stripTags(m[1]) : null;
   }
 
+  // The answer to a yes/no question starts with its verdict, which is shown apart.
+  function figuresPart(data) {
+    return data.verdict ? data.answer.slice(data.verdict.length).trimStart() : data.answer;
+  }
+
   // A 10-K reports three fiscal years, so "2018 to 2026" cannot come from one report.
   function yearSpan(question) {
     const years = (question.match(/\b(?:19|20)\d{2}\b/g) || []).map(Number);
@@ -1023,8 +1028,9 @@
     if (data.interpreted) out.push("Interpreted as: " + data.interpreted);
     const s = data.series, calc = data.calculation, reports = new Map();
     const report = (url, text) => { if (filingLink(url, "", "x")) reports.set(url, text); };
+    if (data.verdict) out.push("Answer: " + data.verdict);
     if (s) {
-      out.push("Answer: " + seriesTitle(s) + (UNIT_HEADS[s.unit] ? "" : ", USD millions"));
+      out.push((data.verdict ? "" : "Answer: ") + seriesTitle(s) + (UNIT_HEADS[s.unit] ? "" : ", USD millions"));
       for (const p of s.points) {
         const has = valueOf(p) !== null, ended = yearEnd(p.period_end);
         out.push("FY" + p.fiscal_year + (ended ? " (ended " + ended + ")" : "") + (p.note ? " (" + p.note + ")" : "")
@@ -1032,11 +1038,11 @@
         if (has) report(p.filing_url, "10-K filed " + p.filed);
       }
       out.push("As first reported in each year's annual report; later reports may restate the figures.");
-    } else {
+    } else if (!data.verdict) {
       out.push("Answer: " + ((calc && headline(data.answer)) || stripTags(data.answer)));
     }
     if (calc) {
-      if (fromFilings(data)) out.push(data.answer.split("\n")[0].replace(/:$/, "."));
+      if (fromFilings(data)) out.push(figuresPart(data).split("\n")[0].replace(/:$/, "."));
       for (const [name, value] of Object.entries(calc.inputs)) out.push("  " + name + " = " + stripTags(value));
       out.push("  " + calc.formula + " = " + calc.result);
       if (calc.as_reported) out.push(ownFigure(calc));
@@ -1159,13 +1165,14 @@
             : "I found no answer to the question in what I read."));
       }
     } else {
-      const head = data.calculation ? headline(data.answer) : null;
+      const head = data.calculation ? data.verdict || headline(data.answer) : null;
       if (data.series) {
+        if (data.verdict) div.appendChild(el("div", "text headline verdict", data.verdict));
         div.appendChild(seriesBlock(data.series));
       } else if (head) {
-        div.appendChild(el("div", "text headline", head));
+        div.appendChild(el("div", "text headline" + (data.verdict ? " verdict" : ""), head));
         // "Inventory turnover ratio of Costco, fiscal 2019, calculated from ...:"
-        if (fromFilings(data)) div.appendChild(el("div", "text", data.answer.split("\n")[0].replace(/:$/, ".")));
+        if (fromFilings(data)) div.appendChild(el("div", "text", figuresPart(data).split("\n")[0].replace(/:$/, ".")));
         if (data.calculation.as_reported) div.appendChild(el("div", "text own", ownFigure(data.calculation)));
         div.appendChild(calcBlock(data.calculation));
       } else {

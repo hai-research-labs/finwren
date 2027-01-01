@@ -9,6 +9,38 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2026-12-31 · The figure of the whole company for a brand beside it
+
+**Found by.** The user test on staging: "Block's Square gross profit 2020" still showed 2,733,409 thousand, the gross profit of all of Block, as "Found
+in the filing". Only the label "SEC verified" had gone with the change before (see "A brand or a word of the name beside the company, again").
+**Cause.** The rule for a part with a name of its own stood in the reading of the question for SEC data. The reader of the printed tables takes the
+names of the company out of the question and found the row "Gross profit". The language model can do the same.
+**Change.** When a question names such a part, an answer that equals the figure the whole company filed is held back, whoever wrote it. The message says
+that the figure is the one of the whole company, and to ask for a segment by the name that the report uses.
+**Limits.** Caught only for standard items that the company files, and only when the SEC can be reached.
+**Tests.** `test_the_item_of_the_whole_is_known_when_a_part_is_named`, `test_the_total_is_not_shown_for_a_part_with_a_name_of_its_own` and the question as a visitor.
+
+## 2026-12-31 · Yes/no questions about standard figures were declined
+
+**Found by.** Sorting the 150 public questions of FinanceBench: 29 ask for a judgment on standard figures, such as "Does it have an improving
+gross margin?". The model declined most of them, or gave a figure without saying yes or no.
+**Cause.** The question needs two figures and a comparison, and the model reads one passage. The figures themselves are filed with the SEC.
+**Change.** `sec/judgments.py` takes away the words that ask for the judgment. All the rest has to be read as one standard item or ratio, with the
+same rules as for the label "SEC verified". The figures then decide: up or down between years, above or below zero, the largest of the three cash
+flows, a liquidity ratio against its usual mark of 1. The answer starts with the verdict (`verdict` in the reply), and the calculation or the
+filed figure stands below it. "Is it improving?" and "and in 2021?" work as follow-ups.
+**Decisions.** Both years come from one 10-K, because a later report can restate the year before; over more years the answer says "each as first
+reported". "Improving" is answered only for items of which more, or less, is plainly better: not for capital expenditure, a tax rate or inventory. Parts of
+the company, adjusted figures, opinions ("capital-intensive"), causes and forecasts get no verdict and are answered as before.
+**Effect.** 91 new questions on companies that FinanceBench does not use, with the right answers worked out from the printed tables before the first run
+(`docs/yes-no-questions.tsv`): no wrong answer and 5 not answered in the first run (one right answer had been typed wrongly in the list), 1 not answered after the fixes.
+The rules were written after reading the questions of FinanceBench, so a gain there would not be an independent result.
+**Limits.** The questions and the rules have the same author. A company that files no debt or no net income under the usual names gets no verdict.
+**Also changed.** "Sherwin-Williams" with its hyphen and "Air Products" without "& Chemicals" are now read as the whole name, "AR" as accounts
+receivable, and "how many times did it sell its inventory" as the inventory turnover ratio.
+**Tests.** `unit/sec/test_judgments.py`, `test_a_yes_no_question_shows_its_verdict_first`, `test_filed_figures_need_no_model`, `test_a_conversation`,
+`test_a_hyphen_and_the_part_before_and_name_the_company_too`, 6 questions as a visitor.
+
 ## 2026-12-31 · The live numbers on the Performance page were hard to find, and some were empty
 
 **Found by.** The owner, on staging: "we dont have live metrics".
@@ -20,7 +52,8 @@ typical waits, all renewed every 30 seconds. The response times come from the me
 without the model. The line on blocked answers is gone, because "Held back by a check" says the same for visitors; the two lines on calculations say
 that they include our own tests. After an outside review of the page the lines of the chart are called "external benchmark" and "our own development
 questions", the caption says that the last point is partly worked out from saved answers, and the share answered is also given without the questions
-outside the task of the app. Answers stored from before are left out of the share without the model, since the model may have made them. Not taken
+outside the task of the app. Answers stored from before are left out of the share without the model, since the model may have made them; so the page says "new
+answers" there, while the chart of the days counts them as answers without the model. Not taken
 over: "81% accuracy" as the first number of the page, because it holds only when the right page is given; with the search it is 39% of
 FinanceBench. The small tiles of "Your session" had a box around each line, from a style meant for another page; it is gone.
 **Limits.** The time of the search alone is no longer in the table, since the meter does not store it; `GET /stats` still gives it since the last

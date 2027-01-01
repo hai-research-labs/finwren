@@ -494,7 +494,7 @@ class AnswerService:
             return hit
 
         if self.series and self.series_answers and not req.context:
-            answered = self._from_sec_data(req, tracer, step)
+            answered = self._judged(req, tracer, step) or self._from_sec_data(req, tracer, step)
             if answered is not None:
                 text, update = answered
                 return respond(text, [], Verdict(True)).model_copy(
@@ -840,6 +840,57 @@ class AnswerService:
                 return cell
         return None
 
+    def _judged(
+        self, req: AskRequest, tracer: Tracer, step: Callable[[str, str], None]
+    ) -> tuple[str, dict[str, Any]] | None:
+        """The answer to a yes/no question that filed figures settle ("Is its gross margin
+        improving?"): what is so, then the figures. None: answer it like any other question."""
+        from finsight.sec.judgments import judgment_info, sign_verdict, verdict
+        from finsight.sec.ratios import calculation_text
+        from finsight.sec.series import SeriesQuery, money, series_text
+
+        assert self.series is not None
+        ticker, year = (req.filters.ticker, req.filters.year) if req.filters else (None, None)
+        try:
+            judgment = self.series.match_judgment(req.question, ticker, year)
+        except Exception as e:  # SEC unreachable, for the last year filed
+            log.warning("SEC figures for a yes/no question failed: %s", e)
+            return None
+        if judgment is None:
+            return None
+        query = judgment.query
+        years = {y for key, y in query.needs if key == "revenue"}
+        if any(self._net_sales_apart(req.question, query.ticker, y) for y in years):
+            return None  # net sales are not the total that is filed
+        step("search", "Looking up the company's SEC filings")
+        with tracer.step("SEC figures", kind="TOOL") as t:
+            t.attributes["input.value"] = req.question
+            said, text, update = None, "", dict[str, Any]()
+            try:
+                if judgment.kind == "sign" and judgment.item is not None:
+                    key, asked = judgment.item
+                    one = SeriesQuery(query.ticker, query.company, key, (asked,), held=True)
+                    series = self.series.fetch(one)
+                    value = series.points[0].value_usd if series else None
+                    if series is not None and value is not None:
+                        said = sign_verdict(judgment, value, money(value))
+                        text, update = series_text(series), {"series": series}
+                else:
+                    result, cik, _ = self.series.calculate(query)
+                    info = judgment_info(judgment, result, req.question, cik) if result else None
+                    if result is not None and info is not None:
+                        said = verdict(judgment, result, req.question)
+                        text, update = calculation_text(result, info), {"calculation": info}
+            except Exception as e:  # SEC unreachable: fall back to the normal path
+                log.warning("SEC figures for %s failed: %s", query.ticker, e)
+            t.ok = said is not None
+            if said is None:
+                t.detail = f"The figures {query.ticker} filed do not settle this"
+                return None
+            t.detail = f"Decided by the figures {query.ticker} filed with the SEC (XBRL data)"
+            t.attributes["output.value"] = said
+        return f"{said}\n{text}", {**update, "verdict": said}
+
     def _from_sec_data(
         self, req: AskRequest, tracer: Tracer, step: Callable[[str, str], None]
     ) -> tuple[str, dict[str, Any]] | None:
@@ -1152,7 +1203,7 @@ class AnswerService:
 
     def _sec_data(self, req: AskRequest) -> SecData | str:
         """The company's SEC data and the item the question asks for, or why there is none."""
-        from finsight.sec.asked import asked_item
+        from finsight.sec.asked import asked_item, item_of_the_whole
 
         assert self.series is not None
         company = self.series.company(req.question, req.filters.ticker if req.filters else None)
@@ -1167,7 +1218,8 @@ class AnswerService:
         asked = asked_item(req.question, ticker, {ticker: name})
         if asked is not None and asked.year is None and req.filters:
             asked = replace(asked, year=req.filters.year)
-        return SecData(ticker, name.title() if name.isupper() else name, facts, asked)
+        whole = item_of_the_whole(req.question, ticker, {ticker: name})
+        return SecData(ticker, name.title() if name.isupper() else name, facts, asked, whole)
 
     def _next_questions(self, req: AskRequest, tracer: Tracer) -> list[str]:
         """After a question without an answer: similar questions that have one. Each is
@@ -1235,7 +1287,13 @@ class AnswerService:
     def _cross_check(self, req: AskRequest, text: str, tracer: Tracer) -> SecCheck:
         """Compare an answer that passed the other checks with the company's SEC data:
         first each figure it uses, then its result with the item asked for."""
-        from finsight.sec.xbrl_check import check_asked, cross_check, explain, explain_asked
+        from finsight.sec.xbrl_check import (
+            check_asked,
+            cross_check,
+            explain,
+            explain_asked,
+            not_the_part,
+        )
 
         with tracer.step("SEC cross-check", kind="TOOL") as t:
             sec = self._sec_data(req)
@@ -1243,6 +1301,12 @@ class AnswerService:
                 t.detail = sec
                 return SecCheck(sec_reached=sec != SEC_UNREACHABLE)
             inputs = cross_check(text, sec.facts, req.question)
+            if sec.whole is not None:
+                same = check_asked(sec.whole, text, sec.facts)
+                if same is not None and same.ok:
+                    t.ok = False
+                    t.detail = f"Failed: this is the {sec.whole.label} of the whole company"
+                    return SecCheck(message=not_the_part(sec.whole, sec.company))
             if not inputs.ok:
                 t.ok = False
                 t.detail = (
@@ -1336,6 +1400,7 @@ class SecData:
     company: str
     facts: dict[str, Any]
     asked: Asked | None  # None: the question is not about one standard item
+    whole: Asked | None  # the item, when the question names a part of the company beside it
 
 
 @dataclass(frozen=True)

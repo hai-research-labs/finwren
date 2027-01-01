@@ -39,7 +39,8 @@ It runs on a 2-core CPU server without a GPU.
 4. **Answers standard figures and ratios from filed data.** A question about one or several years of a
    standard item, or for a ratio, growth rate or average of standard items, is answered from the SEC's XBRL company
    facts, without the model. The page shows the inputs, the formula and a link to each 10-K. A
-   definition in the question ("DPO is defined as ...") is followed as written.
+   definition in the question ("DPO is defined as ...") is followed as written. A yes/no question about such figures
+   ("Is its gross margin improving?") is answered with yes or no first.
 
 | Component | Choice |
 |---|---|

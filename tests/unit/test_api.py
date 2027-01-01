@@ -335,6 +335,7 @@ def test_ask_returns_contract(client: TestClient) -> None:
         "carried",
         "suggestions",
         "companies",
+        "verdict",
     }
     assert body["refused"] is False
     # The trace says what happened, in order, without span-only attributes.
