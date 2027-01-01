@@ -19,8 +19,9 @@ No section was dropped. The results of each release stand only on Performance. T
 - Old addresses lead to the new ones. A server does not see what follows the "#" in an address, so a small script (`brand.old_anchors`) leads `/architecture#model` to the page that has this part now. Its list is read from the pages when the app starts.
 - On a phone the last entry of the menu was cut off. The whole menu is now in view from 320 pixels on.
 **Found on the way.** The second example was to be a question about Union Pacific. Its report is not in the library of the site, so a visitor who tried it would have been asked to add the company. It is now Nike's gross margin, asked with "why".
+- On a phone, opening or closing the help chat moved the page to its top. Found by the browser tests on GitHub; before the push only the tests thought to be affected had been run. To stop a link into a page below the menu, the whole page kept 88 pixels free at the top (`scroll-padding-top`). The browser then took the buttons of the menu, which stand in this space, for hidden and scrolled to them. The distance now belongs to the place that the link leads to (`:target`).
 **Tests.** `test_an_old_link_leads_to_the_part_it_meant`, `test_an_anchor_names_one_place_among_the_pages_of_design` (it also lists every section of before), `test_the_path_of_a_question_changes_with_the_question`,
-`test_the_pages_of_design_lead_to_each_other`, `test_the_whole_menu_is_in_view_on_a_phone`, `test_the_shares_of_the_150_questions_add_up`.
+`test_the_pages_of_design_lead_to_each_other`, `test_the_whole_menu_is_in_view_on_a_phone`, `test_the_shares_of_the_150_questions_add_up`, `test_on_a_phone_closing_the_window_leaves_the_page_where_it_was`, `test_a_link_into_a_page_stops_below_the_menu`.
 
 ## 2027-01-01 · All 150 FinanceBench questions, graded by reading
 

@@ -583,3 +583,12 @@ def test_text_is_easy_to_read_in_light_and_dark(
     for text, front, back in colours:
         high, low = sorted((light(front), light(back)), reverse=True)
         assert (high + 0.05) / (low + 0.05) >= 4.5, text  # WCAG level AA
+
+
+def test_a_link_into_a_page_stops_below_the_menu(page: Page, site: Site) -> None:
+    page.goto(f"{site.url}/performance#releases", wait_until="networkidle")
+    menu = page.locator(".top").bounding_box()
+    heading = page.locator("#releases").bounding_box()
+    assert menu and heading
+    assert page.evaluate("scrollY") > 0
+    assert menu["y"] + menu["height"] <= heading["y"] < menu["y"] + menu["height"] + 120

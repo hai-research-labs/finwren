@@ -283,6 +283,21 @@ def test_on_a_phone_the_window_fills_what_the_keyboard_leaves_free(page: Page) -
     expect(page.locator(".help-open")).to_be_focused()
 
 
+def test_on_a_phone_closing_the_window_leaves_the_page_where_it_was(page: Page) -> None:
+    """The button in the menu gets the focus back. Space kept free above the page's anchors made
+    the browser scroll to the top for it."""
+    page.set_viewport_size({"width": 390, "height": 664})
+    for path in ("/", "/design", "/performance"):
+        page.goto(path)
+        page.evaluate("scrollTo(0, 200)")
+        at = page.evaluate("scrollY")
+        page.evaluate("document.querySelector('.help-open').click()")  # as a tap, without scrolling
+        expect(page.locator(".help-box")).to_be_visible()
+        page.locator(".help-close").click()
+        expect(page.locator(".help-box")).to_be_hidden()
+        assert page.evaluate("scrollY") == at > 0
+
+
 def test_the_button_moves_when_the_phone_is_turned(page: Page) -> None:
     page.set_viewport_size({"width": 390, "height": 844})
     expect(page.locator(".top .help-open")).to_be_visible()
