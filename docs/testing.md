@@ -13,7 +13,7 @@ Every feature has three kinds of tests, written in the same pull request as the 
 |---|---|---|
 | Unit and whole app | `uv run pytest` | before each push, and on each pull request |
 | Browser | `uv run --group browser pytest tests/browser` (needs Chrome) | on each pull request |
-| As a visitor | `uv run python scripts/user_tests.py --url <site>` | on staging before a release |
+| As a visitor | `uv run python scripts/user_tests.py --url <site>` | on your own computer before a pull request (below), on staging before a release |
 
 A pull request that fails is not deployed: the deployment starts only after these checks pass on `main`.
 
@@ -21,6 +21,25 @@ A pull request that fails is not deployed: the deployment starts only after thes
 the site, an MCP tool, a reason for not answering, a control of the chat page or a group of user tests is
 not listed or not tested, and when a test named here no longer exists. The checks also fail when the tests
 run less than 95% of the code.
+
+## The site on your own computer, before a pull request
+
+Docker starts the same containers as the server (`deploy/hai-lab/compose.local.yml`), with the code of the working folder.
+Questions about SEC data need a contact address, which the SEC requires. Write it once into `deploy/hai-lab/finsight.env`, a file that git ignores:
+`FINSIGHT_SEC_EDGAR_USER_AGENT=Your Name you@example.com`
+
+```bash
+cd deploy/hai-lab
+docker compose -f compose.yml -f compose.local.yml up -d --build --wait llama qdrant finsight
+cd ../..
+uv run python scripts/user_tests.py --url http://localhost:7860               # all questions
+uv run python scripts/user_tests.py --url http://localhost:7860 --only text   # one group, and the checks around it
+```
+
+With an NVIDIA card, add `-f compose.gpu.yml` after `compose.local.yml`: the same model then runs on the card. The first start downloads the model (3 GB).
+Stop it with `docker compose -f compose.yml -f compose.local.yml down` in the same folder; the model is kept.
+
+This does not replace the test on staging before a release. The speed, the memory and the addresses of the server differ, and a card can choose another word where two are equally likely.
 
 ## Features of the site
 
@@ -83,7 +102,7 @@ Training data, test sets, scoring and delivery. Visitors never meet it, so it ha
 | No test data in the training data | `evals/leakage.py` | `unit/evals/test_leakage.py` |
 | Published experiments | `evals/experiments.py` | `unit/evals/test_experiments.py` |
 | Hugging Face: pages, and publishing the library | `scripts/publish_index.py` `scripts/build_experiments.py` | `unit/test_huggingface.py` |
-| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `test_the_check_after_a_release_accepts_a_good_site` `test_the_watch_warns_before_the_disk_is_full` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
+| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `deploy/hai-lab/compose.local.yml` `deploy/hai-lab/compose.gpu.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `test_the_check_after_a_release_accepts_a_good_site` `test_the_watch_warns_before_the_disk_is_full` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
 
 ## Closed issues
 

@@ -10,6 +10,8 @@ dist/
 .env
 .env.*
 !.env.example
+# Settings of a server or a laptop, with a contact address and keys.
+finsight.env
 
 # --- Tool caches ---
 .mypy_cache/
