@@ -172,6 +172,10 @@ development companies; the right answers were worked out from the printed tables
 not settle and must get no yes or no. The pass mark is no wrong answer. After the fixes 98 are right and 2 are not answered. `scripts/eval_traps.py`
 asks them too.
 
+**Explanations.** [`explanation-questions.tsv`](explanation-questions.tsv) holds 71 questions on the development companies: 46 ask why something changed, 16 ask for a description or a
+list, and 9 suppose something that the report does not say. 29 of them, marked "second", were written after the first 42 had been read and before the search and the prompt were changed. Each names the passage with the answer and what a complete answer has to say; both were written before any model had answered.
+`scripts/eval_explanations.py` gives several models the same passages and writes their answers in mixed order without names, to be graded before the names are looked up.
+
 **Year and row of a figure.** `scripts/eval_tables.py` measures the check in `checks/tables.py`. It draws 70 tagged figures from each of the 42 development reports and writes each into a
 made-up answer, once with its own year and once with the year beside it.
 

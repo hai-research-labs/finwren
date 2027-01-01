@@ -41,8 +41,25 @@ SHOW_WORK_PROMPT = (
     f"If any of them is not in the sources, reply exactly: {REFUSAL}"
 )
 
-AnswerFormat = Literal["plain", "show_work"]
-SYSTEM_PROMPTS: dict[str, str] = {"plain": SYSTEM_PROMPT, "show_work": SHOW_WORK_PROMPT}
+# "in_words": for questions that ask for a reason or a description (rag/query.py). With the prompt
+# above the same model declines them or lists figures. It was not trained with this one.
+IN_WORDS_PROMPT = (
+    "You are a financial analyst assistant. Answer the question using only the "
+    "numbered sources, which are excerpts from SEC 10-K filings. Answer in one to "
+    "four sentences or a short list. Give every cause or part that the sources state "
+    "for exactly what the question asks about, and nothing that they do not state. "
+    "Keep numbers exactly as written. After each statement name its source, like "
+    "[Source 2]. If the question supposes something that the sources contradict, say "
+    "what they state instead. If the sources do not contain the answer, reply "
+    f"exactly: {REFUSAL}"
+)
+
+AnswerFormat = Literal["plain", "show_work", "in_words"]
+SYSTEM_PROMPTS: dict[str, str] = {
+    "plain": SYSTEM_PROMPT,
+    "show_work": SHOW_WORK_PROMPT,
+    "in_words": IN_WORDS_PROMPT,
+}
 
 
 class Message(TypedDict):

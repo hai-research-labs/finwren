@@ -283,6 +283,16 @@ def check_input(question: str, context: str | None = None, check_topic: bool = T
 _CITATION = re.compile(r"\[Source (\d+)\]")
 
 
+_SEVERAL = re.compile(r"\[Sources? \d+(?:\s*(?:,|;|&|and)+\s*(?:Sources? )?\d+)+\]")
+
+
+def cite_one_by_one(answer: str) -> str:
+    """ "[Source 1, Source 4]" and "[Sources 1 and 4]" are "[Source 1] [Source 4]"."""
+    return _SEVERAL.sub(
+        lambda m: " ".join(f"[Source {n}]" for n in re.findall(r"\d+", m[0])), answer
+    )
+
+
 def cited_sources(answer: str) -> list[int]:
     return sorted({int(n) for n in _CITATION.findall(answer)})
 

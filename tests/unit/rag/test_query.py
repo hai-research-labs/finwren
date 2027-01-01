@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from finsight.rag.query import expand_keywords, wants_figures
+from finsight.rag.query import asks_for_words, expand_keywords, wants_figures
 
 
 def test_expand_keywords_and_wants_figures() -> None:
@@ -61,3 +61,57 @@ def test_a_line_item_brings_the_title_of_its_statement() -> None:
     assert "balance sheets" in expand_keywords("costco total assets 2023")
     named = "Using the cash flow statement, how much revenue did Costco report?"
     assert "statements of operations" not in expand_keywords(named)
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "Why did Boeing's revenue fall in 2020?",
+        "why did nike gross margin go down",
+        "What drove the increase in operating expenses?",
+        "Which factors reduced net income in 2023?",
+        "What was behind the drop in cash flow?",
+        "What were the reasons for the higher tax rate?",
+        "Explain the decrease in inventories.",
+        "How come Costco's sales rose?",
+    ],
+)
+def test_a_reason_is_searched_in_the_words_of_an_explanation(question: str) -> None:
+    assert asks_for_words(question) == "reason"
+    words = expand_keywords(question)
+    assert "primarily due to" in words and "statements of" not in words
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "How does Boeing sell its products?",
+        "What research areas does Pfizer focus on?",
+        "What are Pfizer's main operations?",
+        "Who are the corporation's largest customers?",
+        "Which brands does Nike have?",
+        "Describe Apple's supply chain",
+        "Where does Costco buy its goods?",
+    ],
+)
+def test_a_description_is_searched_as_it_is_asked(question: str) -> None:
+    assert asks_for_words(question) == "description"
+    assert expand_keywords(question) == question
+
+
+@pytest.mark.parametrize(
+    "question",
+    [
+        "",
+        "Costco revenue in 2023",
+        "How much did net income fall and why?",
+        "How did Apple's operating margin change in 2023?",
+        "What made up total assets in 2022?",
+        "YUM Brands' capital expenditure 2025",
+        "What is the revenue of the services segment?",
+        "What are Nike's sales of products in 2023?",
+        "What is 3M's quick ratio? If it is not a useful metric, state that and explain why.",
+    ],
+)
+def test_a_question_for_a_figure_is_not_one_for_words(question: str) -> None:
+    assert asks_for_words(question) is None

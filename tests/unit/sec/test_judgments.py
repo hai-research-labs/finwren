@@ -227,6 +227,13 @@ def test_every_way_to_write_the_year_is_read_alike(words: str, ends: str) -> Non
         assert (ends in said and "fiscal 2021" in said) if ends else not said, year
 
 
+@pytest.mark.parametrize("form", ["{}", "FY{}", "fiscal {}", "fiscal year {}"])
+def test_two_years_joined_by_and_are_not_a_way_from_one_to_the_other(form: str) -> None:
+    years = f"{form.format(2020)} and {form.format(2021)}"
+    for words in ("fallen since", "been higher than in"):
+        assert ask(f"Has Nike's revenue {words} {years}?").verdict is None
+
+
 def test_without_a_year_the_last_filed_one_is_meant() -> None:
     said = ask("Is Nike's revenue growing?").verdict
     assert said is not None and said.endswith("to $550 million in fiscal 2023.")

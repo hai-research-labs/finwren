@@ -248,6 +248,17 @@ def test_figure_questions_are_searched_by_keyword_alone() -> None:
     assert "dense_weight" not in index.kwargs  # about text: both rankings count
 
 
+def test_a_reason_is_searched_by_meaning_too_also_when_it_names_an_item() -> None:
+    index = SpyIndex()
+    retriever = LibraryRetriever(index)  # type: ignore[arg-type]
+    for question in (
+        "Why did Costco's revenue rise in 2023?",
+        "How does Costco sell its products?",
+    ):
+        retriever.search(question, None)
+        assert "dense_weight" not in index.kwargs
+
+
 def test_only_the_keyword_search_loses_the_name() -> None:
     index = SpyIndex()
     retriever = LibraryRetriever(index)  # type: ignore[arg-type]

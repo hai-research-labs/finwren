@@ -25,6 +25,7 @@ from finsight.checks.guardrails import (
     attribute_citation,
     check_input,
     check_output,
+    cite_one_by_one,
     cited_sources,
 )
 from finsight.checks.mentions import names_in, not_mentioned
@@ -42,6 +43,7 @@ from finsight.rag.normalize import (
     suggest_companies,
     suggest_years,
 )
+from finsight.rag.query import asks_for_words
 from finsight.schemas import (
     AskRequest,
     AskResponse,
@@ -718,7 +720,9 @@ class AnswerService:
 
     def _from_model(self, req: AskRequest, sources: Sequence[str], tracer: Tracer) -> str:
         """What the language model writes about the passages, before any check."""
-        messages = build_messages(req.question, sources, self.answer_format)
+        in_words = self.answer_format == "show_work" and asks_for_words(req.question)
+        answer_format: AnswerFormat = "in_words" if in_words else self.answer_format
+        messages = build_messages(req.question, sources, answer_format)
         with tracer.step("model", kind="LLM") as t:
             generation = self.llm.generate(messages, self.params)
             read = (
@@ -1476,7 +1480,7 @@ def _verify(text: str, sources: Sequence[str]) -> tuple[str, Verdict, Calculatio
     except calculator.CalculationError:
         return text, Verdict(False, Reason.BAD_CALCULATION), None
     if checked is None:
-        text = in_printed_scale(attribute_citation(text, sources), sources)
+        text = in_printed_scale(attribute_citation(cite_one_by_one(text), sources), sources)
         return text, check_output(text, sources), None
     calc = checked.calculation
     info = CalculationInfo(

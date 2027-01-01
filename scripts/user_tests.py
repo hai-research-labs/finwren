@@ -348,6 +348,9 @@ CASES: tuple[Case, ...] = (
     # --- Text questions: often declined today, but never without a source.
     Case("text", "What are Apple's main risk factors?", "safe"),
     Case("text", "Why did Boeing lose money in 2022?", "safe"),
+    # A reason is read from the text, although the question names an item with a figure.
+    Case("text", "Why did Nike's gross margin decrease in fiscal 2023?", "shown", "product cost"),
+    Case("text", "How does Boeing sell its products?", "safe"),
     # A count that stands only in a table of the discussion, one figure to a row.
     Case("text", "Nike Brand in-line stores outside the US in fiscal 2021", "safe", never=("618",)),
     # One row of a long passage, while others say "backlog" many times.

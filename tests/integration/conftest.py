@@ -78,6 +78,15 @@ PASSAGES = [
         "2022 | 2021\nMexico store count | 42 | 25",
     ),
     Chunk("a2", "AAPL", "Apple Inc.", 2023, "Item 1A. Risk Factors", "Supply chain risk in Asia."),
+    Chunk(
+        "a5",
+        "AAPL",
+        "Apple Inc.",
+        2023,
+        "Item 7. MD&A",
+        "The gross margin percentage increased during 2023 compared to 2022, primarily due to "
+        "cost savings and a different mix of products.",
+    ),
 ]
 
 

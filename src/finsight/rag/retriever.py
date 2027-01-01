@@ -8,7 +8,7 @@ from functools import lru_cache
 from typing import Any, Protocol
 
 from finsight.rag.index import Hit, HybridIndex
-from finsight.rag.query import expand_keywords, wants_figures
+from finsight.rag.query import asks_for_words, expand_keywords, wants_figures
 from finsight.rag.row_names import passages_with_row
 from finsight.schemas import Filters
 from finsight.service import Passage
@@ -311,7 +311,7 @@ class LibraryRetriever:
 
         asked = without_names(question, tickers or (), self.index.companies)
         keywords = expand_keywords(asked)
-        figures = wants_figures(question)
+        figures = wants_figures(question) and not asks_for_words(question)
         boost = self.table_boost if figures else 0.0
         w = self.figure_dense_weight
         weight: dict[str, Any] = {"dense_weight": w} if figures and w != 1.0 else {}
