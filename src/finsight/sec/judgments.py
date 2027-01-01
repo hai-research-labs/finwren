@@ -76,7 +76,7 @@ _LEFT_OPEN = re.compile(
     _FLAGS,
 )
 _EACH = re.compile(
-    r"\b(?:19|20)\d{2} ?(?:,|&|and|or)(?: (?:in|or|and|fiscal))* ?(?:19|20)\d{2}", _FLAGS
+    r"\b(?:19|20)\d{2} ?(?:,|&|and|or)(?: (?:in|or|and|fiscal|year))* ?(?:19|20)\d{2}", _FLAGS
 )
 _OVER = re.compile(r"\b(?:over|(?<!based )on) (?:(?:the|fiscal|year|fy) )*(?:19|20)\d{2}\b", _FLAGS)
 _NOW = re.compile(r"\b(?:(?:to|until|till|through|up to|as of) )?(?:now|today|to date)\b", _FLAGS)
