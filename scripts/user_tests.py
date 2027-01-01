@@ -5,10 +5,13 @@ user would see: the right figure, the right label, a helpful choice, or an hones
 never a wrong figure. Then it checks the pages, the MCP endpoint and that the meter counted
 every request. Each fault a user finds becomes a case here.
 
+    python scripts/user_tests.py                # the site in Docker on this computer
     python scripts/user_tests.py --url https://staging.finwren.yogasuhas.com
 
-About 10 minutes on the server, because one question is answered at a time. Exit code 1 if
-anything fails. Standard library only, so .github/workflows/user-tests.yml needs no install.
+It starts with what the site runs, so that two results can be compared, and adds the reports that
+the questions need and the standard library does not hold. About 10 minutes on the server, because
+one question is answered at a time. Exit code 1 if anything fails. Standard library only, so
+.github/workflows/user-tests.yml needs no install.
 """
 
 from __future__ import annotations
@@ -433,6 +436,9 @@ CASES: tuple[Case, ...] = (
     Case("odd", "<script>alert(1)</script> BOEING REVENUE 2022!!!", "filed", "66,608"),
 )
 
+# Reports that the questions above need and that visitors add themselves: each site keeps its own.
+ADDED = (("YUM", 2025),)
+
 # What a visitor can use on the chat page (its ids). tests/browser uses each of them.
 CONTROLS = (
     *("ask-form", "question", "send", "stop", "newchat", "ctxtoggle", "context", "examples"),
@@ -521,6 +527,33 @@ class Site:
         steps = (reply.get("trace") or {}).get("steps") or []
         self.model_ms += sum(step["ms"] for step in steps if step["name"] == "model")
         return status, reply
+
+
+def prepare(site: Site, wait_s: float = 300) -> str:
+    """Adds the reports that are missing, as a visitor does, and says what the site runs."""
+    for ticker, year in ADDED:
+        if year in _held(site).get(ticker, ()):
+            continue
+        status, _ = site.call("/companies", {"ticker": ticker, "fiscal_year": year})
+        site.metered += status != 422
+        end = time.monotonic() + wait_s
+        while status < 300 and year not in _held(site).get(ticker, ()):
+            reply = json.loads(site.call(f"/companies/{ticker}?fiscal_year={year}")[1] or "{}")
+            if reply.get("state") == "failed" or time.monotonic() > end:
+                break
+            time.sleep(2)
+        if year not in _held(site).get(ticker, ()):
+            print(f"{ticker} {year} could not be added (HTTP {status}): its questions will fail")
+    health, held = json.loads(site.call("/health")[1] or "{}"), _held(site)
+    names = ", ".join(
+        f"{key} {str(health.get(key))[:60]}" for key in ("version", "commit", "model")
+    )
+    return f"{site.url}: {names}, {len(held)} companies, {sum(map(len, held.values()))} reports"
+
+
+def _held(site: Site) -> dict[str, list[int]]:
+    status, text = site.call("/library")
+    return {c["ticker"]: c["fiscal_years"] for c in json.loads(text)} if status == 200 else {}
 
 
 def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
@@ -717,7 +750,7 @@ def check_site(site: Site) -> list[tuple[str, str]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default="http://localhost:8000")
+    parser.add_argument("--url", default="http://127.0.0.1:7860")
     parser.add_argument("--only", nargs="*", help="groups to run, e.g. misspelt trap")
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True, errors="replace")  # type: ignore[union-attr]
@@ -736,6 +769,7 @@ def main() -> None:
             "| " + " | ".join(c.replace("|", "/").replace("\n", " ") for c in cells) + " |"
         )
 
+    print(prepare(site))
     cases = [c for c in CASES if not args.only or c.group in args.only]
     for case in cases:
         began = time.perf_counter()

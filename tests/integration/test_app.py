@@ -758,7 +758,9 @@ def test_mcp_searches_and_lists_the_library(start: Start) -> None:
 # ---- the user tests ------------------------------------------------------------------------
 
 
-def test_the_checks_around_the_user_tests_pass_on_a_good_site(start: Start) -> None:
+def test_the_checks_around_the_user_tests_pass_on_a_good_site(
+    start: Start, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """scripts/user_tests.py, answered by the app in this process instead of a server."""
     script, client = load_script("user_tests"), start()
     site = script.Site("http://testserver")
@@ -773,6 +775,13 @@ def test_the_checks_around_the_user_tests_pass_on_a_good_site(start: Start) -> N
         return reply.status_code, reply.text
 
     site.call = call
+    monkeypatch.setattr(script, "ADDED", (("TSLA", 2024),))
+    for _ in range(2):  # the second time it is there
+        assert re.search(
+            r"version \S+, commit \S+, model .+ companies, \d+ reports$", script.prepare(site)
+        )
+        assert site.metered == 1
+    assert "$97,690 million" in site.ask("Tesla total net sales in fiscal 2024")[1]["answer"]
     found = script.check_site(site)
     assert len(found) > 10 and [(name, wrong) for name, wrong in found if wrong] == []
 

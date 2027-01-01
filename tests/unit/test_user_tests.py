@@ -119,6 +119,16 @@ def test_every_way_to_ask_waits_for_its_turn(
     assert waited == [9 if busy[1] == "9" else 15] and site.metered == 2
 
 
+def test_a_report_that_cannot_be_added_is_named(
+    ut: Any, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    site = ut.Site("http://localhost")
+    replies = {"/library": (200, "[]"), "/companies": (429, "3600"), "/health": (503, "")}
+    monkeypatch.setattr(site, "call", lambda path, *_: replies[path])
+    assert "version None" in ut.prepare(site) and "0 companies, 0 reports" in ut.prepare(site)
+    assert "YUM 2025 could not be added (HTTP 429)" in capsys.readouterr().out
+
+
 def test_mcp_is_another_visitor_to_the_meter(ut: Any, monkeypatch: Any) -> None:
     site = ut.Site("http://localhost")
     monkeypatch.setattr(site, "call", lambda *_: (200, "{}"))

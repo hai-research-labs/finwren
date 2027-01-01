@@ -32,9 +32,12 @@ Questions about SEC data need a contact address, which the SEC requires. Write i
 cd deploy/hai-lab
 docker compose -f compose.yml -f compose.local.yml up -d --build --wait llama qdrant finsight
 cd ../..
-uv run python scripts/user_tests.py --url http://localhost:7860               # all questions
-uv run python scripts/user_tests.py --url http://localhost:7860 --only text   # one group, and the checks around it
+uv run python scripts/user_tests.py               # all questions
+uv run python scripts/user_tests.py --only text   # one group, and the checks around it
 ```
+
+The laptop, staging and the live site share the code, the model and the standard library of reports. The companies that visitors added differ,
+so the test first adds the reports it needs. Its first line names the version, the commit, the model and the number of reports of the site.
 
 With an NVIDIA card, add `-f compose.gpu.yml` after `compose.local.yml`: the same model then runs on the card. The first start downloads the model (3 GB).
 Stop it with `docker compose -f compose.yml -f compose.local.yml down` in the same folder; the model is kept.
