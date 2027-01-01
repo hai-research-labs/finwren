@@ -1,7 +1,8 @@
 <h1>
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="src/finsight/static/brand/logo-dark.svg">
-    <img src="src/finsight/static/brand/logo.svg" alt="FinWren" width="270" height="60">
+    <!-- <source media="(prefers-color-scheme: dark)" srcset="src/finsight/static/brand/logo-dark.svg"> -->
+    <source media="(prefers-color-scheme: dark)" srcset="src/finsight/static/brand/share.png">
+    <img src="src/finsight/static/brand/share.png" alt="FinWren" width="270" height="60">
   </picture>
 </h1>
 
