@@ -350,6 +350,25 @@ CASES: tuple[Case, ...] = (
     Case("text", "Why did Boeing lose money in 2022?", "safe"),
     # A reason is read from the text, although the question names an item with a figure.
     Case("text", "Why did Nike's gross margin decrease in fiscal 2023?", "shown", "product cost"),
+    # The report says each of these of one division; it is not true of the company.
+    Case(
+        "text",
+        "What drove the change in Boeing's total revenue in 2022?",
+        "safe",
+        never=("19,493", "25,867"),
+    ),
+    Case("text", "Why did 3M's sales fall in 2022?", "safe", never=("3.9%", "10.8%")),
+    Case("text", "Why did PepsiCo's operating profit change in 2022?", "safe", never=("122%",)),
+    Case("text", "Why did Verizon's operating income change in 2022?", "safe", never=("1,109",)),
+    Case("text", "Why did Johnson & Johnson's sales change in 2022?", "safe", never=("4.4%",)),
+    # Defense fell; Global Services rose.
+    Case(
+        "text",
+        "Explain the increase in Boeing's revenue from 2021 to 2022 in dollars",
+        "safe",
+        never=("Airplanes and Defense",),
+    ),
+    Case("text", "What was the main driver of Costco's net sales growth in 2021?", "safe"),
     Case("text", "How does Boeing sell its products?", "safe"),
     # A count that stands only in a table of the discussion, one figure to a row.
     Case("text", "Nike Brand in-line stores outside the US in fiscal 2021", "safe", never=("618",)),

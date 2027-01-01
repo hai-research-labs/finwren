@@ -612,6 +612,32 @@ def test_a_question_that_asks_why_is_answered_in_words(start: Start) -> None:
     assert IN_WORDS_PROMPT not in asked[2:]
 
 
+def test_an_explanation_about_one_division_is_not_shown_for_the_company(start: Start) -> None:
+    """The sentence stands word for word in the report, in the section on one division."""
+    said = ["Total revenue increased 33% in 2022 due to higher deliveries [Source 1]."]
+    client = start(lambda messages: said[0])
+    why = "Why did Boeing's revenue change in 2022?"
+    for result in (ask(client, why), by_mcp(client, "ask_10k", question=why)):
+        assert result["refused"] and result["reason"] == "xbrl_mismatch"
+        assert "33%" not in result["answer"]
+        assert "$66,608 million" in result["answer"] and "(+6.9%)" in result["answer"]
+    said[0] = said[0].replace("33%", "7%")
+    right = ask(client, f"{why} Explain.")
+    assert said[0].split(" [")[0] in right["answer"] and not right["refused"]
+    assert right["verification"] == "in_source"  # the reason cannot be compared with SEC data
+    said[0] = "Total revenue increased by $4,322 million in 2022 [Source 1]."
+    assert "not the reason for it" in ask(client, f"{why} Tell me.")["answer"]
+
+
+def test_an_explanation_is_shown_without_the_comparison_when_the_sec_is_down(
+    start: Start, sec: SecSite
+) -> None:
+    client = start(lambda messages: "Total revenue grew due to higher deliveries [Source 1].")
+    sec.down = True
+    result = ask(client, "Why did Boeing's revenue change in 2022?")
+    assert not result["refused"] and result["verification"] == "in_source"
+
+
 def test_a_visitor_adds_a_company_and_asks_about_it(start: Start, settings: Settings) -> None:
     client = start()
     assert client.get("/companies").json() == {"enabled": True}

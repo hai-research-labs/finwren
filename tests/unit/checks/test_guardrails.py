@@ -122,6 +122,10 @@ def test_model_refusal_is_reported() -> None:
     [
         ("Lower fuel prices [Source 1, Source 4].", "Lower fuel prices [Source 1] [Source 4]."),
         ("Lower fuel prices [Sources 1 and 4].", "Lower fuel prices [Source 1] [Source 4]."),
+        ("Fuel [Source 1, 2, and 3].", "Fuel [Source 1] [Source 2] [Source 3]."),
+        ("Fuel [Source 1-3].", "Fuel [Source 1] [Source 2] [Source 3]."),
+        ("Fuel [Sources 1 to 3].", "Fuel [Source 1] [Source 2] [Source 3]."),
+        ("Fuel [Source 3-1].", "Fuel [Source 3] [Source 1]."),
         ("Lower fuel prices [Source 2].", "Lower fuel prices [Source 2]."),
         ("Lower fuel prices [1, 4].", "Lower fuel prices [1, 4]."),
         ("Costs in [2023 and 2024]", "Costs in [2023 and 2024]"),

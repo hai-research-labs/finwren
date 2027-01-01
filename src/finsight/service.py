@@ -61,6 +61,7 @@ if TYPE_CHECKING:
     from finsight.rag.table_cell import Cell
     from finsight.sec.asked import Asked
     from finsight.sec.documents import Documents
+    from finsight.sec.explanation_check import ExplanationCheck
     from finsight.sec.formulas import Query
     from finsight.sec.parts import PartsLookup
     from finsight.sec.ratios import Line
@@ -654,7 +655,7 @@ class AnswerService:
         message = out.message
         verification: Verification | None = "in_source"
         sec_reached = True
-        from_sec = False
+        from_sec = no_reason = False
         from finsight.sec.years import listed, other_years, years_left_out
 
         other = other_years(req.question, text) if out.ok else None
@@ -690,10 +691,32 @@ class AnswerService:
                         else f"Failed: a figure stands under another {fault[0]} of its table"
                     )
                     message, out = _cell_message(*fault), Verdict(False, Reason.WRONG_CELL)
+        in_words = asks_for_words(req.question) if calculation is None and read is None else None
+        if out.ok and in_words:
+            from finsight.sec.explanation_check import contradicts_itself, gives_a_reason
+
+            with tracer.step("explanation check") as t:
+                company = passages[0].source.split(" ")[0] if passages else ""
+                names = getattr(getattr(self.retriever, "index", None), "companies", {})
+                twice = contradicts_itself(text, names.get(company, ""))
+                t.ok = twice is None
+                t.detail = "No part of the company is named for a rise and for a fall"
+                if twice is not None:
+                    t.detail = f"Failed: {twice} is named for the rise and for the fall"
+                    message = (
+                        f"I won't show this answer: it names {twice} both for the rise and for the "
+                        "fall, so one of the two is wrong."
+                    )
+                    out = Verdict(False, Reason.WRONG_CELL)
+                elif in_words == "reason" and not gives_a_reason(text):
+                    t.detail = "The answer gives the change, not the reason"
+                    no_reason = True
         if out.ok:
             text = in_asked_unit(req.question, as_printed(text, sources, req.question))
             if read is not None and not read.unit_known and written == read.text:
                 text += f"\n\n{NO_UNIT}"
+            if no_reason:
+                text += f"\n\n{NO_REASON}"
             left_out = [] if calculation else years_left_out(req.question, text)
             if left_out and self.enforce_output_checks:
                 text += f"\n\nI found no figure for {listed(left_out)} in the reports I read."
@@ -1291,6 +1314,7 @@ class AnswerService:
     def _cross_check(self, req: AskRequest, text: str, tracer: Tracer) -> SecCheck:
         """Compare an answer that passed the other checks with the company's SEC data:
         first each figure it uses, then its result with the item asked for."""
+        from finsight.sec.explanation_check import explain_check
         from finsight.sec.xbrl_check import (
             check_asked,
             cross_check,
@@ -1318,6 +1342,21 @@ class AnswerService:
                     f"{sec.ticker} reported to the SEC"
                 )
                 return SecCheck(message=explain(inputs, sec.company))
+            said = self._explanation(req, text, sec)
+            if said is not None:
+                t.ok = said.wrong is None
+                t.detail = (
+                    f"{said.agreed} statement(s) about the company's {said.key.replace('_', ' ')} "
+                    f"match what {sec.ticker} filed; the reason itself cannot be compared"
+                    if said.wrong is None
+                    else f"Failed: {said.wrong.written or 'the direction'} is not true of all of "
+                    f"{sec.ticker}"
+                )
+                return (
+                    SecCheck()
+                    if said.wrong is None
+                    else SecCheck(message=explain_check(said, sec.facts, sec.company))
+                )
             result = check_asked(sec.asked, text, sec.facts)
             if result is not None:
                 t.ok = result.ok
@@ -1337,6 +1376,20 @@ class AnswerService:
                 else "Not checked: no standard line item to compare"
             )
         return SecCheck()
+
+    def _explanation(self, req: AskRequest, text: str, sec: SecData) -> ExplanationCheck | None:
+        """What an explanation says about the company's totals, beside the figures it filed."""
+        from finsight.sec.explanation_check import check_explanation
+        from finsight.sec.years import years_in
+
+        if not asks_for_words(req.question):
+            return None
+        picked = req.filters.year if req.filters else None
+        years = years_in(req.question) or ({picked} if picked else set())
+        if any(self._net_sales_apart(req.question, sec.ticker, year) for year in years):
+            return None  # the SEC's data holds only the larger total
+        question = f"{req.question} {max(years)}" if years else req.question
+        return check_explanation(question, text, sec.facts, sec.ticker, sec.company)
 
     def _filed_value(self, req: AskRequest, tracer: Tracer) -> SecCheck:
         """The model did not find the answer in the passages. When the question asks for a
@@ -1388,6 +1441,7 @@ class SameNameRows:
     message: str
 
 
+NO_REASON = "The passages I read give the change, but not the reason for it."
 SEC_UNREACHABLE = "Not checked: the SEC data could not be fetched"
 
 
