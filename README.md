@@ -2,17 +2,96 @@
   <img src="docs/brand/banner.png" alt="FinWren: answers from SEC filings you can verify" width="640">
 </h1>
 
-Answers to questions about US companies' SEC 10-K annual reports, with every number cited to
-the filing and every calculation recomputed. A small language model, fine-tuned for this task,
-reads passages found in the filings; deterministic checks decide whether its answer is shown.
-It runs on a 2-core CPU server without a GPU.
+**Ask a question about a US company's annual report. Get an answer that you can check.**
 
-- **Live:** <https://finwren.yogasuhas.com> (chat page; the Design and
-  Performance pages describe the system and its measurements)
-- **For AI assistants:** a public MCP server at `https://finwren.yogasuhas.com/mcp`
-  ([MCP Integration](https://finwren.yogasuhas.com/integrations))
+Language models can state a wrong financial figure with full confidence. FinWren shows a figure only
+after code has found it in the company's report or in the data that the company filed with the SEC.
+It recomputes every calculation, links the source, and says so when it is not sure.
 
-## What it does
+**[Try it live](https://finwren.yogasuhas.com)** &nbsp;·&nbsp;
+[Connect your AI assistant](#use-it-from-your-ai-assistant) &nbsp;·&nbsp;
+[How it works](https://finwren.yogasuhas.com/design) &nbsp;·&nbsp;
+[Results](#results) &nbsp;·&nbsp;
+[Run it yourself](#run-it)
+
+[![CI](https://github.com/hai-research-labs/finwren/actions/workflows/ci.yml/badge.svg)](https://github.com/hai-research-labs/finwren/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/hai-research-labs/finwren)](https://github.com/hai-research-labs/finwren/releases)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+
+![A yes/no question on Nike's gross margin is answered with the calculation and the label SEC verified; a question on Boeing's backlog with the passage of the report](docs/brand/demo.gif)
+
+## Three ways to an answer
+
+The language model is the last resort, not the first. Each question takes the most certain way that fits it.
+
+| Question | Answered from | Language model | Time |
+|---|---|---|---|
+| "Did Nike's gross margin improve in 2023?" | the figures that the company filed with the SEC, with the formula | not used | under 1 s |
+| "Boeing unobligated backlog 2022" | one cell of a table in the report, read by code | not used | under 1 s |
+| "Why did Nike's gross margin decrease in fiscal 2023?" | passages found in the report | Gemma 4 E2B, fine-tuned for this task | about 20 to 30 s |
+
+Before an answer of the model is shown, code checks that every figure stands in a passage of the report,
+recomputes the calculation, and compares standard items with the SEC's data. The answer then carries one of
+three labels: **SEC verified**, **Found in the filing, not SEC verified**, or **Withheld** with the reason.
+
+## What makes it different
+
+- **Small and self-hosted.** One server with two CPU cores and no GPU answers the questions about companies,
+  without a paid model service. Only the help chat about FinWren itself uses one.
+- **A fine-tune with a measured gain.** 429 of 530 number questions right, 365 before. Where the passages lack the
+  answer, it invents a number for 13 of 93 questions; the same model untrained does so for 70.
+- **Made for AI assistants too.** A public MCP server gives Claude and other assistants the same checked answers.
+- **Open about its faults.** The [engineering log](docs/engineering-log.md) gives the cause and the fix of every
+  fault found, and the experiments that failed.
+
+## Results
+
+| Test | Result |
+|---|---|
+| [FinanceBench](https://github.com/patronus-ai/financebench), 51 questions with a number as the answer, as the site answers them | **46 right**, 0 wrong, 5 not answered |
+| The same test, all 112 questions on annual reports | **61 right**, 8 partly, 3 wrong, 40 not answered |
+| 530 number questions on 40 companies that were not in the training data, right passages given | **429 right** (81%); 365 before fine-tuning |
+| The 51 questions when the model answers every one from the search | **20 right** |
+
+The rules for figures and ratios were written after the FinanceBench questions had been read, so those scores are
+not independent. [docs/results.md](docs/results.md) has every test and how far each number can be trusted.
+
+## Use it from your AI assistant
+
+```bash
+claude mcp add --transport http finwren https://finwren.yogasuhas.com/mcp
+```
+
+Then ask, for example: *"Use finwren: how has Boeing's revenue changed since 2018?"* The tools are `ask_10k`,
+`search_filings` and `list_library`. Other clients are on the
+[MCP Integration](https://finwren.yogasuhas.com/integrations) page.
+
+## Run it
+
+```bash
+git clone https://github.com/hai-research-labs/finwren && cd finwren/deploy/hai-lab
+export FINSIGHT_IMAGE=ghcr.io/hai-research-labs/finsight-llm:live
+docker compose -f compose.yml -f compose.ci.yml up -d llama qdrant finsight
+# the first start downloads the 3 GB model; then open http://localhost:7860
+```
+
+[docs/running.md](docs/running.md) has the settings, the start from source, and how to repeat the measurements
+and the training.
+
+## How it is built
+
+| Component | Choice |
+|---|---|
+| Model | Gemma 4 E2B, LoRA fine-tune (r=16), GGUF Q4_K_M, served by the llama.cpp server |
+| Search | BM25 + bge-small-en-v1.5 (fastembed, ONNX), reciprocal-rank fusion, Qdrant 1.21 |
+| App | Python 3.12, FastAPI, uv |
+| Interfaces | Chat page, JSON API (`/ask`, `/ask/stream`), MCP (stdio and Streamable HTTP) |
+| Hosting | One AWS EC2 m7i-flex.large (2 vCPU, 8 GB), Docker Compose, Caddy (HTTPS) |
+| Delivery | GitHub Actions builds and tests one image (GHCR). A merge goes to staging; a version tag goes to the live site. The server pulls each release, checks its health and rolls back by itself. |
+| Observability | OpenTelemetry traces of every answer (Arize Phoenix, private), live counts on the Performance page |
+
+<details>
+<summary>What happens to a question, step by step</summary>
 
 1. **Finds the passages.** The question's company and fiscal year are detected (tickers,
    names, misspellings) and the company's 10-K is searched: keyword (BM25) search for
@@ -38,153 +117,10 @@ It runs on a 2-core CPU server without a GPU.
    definition in the question ("DPO is defined as ...") is followed as written. A yes/no question about such figures
    ("Is its gross margin improving?") is answered with yes or no first.
 
-| Component | Choice |
-|---|---|
-| Model | Gemma 4 E2B, LoRA fine-tune (r=16), GGUF Q4_K_M, served by the llama.cpp server |
-| Search | BM25 + bge-small-en-v1.5 (fastembed, ONNX), reciprocal-rank fusion, Qdrant 1.21 |
-| App | Python 3.12, FastAPI, uv |
-| Interfaces | Chat page, JSON API (`/ask`, `/ask/stream`), MCP (stdio and Streamable HTTP) |
-| Hosting | One AWS EC2 m7i-flex.large (2 vCPU, 8 GB), Docker Compose, Caddy (HTTPS) |
-| Delivery | GitHub Actions builds and tests one image (GHCR). A merge goes to staging; a version tag goes to the live site. The server pulls each release, checks its health and rolls back by itself. |
-| Observability | OpenTelemetry traces of every answer (Arize Phoenix, private), live counts on the Performance page |
+</details>
 
-## Results
-
-All test companies are absent from the training data.
-
-| Test | Result |
-|---|---|
-| **As the site answers** (FinanceBench, a public test set): standard figures and ratios from SEC data, the rest from the model, each answer graded by reading. Measured with the code of pull request 176 | **46 of 51** number questions, **61 of 112** on annual reports (8 partly right, 3 wrong, 40 not answered), 62 of all 150. Many rules were written after these questions had been read, so this is not an independent result |
-| The same 51 number questions when the model answers every one from the search: correct | **20** (19 before the search by row names, 21 with the library before 2026-12-29, 24 before the latest search change, 18 with the first search design; 33 with the right page given) |
-| Of these: answers shown after every check that are correct | **20 of 27** (74%), with 24 of the 51 questions declined or withheld; 11 of the 27 are labelled SEC verified |
-| 530 number questions on 40 companies, right passages given: correct | **429** (81%); before fine-tuning 365 as released, 308 built the same way; Gemma 4 E4B 432 |
-| 93 questions whose passages lack the answer: a number invented | **13**; same model untrained 70; Gemma 4 E4B 39 |
-| Multi-step calculations (83 of the 530): correct | **61**; untrained model 13 with a plain prompt, 48 with the show-your-work prompt and calculator |
-| Search, 1,431 questions on 42 companies: all numbers of the answer in the 4 passages found | **71.4%** formal, **81.8%** casual wording (first search design 54.9% and 39.8%) |
-| 87 facts, each asked in six wordings, end to end: correct of 522 | **364** (326 before the latest search change) |
-| 24 new questions for a reason or a description, right passage given: complete answers | **17**; 7 with the instructions before 0.8.0 |
-| FinanceBench, 61 descriptive questions: answers shown / supported by the passages (local judge) | **15** now; judged with the library before 2026-12-29: 20 / 0.71, agreement with the reference answer 0.18 |
-| Time per answer on the 2-vCPU server | about 21 s |
-
-- The fine-tune's gain is significant against the released model with the same prompt (365, McNemar's
-  exact test, p = 8×10⁻⁸) and against an untrained model built the same way (308, p = 2×10⁻¹⁹).
-- The 530 and the 93 questions are one test set of 623.
-- Between the fine-tune and Gemma 4 E4B, a model twice its size, the test finds no significant
-  difference (p = 0.85). That does not prove that they are equal.
-- The latest search change helps the wording test and lost three FinanceBench questions
-  (p = 0.25). It was kept because the larger search test improved.
-- The library of 2026-12-29 keeps the years on every part of a long table. In the A1 development questions
-  109 of 196 about management discussion were right with this change, 97 before. On FinanceBench it lost two number
-  questions and won none (p = 0.50). The search and wording tests above were not repeated with it.
-- The search now also compares the question with the names of the table rows. Of the 196 questions about management
-  discussion, 143 are right with this change and 120 before (24 won, 1 lost, p = 2×10⁻⁶). These questions use the
-  words of the table. On FinanceBench it won one question.
-- Since 0.6.0 code reads the cell when one row and one year fit the question. With it 179 of the 196 are right, and 33
-  of 60 questions in everyday words (23 before). Both were worked out from the saved answers of a run with a wider
-  version of this reader, not measured again. On FinanceBench it changes nothing, because its questions are long.
-- FinanceBench is scored strictly. Four of the seven shown answers scored wrong differ from the
-  reference mainly by rounding: $381.6 million against $382 million, $4,625 million against
-  $4.60 billion, $0.389 billion against $0.40 billion, and a return on assets of 1.42% against 0.01.
-- The first search design was measured on an earlier version of the search test with 1,420 questions.
-  The two versions give similar scores: the second design reached 63.4% on 1,420 and 64.4% on 1,431.
-- FinanceBench has 10,231 questions, but only 150 are public. The 112 on 10-K reports are used here: 51 have a
-  plain number as the answer, 61 need text. The other 38 are on documents that the library does not hold.
-- FinanceBench guided some of the fixes, so its scores are development results. The 530 number
-  questions were used for no training data, but they also chose the base model and the answer format.
-  Questions for which the passages hold only a part of the figures were left out of that test.
-- The fine-tune took 2 h 14 min on one 8 GB laptop GPU (RTX 2080).
-- How each result was reached, including the approaches that failed, is in
-  [docs/engineering-log.md](docs/engineering-log.md).
-
-## Run it
-
-### With Docker (the released image, model and index included)
-
-```bash
-cd deploy/hai-lab
-export FINSIGHT_IMAGE=ghcr.io/hai-research-labs/finsight-llm:live
-docker compose -f compose.yml -f compose.ci.yml up -d llama qdrant finsight
-# first start downloads the 3 GB model; then open http://localhost:7860
-```
-
-Optional settings go in `deploy/hai-lab/finsight.env`:
-- `FINSIGHT_SEC_EDGAR_USER_AGENT="Your Name you@example.com"` turns on the XBRL answers,
-  the XBRL check and adding companies by ticker. The SEC requires a contact address.
-- `FINSIGHT_HELP_API_KEY` (OpenRouter) turns on the written answers of the help chat. Without it the
-  chat shows the matching sections of the pages.
-- `FINSIGHT_ADMIN_PASSWORD` (12 characters or more) turns on `/admin`: the questions to the help chat,
-  their cost and a switch. `FINSIGHT_ADMIN_HELP_API_KEY` gives its own chat a separate key.
-- `FINSIGHT_OTEL_ENDPOINT` sends traces.
-
-### From source
-
-Requirements: [uv](https://docs.astral.sh/uv/), Docker (for the model server), Python 3.12.
-
-```bash
-uv sync
-# the fine-tuned model, served by llama.cpp as in production
-docker run -d -p 8080:8080 ghcr.io/ggml-org/llama.cpp:server-b13597 \
-  --hf-repo yogasuhas/finsight-gemma4-e2b-sw-GGUF --hf-file finsight-e2b-sw-r16-Q4_K_M.gguf \
-  --alias finsight-e2b-sw-r16-Q4_K_M --host 0.0.0.0 --port 8080 --ctx-size 8192 \
-  --batch-size 2048 --ubatch-size 2048 --flash-attn on
-export SEC_EDGAR_USER_AGENT="Your Name you@example.com" FINSIGHT_SEC_EDGAR_USER_AGENT="$SEC_EDGAR_USER_AGENT"
-uv run python scripts/download_data.py                  # FinanceBench and training data
-uv run python scripts/build_library.py --financebench   # download 10-Ks, build the index
-export FINSIGHT_BACKEND=llamaserver FINSIGHT_LLAMA_SERVER_MODEL=finsight-e2b-sw-r16-Q4_K_M \
-       FINSIGHT_PROMPT_FORMAT=gemma4 FINSIGHT_ANSWER_FORMAT=show_work
-uv run uvicorn finsight.api:create_app --factory --port 7860
-```
-
-Checks run before every commit and in CI: `uv run ruff check`, `uv run ruff format --check`,
-`uv run mypy src scripts tests`, `uv run pytest`. CI also uses the pages in a browser:
-`uv run --group browser pytest tests/browser`. [docs/testing.md](docs/testing.md) lists the tests of every feature.
-
-### Use it from an AI assistant
-
-```bash
-claude mcp add --transport http finwren https://finwren.yogasuhas.com/mcp
-```
-
-The tools are `ask_10k`, `search_filings` and `list_library`. Other clients and a local (stdio)
-setup are on the [MCP Integration](https://finwren.yogasuhas.com/integrations) page.
-
-## Reproduce the measurements
-
-```bash
-uv run python scripts/build_heldout.py                       # held-out test set (40 companies)
-uv run python scripts/eval_heldout.py --run-name heldout-sft # with the model settings above
-uv run python scripts/eval_search.py --download              # search test data (42 companies)
-uv run python scripts/eval_search.py --run-name search       # search ablations, no model
-export FINSIGHT_QDRANT_URL=data/library/qdrant               # search with Qdrant, as on the site
-uv run python scripts/evaluate.py --mode rag --xbrl-check --run-name rag   # FinanceBench end to end
-uv run python scripts/compare_runs.py <run-a> <run-b>        # paired comparison, McNemar's test
-uv run --group judge python scripts/eval_judge.py <run>      # descriptive answers, local judge (Ragas)
-```
-
-The experiments behind these numbers, also the failed ones, are listed in [docs/experiments.toml](docs/experiments.toml).
-Their answers, settings and training logs are [published](https://huggingface.co/datasets/yogasuhas/finwren-experiments);
-`scripts/build_experiments.py` collects them.
-
-The judge runs on a local Ollama server (default `qwen2.5:7b`); nothing is sent to a paid service.
-
-## Train the model
-
-Training is a separate uv project (`training/`, CUDA, unsloth), so GPU packages never enter the
-serving environment.
-
-```bash
-uv run python scripts/build_sft_corpus.py             # training corpus: 10-Ks and XBRL of 51 companies
-uv run python scripts/build_sft_show_work.py          # 1,375 show-your-work examples, each checked by the calculator
-uv run --project training python training/train_gemma4.py --check-template   # train/serve prompt parity
-uv run --project training python training/train_gemma4.py                    # LoRA r=16, 2 epochs
-uv run --project training python training/export_gemma4.py                   # merge, then GGUF Q4_K_M
-```
-
-- Rows longer than the sequence limit are dropped, so 1,365 examples are trained on.
-- Validation uses six companies held out whole.
-- No held-out test company or FinanceBench company is used.
-
-## Repository
+<details>
+<summary>What is in which folder</summary>
 
 The project was called finsight-llm until December 2026. The Python package, the `FINSIGHT_` settings, the container
 image and the published model and index keep that name.
@@ -205,14 +141,12 @@ image and the published model and index keep that name.
 | `training/` | fine-tuning and export |
 | `deploy/hai-lab/` | Compose file, Caddy configuration and release script of the server |
 | `CONTRIBUTING.md` | how to report a fault and propose a change |
+| `docs/results.md`, `docs/running.md` | every measurement; how to run, measure and train |
 | `docs/product.md` | the customer, the problem with its evidence, and the requirement each feature serves |
 | `docs/huggingface/` | the pages of the model and the two datasets on Hugging Face |
 | `docs/engineering-log.md` | every problem found, its cause, the fix and the measurement |
 
-## Contribute
-
-[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a wrong answer, set up the project and
-propose a change.
+</details>
 
 ## Limits
 
@@ -225,6 +159,11 @@ propose a change.
 - About 21 s per answer and one answer at a time on the 2-vCPU server; further questions wait
   in a short queue.
 - It reports what filings state. It gives no investment advice.
+
+## Contribute
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a wrong answer, set up the project and
+propose a change.
 
 ## Licence
 

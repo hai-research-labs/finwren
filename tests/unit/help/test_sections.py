@@ -30,7 +30,7 @@ INDEX = HelpIndex(SECTIONS)
 
 def test_every_link_leads_to_a_place_that_exists() -> None:
     documents = {s.url.partition("#")[0]: s for s in SECTIONS if "/blob/main/" in s.url}
-    assert len(documents) == 4
+    assert len(documents) == 6
     for section in SECTIONS:
         address, _, anchor = section.url.partition("#")
         if address in RENDERED:
@@ -84,14 +84,14 @@ def test_everyday_questions_find_their_section(question: str, title: str) -> Non
     assert any(t.startswith(title) for t in found), found
 
 
-def test_the_results_in_the_guide_are_those_of_the_readme() -> None:
+def test_the_results_in_the_guide_are_those_measured() -> None:
     guide = next(s for s in INDEX.sections if s.title.startswith("How accurate it is"))
-    readme = (PROJECT_ROOT / "README.md").read_text("utf-8").split("## Results")[1]
+    results = (PROJECT_ROOT / "docs" / "results.md").read_text("utf-8")
     shares = re.findall(r"(\d+) of (\d+)[a-z ]* \((\d+)%\)", guide.text)
     assert len(shares) == guide.text.count("%") == 6
     assert all(round(100 * int(part) / int(of)) == int(share) for part, of, share in shares)
     stated = set(numbers_in(re.sub(r"\(\d+%\)", "", guide.text)))
-    assert {"429", "530", "20", "51"} <= stated <= set(numbers_in(readme.split("\n## ")[0]))
+    assert {"429", "530", "20", "51"} <= stated <= set(numbers_in(results))
 
 
 def test_a_question_that_fits_nothing_gets_the_introduction() -> None:

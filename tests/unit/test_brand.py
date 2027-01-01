@@ -16,6 +16,7 @@ from finsight.config import Settings
 from finsight.llm import FakeLLM
 from finsight.service import NoRetriever
 
+DOCS = Path(__file__).parents[2] / "docs"
 SITEMAP = "http://www.sitemaps.org/schemas/sitemap/0.9"
 PATHS = (
     "/",
@@ -185,6 +186,24 @@ def test_the_picture_of_the_readme_keeps_its_shape() -> None:
     assert tag and "width=" in tag[0] and "height=" not in tag[0]
     source = re.search(r'src="([^"]+)"', tag[0])
     assert source and (root / source[1]).read_bytes()[16:24] == struct.pack(">II", 2400, 680)
+
+
+@pytest.mark.parametrize(
+    "document", ["README.md", "CONTRIBUTING.md", *(f"docs/{d.name}" for d in DOCS.glob("*.md"))]
+)
+def test_the_links_between_the_documents_lead_somewhere(document: str) -> None:
+    def anchors(file: Path) -> set[str]:
+        titles = re.findall(r"^#+ (.+)$", file.read_text(encoding="utf-8"), re.MULTILINE)
+        return {re.sub(r"[^\w -]", "", t.lower()).replace(" ", "-") for t in titles}
+
+    page = DOCS.parent / document
+    for target in re.findall(r"\]\(([^)\s]+)\)", page.read_text(encoding="utf-8")):
+        if target.startswith(("http", "mailto")):
+            continue
+        name, _, anchor = target.partition("#")
+        file = page.parent / name if name else page
+        assert file.exists(), target
+        assert not anchor or anchor in anchors(file), target
 
 
 def test_the_pictures_are_what_their_names_say(site: TestClient) -> None:
