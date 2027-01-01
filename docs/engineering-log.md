@@ -52,7 +52,8 @@ typical waits, all renewed every 30 seconds. The response times come from the me
 without the model. The line on blocked answers is gone, because "Held back by a check" says the same for visitors; the two lines on calculations say
 that they include our own tests. After an outside review of the page the lines of the chart are called "external benchmark" and "our own development
 questions", the caption says that the last point is partly worked out from saved answers, and the share answered is also given without the questions
-outside the task of the app. Answers stored from before are left out of the share without the model, since the model may have made them. Not taken
+outside the task of the app. Answers stored from before are left out of the share without the model, since the model may have made them; so the page says "new
+answers" there, while the chart of the days counts them as answers without the model. Not taken
 over: "81% accuracy" as the first number of the page, because it holds only when the right page is given; with the search it is 39% of
 FinanceBench. The small tiles of "Your session" had a box around each line, from a style meant for another page; it is gone.
 **Limits.** The time of the search alone is no longer in the table, since the meter does not store it; `GET /stats` still gives it since the last

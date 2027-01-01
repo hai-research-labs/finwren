@@ -104,6 +104,7 @@ def test_the_page_starts_with_the_live_numbers(page: Page, site: Site) -> None:
     expect(page.locator("#n-today")).to_have_text("1 today (UTC)")
     expect(page.locator("#n-answered")).to_have_text("93%")
     expect(page.locator("#n-code")).to_have_text("77%")  # 10 of 13; asked before is left out
+    expect(page.locator(".tile", has=page.locator("#n-code"))).to_contain_text("new answers")
     expect(page.locator("#n-fast")).to_have_text("typically after 420 ms")
     expect(page.locator("#n-model")).to_have_text("21.4 s")
     # One box for each number, without boxes inside it.
