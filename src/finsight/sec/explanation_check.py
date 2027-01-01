@@ -12,15 +12,19 @@ question about a total of the whole company is compared, and of the answer only 
 whose subject is that item and nothing else: "Sales in Consumer fell 3.9%" is about a part and
 says so. Organic, adjusted and quarterly figures are left alone.
 
-Reasons cannot be compared with the SEC's data. `contradicts_itself` finds one kind of wrong
-reason: the same part named for the rise and for the fall. `gives_a_reason` tells an
+An answer that names only the causes has nothing to compare. `read_in_one_part` then compares the
+passages it cites: one that says "net sales decreased 2.0% to $17.8 billion" while the company
+filed $25.0 billion is about a part, and so are the causes beside that sentence.
+
+Reasons themselves cannot be compared with the SEC's data. `contradicts_itself` finds one kind
+of wrong reason: the same part named for the rise and for the fall. `gives_a_reason` tells an
 explanation from an answer that only repeats the figures.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from itertools import product
 from typing import Any, Literal
@@ -58,6 +62,19 @@ _ANOTHER_MEASURE = re.compile(
     r"|quarter\w*|months|half|pro forma|volume)\b",
     re.IGNORECASE,
 )
+# "Net sales increased 5% in Consumer", "increased $240 million for the F-35 program": the part
+# is named after the figure. Two years in a row stand for two figures ("for 2024 and 2025").
+_OF_A_PART = re.compile(
+    r"\b(?:in|for|at|on|within|across)\s+(?!(?:the\s+)?(?:(?:fiscal|full|same|prior|previous|current"
+    r"|last|year|years|period|amount|comparison|total|dollars)\b|an?\b.{0,20}\bbasis\b|[$\d]))"
+    r"|\b(?:19|20)\d{2},? and (?:19|20)\d{2}\b",
+    re.IGNORECASE,
+)
+# "Net sales and Organic Net Sales both decreased": the first of the two is the item.
+_AND_ORGANIC = re.compile(r"\s+and\s+(?:organic|comparable|adjusted)\b[\w\s]*$", re.IGNORECASE)
+_LIKE_FOR_LIKE = re.compile(r"\bcurrency[- ]neutral|\bconstant[- ]currenc", re.IGNORECASE)
+# "6.0% as compared to an increase of 4.3% in 2024": the change of the year before.
+_EARLIER_CHANGE = re.compile(r"\b(?:compared (?:to|with)|versus|from)\s+an?\s*$", re.IGNORECASE)
 _FIGURE = re.compile(
     r"(?P<before>\bfrom|\bto|\bby|\b(?:increase|decrease|rise|decline|growth) of"
     r"|\bcompared (?:to|with)|\bversus|\bor|\()?\s*"
@@ -110,6 +127,7 @@ class ExplanationCheck:
     key: str
     agreed: int  # statements that match the filed figures
     wrong: Said | None
+    figures: int = 0  # those of them that give a figure, and not only a rise or a fall
 
 
 def statements(answer: str, key: str, question: str, ticker: str, name: str) -> Iterator[Said]:
@@ -118,15 +136,18 @@ def statements(answer: str, key: str, question: str, ticker: str, name: str) -> 
     asked_years = years_in(question)
     for sentence in _SENTENCE.split(_CITATION.sub("", answer)):
         found = _STATEMENT.match(sentence.strip())
-        if found is None or item_said(found["subject"], ticker, {ticker: name}) != key:
+        if found is None:
+            continue
+        subject = _AND_ORGANIC.sub("", found["subject"])
+        if item_said(subject, ticker, {ticker: name}) != key:
             continue
         rest = _REASON_STARTS.split(found["rest"], maxsplit=1)[0]
-        if _ANOTHER_MEASURE.search(f"{found['subject']} {rest}"):
+        if _ANOTHER_MEASURE.search(f"{subject} {rest}") or _OF_A_PART.search(rest):
             continue
         if not percent and _TO_A_SHARE.search(rest):
             continue
         compared = {int(m["year"]) for m in _COMPARED.finditer(rest)}
-        years = years_in(f"{found['subject']} {_COMPARED.sub(' ', rest)}") or asked_years
+        years = years_in(f"{subject} {_COMPARED.sub(' ', rest)}") or asked_years
         if not years or len(compared) > 1 or key in _LEFT_OUT:
             continue
         year = max(years)
@@ -144,6 +165,8 @@ def _figures(rest: str, direction: int, year: int, before: int, percent: bool) -
     for place, m in enumerate(_FIGURE.finditer(rest)):
         between, end = rest[end : m.start()], m.end()
         unit, word = m["unit"].lower(), (m["before"] or "").lower()
+        if word.endswith(" of") and _EARLIER_CHANGE.search(between):
+            continue
         number = float(m["num"].replace(",", ""))
         digit = 0.5 * 10.0 ** -len(m["num"].partition(".")[2])
         written = m[0].removeprefix(m["before"] or "").strip(" (")
@@ -180,12 +203,27 @@ def _pairs(facts: Mapping[str, Any], key: str, year: int, before: int) -> list[t
     by_report: dict[tuple[str, str], dict[int, tuple[float, ...]]] = {}
     for r in totals.annual(facts, METRICS[key].tags, METRICS[key].kind):
         by_report.setdefault((r.filed, r.accession), {})[r.year] = r.accepted
-    return [
+    pairs = [
         pair
         for _, values in sorted(by_report.items())
         if year in values and before in values
         for pair in product(values[year], values[before])
     ]
+    if key == "net_income":
+        pairs += product(_with_other_owners(facts, year), _with_other_owners(facts, before))
+    return pairs
+
+
+def _with_other_owners(facts: Mapping[str, Any], year: int) -> tuple[float, ...]:
+    """Net income before the share of other owners of subsidiaries. Reports call both figures
+    net income: Boeing lost $4,935 million in 2022, and $5,053 million with that share."""
+    filed = totals.annual(facts, (("ProfitLoss",),), METRICS["net_income"].kind)
+    return tuple(dict.fromkeys(v for r in filed if r.year == year for v in r.accepted))
+
+
+def _filed(facts: Mapping[str, Any], key: str, year: int) -> tuple[float, ...]:
+    values = filed_values(dict(facts), key, year)
+    return values + (_with_other_owners(facts, year) if key == "net_income" else ())
 
 
 def _agrees(said: Said, pairs: list[tuple[float, float]], values: tuple[float, ...]) -> bool | None:
@@ -222,14 +260,56 @@ def check_explanation(
     key = item_explained(question, ticker, {ticker: name})
     if key is None:
         return None
-    agreed = 0
+    agreed = figures = 0
     for said in statements(answer, key, question, ticker, name):
         pairs = _pairs(facts, key, said.year, said.before)
-        result = _agrees(said, pairs, filed_values(dict(facts), key, said.of))
+        result = _agrees(said, pairs, _filed(facts, key, said.of))
         if result is False:
             return ExplanationCheck(key, agreed, said)
         agreed += result is True
-    return ExplanationCheck(key, agreed, None) if agreed else None
+        figures += result is True and said.kind != "direction"
+    return ExplanationCheck(key, agreed, None, figures) if agreed else None
+
+
+def read_in_one_part(
+    question: str,
+    passages: Iterable[tuple[str, int]],  # the text, and the fiscal year of its report
+    facts: Mapping[str, Any],
+    ticker: str,
+    name: str,
+) -> Said | None:
+    """What the cited passages say about the item when it is not true of the whole company, so
+    that they speak of one part. None when one of them gives a figure of the whole company, and
+    when they say nothing that can be compared."""
+    key = item_explained(question, ticker, {ticker: name})
+    if key is None:
+        return None
+    first = None
+    for text, year in passages:
+        results = [
+            (said, _agrees(said, _pairs(facts, key, said.year, said.before), values))
+            # A sentence without a year is about the year of the report or the one before.
+            for of in (year, year - 1)
+            for said in statements(text, key, f"in {of}", ticker, name)
+            if said.kind != "direction"
+            and not (said.kind == "percent" and _LIKE_FOR_LIKE.search(text))
+            for values in (_filed(facts, key, said.of),)
+        ]
+        if any(agrees for _, agrees in results):
+            return None
+        wrong = [said for said, agrees in results if agrees is False]
+        first = first or next(iter(wrong), None)
+    return first
+
+
+def explain_part(said: Said, key: str, facts: Mapping[str, Any], company: str) -> str:
+    """The message shown instead of reasons that were read in the section on one part."""
+    item = (METRICS[key] if key in METRICS else COMPUTED[key]).label
+    return (
+        f"I won't show this answer: the passage I read gives {said.written} for {item}, which is "
+        f"not the figure of the whole company, so its reasons are probably those of one part. "
+        f"{_filed_change(key, said, facts, company)}"
+    )
 
 
 def explain_check(check: ExplanationCheck, facts: Mapping[str, Any], company: str) -> str:

@@ -11,7 +11,9 @@ from finsight.sec.explanation_check import (
     check_explanation,
     contradicts_itself,
     explain_check,
+    explain_part,
     gives_a_reason,
+    read_in_one_part,
 )
 
 REVENUE, PROFIT, INCOME = "Revenues", "OperatingIncomeLoss", "NetIncomeLoss"
@@ -140,6 +142,73 @@ def test_what_is_not_about_the_company_is_left_alone(answer: str) -> None:
 def test_only_a_question_about_a_total_is_compared(question: str) -> None:
     answer = "Revenue fell 50% in 2022 [Source 1]."
     assert check_explanation(question, answer, filed(REVENUE, 62_286, 66_608), *BOEING) is None
+
+
+KRAFT = ("KHC", "Kraft Heinz Co")
+KRAFT_SALES = filed(REVENUE, 26_268, 24_977, last=2019)
+WHY_KRAFT = "Why did Kraft Heinz's net sales fall in 2019?"
+IN_US = (
+    "Net sales and Organic Net Sales both decreased 2.0% to $17.8 billion in 2019 compared to "
+    "$18.1 billion in 2018. This decrease was primarily due to unfavorable volume/mix (2.4 pp)."
+)
+IN_CANADA = "Net sales decreased 13.4% to $1.9 billion in 2019 compared to $2.2 billion in 2018."
+OF_ALL = "Net sales decreased 4.9% to $25.0 billion in 2019 compared to $26.3 billion in 2018."
+
+
+def test_reasons_read_in_the_section_on_one_part_are_noticed() -> None:
+    """The answer names only causes, so only the passage can show whose they are."""
+    said = read_in_one_part(WHY_KRAFT, [(IN_US, 2019), (IN_CANADA, 2019)], KRAFT_SALES, *KRAFT)
+    assert said is not None and said.written == "2.0%"
+    message = explain_part(said, "revenue", KRAFT_SALES, KRAFT[1])
+    assert "gives 2.0% for total revenue" in message and "(-4.9%)" in message
+    assert "$24,977 million to the SEC for fiscal 2019" in message
+
+
+@pytest.mark.parametrize(
+    "passages",
+    [
+        [],
+        [(OF_ALL, 2019)],
+        [(IN_US, 2019), (OF_ALL, 2019)],  # one of them is about the company
+        [(f"{OF_ALL} {IN_CANADA}", 2019)],
+        [("Net sales decreased 4.9%. The report does not repeat the year here.", 2020)],
+        [("Net sales decreased in 2019 due to lower volume.", 2019)],  # no figure
+        [("Net sales decreased 2.0% in Canada in 2019.", 2019)],  # it says so itself
+        [("On a currency-neutral basis, sales were flat. Net sales fell 1.2% in 2019.", 2019)],
+        [("Organic Net Sales decreased 1.9% to $1.7 billion in 2019.", 2019)],
+        [("Net sales | $ | 1,882 | $ | 2,173 | (13.4 | )%", 2019)],
+    ],
+)
+def test_a_passage_on_the_company_or_without_a_figure_is_no_part(
+    passages: list[tuple[str, int]],
+) -> None:
+    assert read_in_one_part(WHY_KRAFT, passages, KRAFT_SALES, *KRAFT) is None
+
+
+def test_only_a_total_of_the_company_can_be_read_in_one_part() -> None:
+    question = "Why did Kraft Heinz's net sales in Canada fall in 2019?"
+    assert read_in_one_part(question, [(IN_CANADA, 2019)], KRAFT_SALES, *KRAFT) is None
+    assert read_in_one_part(WHY_KRAFT, [(IN_US, 2019)], {}, *KRAFT) is None  # nothing filed
+
+
+def test_a_net_loss_with_the_share_of_other_owners_is_right() -> None:
+    """Boeing's report says $5.1 billion in its text and files $4,935 million beside it."""
+    facts = filed("NetIncomeLoss", -4_202, -4_935)
+    answer = "Net loss for 2022 was $5.1 billion compared with net loss of $4.3 billion in 2021."
+    question = "Why did Boeing lose money in 2022?"
+    check = check_explanation(question, answer, facts, *BOEING)
+    assert check is not None and check.wrong is not None
+    facts["facts"]["us-gaap"] |= filed("ProfitLoss", -4_290, -5_053)["facts"]["us-gaap"]
+    check = check_explanation(question, answer, facts, *BOEING)
+    assert check is not None and check.wrong is None
+
+
+def test_the_growth_of_the_year_before_is_not_taken_for_this_years() -> None:
+    answer = "Worldwide sales increased 1.3% to $94.9 billion as compared to an increase of 13.6%."
+    facts = filed(REVENUE, 93_775, 94_943)
+    question = "Why did Johnson & Johnson's sales change in 2022?"
+    check = check_explanation(question, answer, facts, "JNJ", "JOHNSON & JOHNSON")
+    assert check is not None and check.wrong is None
 
 
 def test_a_loss_is_compared_by_its_size() -> None:

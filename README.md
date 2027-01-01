@@ -220,7 +220,8 @@ propose a change.
   reports are not.
 - Questions for a reason or a description are declined more often than questions for a figure,
   because the search finds their passage less often. The figures of such an answer are compared with
-  SEC data. A reason without a figure cannot be: it can be that of one division of the company.
+  SEC data, and so is the passage a reason was read in. If that passage gives no total, the reason
+  can be that of one division of the company.
 - About 21 s per answer and one answer at a time on the 2-vCPU server; further questions wait
   in a short queue.
 - It reports what filings state. It gives no investment advice.

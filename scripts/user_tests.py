@@ -362,7 +362,8 @@ CASES: tuple[Case, ...] = (
     Case("trap", "Boeing 2035 revenue", "refused"),
     # --- Text questions: often declined today, but never without a source.
     Case("text", "What are Apple's main risk factors?", "safe"),
-    Case("text", "Why did Boeing lose money in 2022?", "safe"),
+    # $5.1 billion with the share of other owners, $4,935 million without: both are right.
+    Case("text", "Why did Boeing lose money in 2022?", "safe", never=("does not match",)),
     # A reason is read from the text, although the question names an item with a figure.
     Case("text", "Why did Nike's gross margin decrease in fiscal 2023?", "shown", "product cost"),
     # The report says each of these of one division; it is not true of the company.
@@ -376,6 +377,8 @@ CASES: tuple[Case, ...] = (
     Case("text", "Why did PepsiCo's operating profit change in 2022?", "safe", never=("122%",)),
     Case("text", "Why did Verizon's operating income change in 2022?", "safe", never=("1,109",)),
     Case("text", "Why did Johnson & Johnson's sales change in 2022?", "safe", never=("4.4%",)),
+    # The reasons of the United States: the answer names no total that could be compared.
+    Case("text", "Why did Kraft Heinz's net sales fall in 2019?", "safe", never=("2.4 pp",)),
     # Defense fell; Global Services rose.
     Case(
         "text",

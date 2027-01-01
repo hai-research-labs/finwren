@@ -9,6 +9,18 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · The reasons of one division were given for the whole company
+
+**Found by.** The audit of pull request 178 (issue #180), and a user test that passed although it should not have.
+**Symptom.** "Why did Kraft Heinz's net sales fall in 2019?" was answered with "unfavorable volume/mix (2.4 pp), partially offset by higher pricing (0.4 pp)". Those are the reasons of the United States segment. For the company, the report names currency and the sale of businesses first. The opposite fault: "Why did Boeing lose money in 2022?" was held back although the answer was right.
+**Cause.** The answer names no total, so nothing in it could be compared with SEC data. Its passage does: "Net sales decreased 2.0% to $17.8 billion", while the company filed $25.0 billion. Boeing reports a net loss of $5.1 billion with the share of other owners of its subsidiaries and $4,935 million without it. Only the second was known to the check.
+**Change.**
+- `read_in_one_part` in `sec/explanation_check.py` compares the totals in the cited passages with SEC data when the answer itself gives no figure of the company. "Sales fell" is not enough, because it is true of most divisions too. If no cited passage has a figure of the company and one has another figure, the answer is not shown, and the filed figures of both years are given instead.
+- Net income with the share of other owners (`ProfitLoss`) is accepted beside the one without it.
+**Measured.** In 158 statements that the 42 development reports make about the whole company, none was taken for a division. Of 284 saved answers to the questions of `docs/explanation-questions.tsv`, none more is stopped. Of 15 answers saved from staging, only the one on Kraft Heinz is.
+**Limits.** A passage that gives no total for its division cannot be recognized. The search still finds the sections of the divisions first, so such questions are declined more often, not answered better.
+**Tests.** `test_reasons_read_in_the_section_on_one_part_are_noticed`, `test_a_passage_on_the_company_or_without_a_figure_is_no_part`, `test_a_net_loss_with_the_share_of_other_owners_is_right`, `test_the_growth_of_the_year_before_is_not_taken_for_this_years`, `test_the_reasons_of_one_division_are_not_given_for_the_company`, and two questions in `scripts/user_tests.py`.
+
 ## 2027-01-01 · "Growth since 2018" gave the growth up to 2018
 
 **Found by.** The audit of pull request 179, with its own wordings.

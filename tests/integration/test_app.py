@@ -694,6 +694,25 @@ def test_an_explanation_about_one_division_is_not_shown_for_the_company(start: S
     assert "not the reason for it" in ask(client, f"{why} Tell me.")["answer"]
 
 
+def test_the_reasons_of_one_division_are_not_given_for_the_company(
+    start: Start, sec: SecSite
+) -> None:
+    """Issue #180: the answer names no total, so only the cited passage shows whose reasons."""
+
+    def model(messages: Sequence[Message]) -> str:
+        prompt = messages[-1]["content"]
+        number = re.findall(r"\[Source (\d+)\]", prompt[: prompt.index("smaller models")])[-1]
+        return f"Higher deliveries of the smaller models raised revenue [Source {number}]."
+
+    client, why = start(model), "Why did Boeing's revenue change in 2021?"
+    for result in (ask(client, why), by_mcp(client, "ask_10k", question=why)):
+        assert result["refused"] and result["reason"] == "xbrl_mismatch"
+        assert "gives $19,493 million for total revenue" in result["answer"]
+        assert "$62,286 million" in result["answer"] and "smaller" not in result["answer"]
+    sec.down = True
+    assert "smaller models" in ask(start(model), why)["answer"]  # nothing to compare with
+
+
 def test_an_explanation_is_shown_without_the_comparison_when_the_sec_is_down(
     start: Start, sec: SecSite
 ) -> None:
