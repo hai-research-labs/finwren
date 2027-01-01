@@ -405,13 +405,16 @@ CONTROLS = (
 )
 PAGES = (
     "/",
-    "/architecture",
-    "/architecture/help",
-    "/development",
+    "/design",
+    "/design/how-it-works",
+    "/design/parts",
+    "/design/help",
+    "/design/decisions",
+    "/design/development",
     "/integrations",
     "/performance",
-    "/connect",
 )
+OLD_PAGES = ("/connect", "/architecture", "/development")  # lead to the page that replaced them
 
 
 def certificates() -> ssl.SSLContext:
@@ -573,13 +576,13 @@ def help_problem(site: Site) -> str:
 def check_site(site: Site) -> list[tuple[str, str]]:
     """The parts around the questions. Returns (what was checked, what is wrong)."""
     found: list[tuple[str, str]] = []
-    for path in PAGES:
+    for path in (*PAGES, *OLD_PAGES):
         status, text = site.call(path)
         wrong = "" if status == 200 and "</html>" in text and "{{" not in text else f"HTTP {status}"
         found.append((f"page {path}", wrong))
 
     listed = re.findall(r"<loc>https?://[^/<]+([^<]*)</loc>", site.call("/sitemap.xml")[1])
-    wrong = "" if set(listed) == set(PAGES) - {"/connect"} else f"the list has {listed}"
+    wrong = "" if set(listed) == set(PAGES) else f"the list has {listed}"
     for path in listed:
         named = re.findall(r'rel="canonical" href="https?://[^/"]+([^"]*)"', site.call(path)[1])
         wrong = wrong or ("" if named == [path] else f"{path} names {named}")

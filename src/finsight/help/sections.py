@@ -25,7 +25,7 @@ MAX_CHARS = 1_600  # a longer section is cut between its lines
 @dataclass(frozen=True)
 class Section:
     title: str
-    page: str  # "Architecture", "Engineering log"
+    page: str  # "How it works", "Engineering log"
     url: str
     text: str
     guide: bool = False

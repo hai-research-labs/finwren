@@ -16,7 +16,9 @@ SECTIONS = [
     Section("What it costs", "Guide", "/", "It is free to use. There is no account.", guide=True),
     Section("Speed", "Performance", "/performance", "An answer takes about 21 seconds."),
     Section("Speed", "Performance", "/performance", "Reading takes 18 of the 21 seconds."),
-    Section("Connect", "Integrations", "/integrations", "Paste https://site.test/mcp in Claude."),
+    Section(
+        "Connect", "MCP Integration", "/integrations", "Paste https://site.test/mcp in Claude."
+    ),
     Section("Asking", "Guide", "/ask", "Ask for the revenue of a company.", guide=True),
 ]
 
@@ -312,9 +314,9 @@ def test_a_follow_up_in_many_words_keeps_the_sections_of_the_question_before() -
     llm = Recorder("Paste it [1].")
     question = "can you summarize that for my understanding"
     bot(llm).reply(question)
-    assert "Integrations: Connect" not in llm.prompt
+    assert "MCP Integration: Connect" not in llm.prompt
     bot(llm).reply(question, ["How do I connect Claude?"], "Paste the address [1].")
-    assert "Integrations: Connect" in llm.prompt
+    assert "MCP Integration: Connect" in llm.prompt
 
 
 def test_the_visitor_reads_of_pages_and_not_of_sections() -> None:

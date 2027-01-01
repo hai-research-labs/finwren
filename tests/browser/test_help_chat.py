@@ -30,7 +30,7 @@ def open_help(page: Page) -> None:
           return getComputedStyle(button).visibility === "visible";
         }"""
     )
-    page.get_by_role("button", name="Wren Bot: help").click()
+    page.get_by_role("button", name="Wren Help: help").click()
 
 
 def phone(page: Page) -> bool:
@@ -83,7 +83,7 @@ def test_a_written_answer_links_each_citation(page: Page) -> None:
     }
 
 
-@pytest.mark.parametrize("path", ["/", "/architecture"])
+@pytest.mark.parametrize("path", ["/", "/design/parts"])
 def test_a_company_question_is_handed_to_the_main_chat(page: Page, path: str) -> None:
     page.goto(path)
     open_help(page)
@@ -154,7 +154,7 @@ def test_the_help_chat_works_with_the_keyboard_and_without_storage(page: Page) -
         "Object.defineProperty(window, 'sessionStorage', { get() { throw new Error('off'); } })"
     )
     page.goto("/")
-    page.get_by_role("button", name="Wren Bot: help").focus()
+    page.get_by_role("button", name="Wren Help: help").focus()
     page.keyboard.press("Enter")
     field = page.locator(".help-form input")
     if phone(page):  # the field would open the keyboard of the phone
@@ -167,7 +167,7 @@ def test_the_help_chat_works_with_the_keyboard_and_without_storage(page: Page) -
     expect(page.locator("#log .a")).to_contain_text("383,285")
     open_help(page)
     page.keyboard.press("Escape")
-    expect(page.get_by_role("button", name="Wren Bot: help")).to_be_focused()
+    expect(page.get_by_role("button", name="Wren Help: help")).to_be_focused()
 
 
 def test_the_help_chat_covers_no_control_of_the_main_chat(page: Page) -> None:
@@ -315,7 +315,7 @@ def test_a_follow_up_goes_to_the_main_chat_as_a_complete_question(page: Page) ->
 
 def test_the_button_is_the_bird_without_a_box(page: Page) -> None:
     button = page.locator(".help-open")
-    expect(button).to_have_text("Wren Bot")
+    expect(button).to_have_text("Wren Help")
     for theme, file in (("light", "bird.svg"), ("dark", "bird-dark.svg")):
         page.locator("#theme").select_option(theme)
         shown = button.locator("img:visible")

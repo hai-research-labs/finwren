@@ -7,10 +7,10 @@ the filing and every calculation recomputed. A small language model, fine-tuned 
 reads passages found in the filings; deterministic checks decide whether its answer is shown.
 It runs on a 2-core CPU server without a GPU.
 
-- **Live:** <https://finwren.yogasuhas.com> (chat page; Architecture, Development and
+- **Live:** <https://finwren.yogasuhas.com> (chat page; the Design and
   Performance pages describe the system and its measurements)
 - **For AI assistants:** a public MCP server at `https://finwren.yogasuhas.com/mcp`
-  ([Integrations](https://finwren.yogasuhas.com/integrations))
+  ([MCP Integration](https://finwren.yogasuhas.com/integrations))
 
 ## What it does
 
@@ -61,6 +61,8 @@ All test companies are absent from the training data.
 | 87 facts, each asked in six wordings, end to end: correct of 522 | **364** (326 before the latest search change) |
 | FinanceBench, 51 number questions, end to end with search: correct | **20** (19 before the search by row names, 21 with the library before 2026-12-29, 24 before the latest search change, 18 with the first search design; 33 with the right page given) |
 | Same: answers shown after every check that are correct | **20 of 27** (74%), with 24 of the 51 questions declined or withheld; 11 of the 27 are labelled SEC verified |
+| FinanceBench as the site answers, with standard figures and ratios from SEC data, each answer graded by reading (code of 0.8.0) | **46 of 51** number questions, **61 of 112** on annual reports (3 wrong, 8 partly right, 40 not answered), 62 of all 150; many rules were written after these questions had been read |
+| 24 new questions for a reason or a description, right passage given: complete answers | **17**; 7 with the instructions before 0.8.0 |
 | FinanceBench, 61 descriptive questions: answers shown / supported by the passages (local judge) | **15** now; judged with the library before 2026-12-29: 20 / 0.71, agreement with the reference answer 0.18 |
 | Time per answer on the 2-vCPU server | about 21 s |
 
@@ -144,7 +146,7 @@ claude mcp add --transport http finwren https://finwren.yogasuhas.com/mcp
 ```
 
 The tools are `ask_10k`, `search_filings` and `list_library`. Other clients and a local (stdio)
-setup are on the [Integrations](https://finwren.yogasuhas.com/integrations) page.
+setup are on the [MCP Integration](https://finwren.yogasuhas.com/integrations) page.
 
 ## Reproduce the measurements
 
@@ -210,8 +212,8 @@ image and the published model and index keep that name.
 
 - Only US companies' annual reports (10-K) are covered. Quarterly (10-Q) and current (8-K)
   reports are not.
-- Questions about text, such as risks or strategy, are often declined (46 of 61 in the
-  FinanceBench test): the fine-tune was trained on questions about numbers.
+- Questions for a reason or a description are declined more often than questions for a figure,
+  because the search finds their passage less often.
 - About 21 s per answer and one answer at a time on the 2-vCPU server; further questions wait
   in a short queue.
 - It reports what filings state. It gives no investment advice.

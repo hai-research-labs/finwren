@@ -65,9 +65,12 @@ def test_index_serves_chat_page_with_security_headers(client: TestClient) -> Non
 
 def test_info_pages_and_stylesheet_are_served(client: TestClient) -> None:
     for path in (
-        "/architecture",
-        "/architecture/help",
-        "/development",
+        "/design",
+        "/design/how-it-works",
+        "/design/parts",
+        "/design/help",
+        "/design/decisions",
+        "/design/development",
         "/integrations",
         "/performance",
     ):
@@ -75,8 +78,11 @@ def test_info_pages_and_stylesheet_are_served(client: TestClient) -> None:
         assert r.status_code == 200
         assert 'href="/site.css"' in r.text
     for old, new in [
-        ("/how-it-works", "/architecture"),
-        ("/story", "/development"),
+        ("/how-it-works", "/design/how-it-works"),
+        ("/architecture", "/design"),
+        ("/architecture/help", "/design/help"),
+        ("/development", "/design/development"),
+        ("/story", "/design/development"),
         ("/connect", "/integrations"),
         ("/use-from-claude", "/integrations"),
         ("/status", "/performance"),

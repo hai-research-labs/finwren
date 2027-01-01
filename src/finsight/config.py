@@ -128,10 +128,12 @@ class Settings(BaseSettings):
     # All-time question counts for the Performance page ("All visitors"), kept on
     # a volume so they survive releases. Empty: counted since start only.
     metrics_file: Path | None = None
+    # The name of the chat page in the menu.
+    assistant_name: str = "Wren Assistant"
     # ---- help chat (finsight.help) ---------------------------------------------
     # Questions about the product itself, answered from our own pages by a large model. Without
     # a key it shows the matching sections of the pages instead.
-    help_name: str = "Wren Bot"
+    help_name: str = "Wren Help"
     # Where README.md and docs/ are; the pages of the site are part of the package.
     help_dir: Path = PROJECT_ROOT
     openrouter_url: str = "https://openrouter.ai/api/v1"

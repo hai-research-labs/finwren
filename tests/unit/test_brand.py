@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from finsight import __version__, brand
 from finsight.api import create_app
-from finsight.brand import logo, manifest, pictures, product_id, render, robots, sitemap
+from finsight.brand import header, logo, manifest, pictures, product_id, render, robots, sitemap
 from finsight.config import Settings
 from finsight.llm import FakeLLM
 from finsight.service import NoRetriever
@@ -19,9 +19,12 @@ from finsight.service import NoRetriever
 SITEMAP = "http://www.sitemaps.org/schemas/sitemap/0.9"
 PATHS = (
     "/",
-    "/architecture",
-    "/architecture/help",
-    "/development",
+    "/design",
+    "/design/how-it-works",
+    "/design/parts",
+    "/design/help",
+    "/design/decisions",
+    "/design/development",
     "/integrations",
     "/performance",
 )
@@ -48,6 +51,36 @@ def test_one_setting_renames_every_page() -> None:
         assert "--transport http other-name https://other.example/mcp" in setup
         assert client.get("/openapi.json").json()["info"]["title"] == "Other Name"
         assert client.get("/site.webmanifest").json()["name"] == "Other Name"
+
+
+def test_every_page_has_the_same_menu_and_marks_its_own_entry(site: TestClient) -> None:
+    menus = []
+    for path in PATHS:
+        menu = site.get(path).text.split("<nav>")[1].split("</nav>")[0]
+        assert menu.count("aria-current") == 1, path
+        menus.append(re.sub(r' aria-current="\w+"', "", menu))
+    assert len(set(menus)) == 1
+    assert "Wren Assistant" in menus[0]
+    assert 'href="/performance" aria-current="true"' in header("/performance/one")
+    assert "aria-current" not in header("/performances")  # another address, not one below it
+
+
+def test_an_anchor_names_one_place_among_the_pages_of_design(site: TestClient) -> None:
+    """Old links are led by it (brand.old_anchors), so it must not stand on two pages."""
+    found: list[str] = []
+    for path in PATHS:
+        if path.startswith("/design/"):
+            found += re.findall(r'<(?:h\d|dt|div)\b[^>]* id="([^"]+)"', site.get(path).text)
+    assert len(found) == len(set(found)) > 25
+    # Every part that the pages Architecture and Development had before 2027.
+    before = "terms system flow routing model search checks operations releases monitoring results"
+    before += " studies why-e2b limits brief why process timeline experiments case-study tools next"
+    assert set(before.split()) <= set(found)
+
+
+def test_the_name_of_the_chat_page_is_a_setting() -> None:
+    settings = Settings(backend="fake", assistant_name="Ask <us>")
+    assert ">Ask &lt;us&gt;</a>" in render("{{header}}", settings)
 
 
 def test_no_page_writes_the_name_or_address_itself() -> None:
@@ -141,7 +174,7 @@ def test_a_new_address_of_the_site_is_one_setting() -> None:
     assert "Sitemap: https://new.example/" in robots(settings)
     ElementTree.fromstring(sitemap(settings))  # "&" does not break the file
     moved = Settings(backend="fake", site_url="https://new.example/")
-    assert "<loc>https://new.example/development</loc>" in sitemap(moved)
+    assert "<loc>https://new.example/design/development</loc>" in sitemap(moved)
     assert 'rel="canonical" href="https://new.example/"' in render("{{head}}", moved)
 
 

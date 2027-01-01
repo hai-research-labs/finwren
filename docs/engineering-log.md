@@ -9,6 +9,19 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · One Design page in place of Architecture and Development
+
+**Found by.** The owner, reading the site: the two pages had grown with each release to about 15 and 12 screens, and a new reader met the whole system at once.
+**Change.** The page Design follows one question in five steps, for a figure and for a reason. Everything else moved to five pages below it: how it works, the parts, the help chat, decisions and experiments, development and releases.
+No section was dropped. The results of each release stand only on Performance. The menu now reads Wren Assistant, MCP Integration, Design, Performance, and the help chat is called Wren Help.
+**Also changed.**
+- The menu was repeated in six files; `brand.header` writes it once. The styles that the two pages had each for themselves are in `design.css`.
+- Old addresses lead to the new ones. A server does not see what follows the "#" in an address, so a small script (`brand.old_anchors`) leads `/architecture#model` to the page that has this part now. Its list is read from the pages when the app starts.
+- On a phone the last entry of the menu was cut off. The whole menu is now in view from 320 pixels on.
+**Found on the way.** The second example was to be a question about Union Pacific. Its report is not in the library of the site, so a visitor who tried it would have been asked to add the company. It is now Nike's gross margin, asked with "why".
+**Tests.** `test_an_old_link_leads_to_the_part_it_meant`, `test_an_anchor_names_one_place_among_the_pages_of_design` (it also lists every section of before), `test_the_path_of_a_question_changes_with_the_question`,
+`test_the_pages_of_design_lead_to_each_other`, `test_the_whole_menu_is_in_view_on_a_phone`, `test_the_shares_of_the_150_questions_add_up`.
+
 ## 2027-01-01 · All 150 FinanceBench questions, graded by reading
 
 **Question.** Published scores use all 150 public questions and grade the meaning of an answer. Ours used the 51 questions on annual reports with a number as the answer and compared digits.
