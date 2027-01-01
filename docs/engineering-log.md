@@ -18,6 +18,17 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 year ("since at least 2018"), there is no verdict instead of a guess. "Since 2019 and 2020" gets none either.
 **Tests.** `test_every_way_to_write_the_year_is_read_alike` asks 29 words before the year in 7 spellings each, which would have shown the fault.
 
+## 2027-01-01 · A percentage made from billions and millions (issue #173)
+
+**Found by.** The user test on staging, once: "JPMorgan average deposits 2025" showed $1,040.8 million / $2,506,565 million = 0.0%. The model answers the same
+question differently from time to time and mostly declines it.
+**Cause.** The report gives the first amount in billions. The model wrote "million" beside it, and the calculator trusts a written unit. Its own result, 41.5%, was right for the amounts it
+had read, and was "corrected" to 0.0%.
+**Change.** When the model's ratio and the recomputed one are 1,000 or 1,000,000 times apart, one input is in another unit than it says, and the answer is held back.
+Not for an amount of money, which may be written in another unit than its inputs.
+**Limits.** Not caught when the model makes the same mistake in its own result. That a percentage was given where an amount was asked for is not checked.
+**Tests.** `test_a_ratio_a_thousand_times_off_has_mixed_units`, `test_an_answer_that_fails_a_check_is_withheld` and the question as a visitor.
+
 ## 2027-01-01 · Wrong yes/no answers for "since 2018" and "less profitable"
 
 **Found by.** The audit of the yes/no questions on staging, before their release. "Has Boeing's revenue grown since 2018?" got "Yes", with the figures of

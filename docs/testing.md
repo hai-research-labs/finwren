@@ -130,6 +130,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #139 | Free cash flow could differ from the company's own figure without saying so | `test_the_companys_own_free_cash_flow_stands_beside_the_calculation` `test_the_companys_own_free_cash_flow_is_shown_with_its_passage` |
 | #167 | A payment of a later year was shown as the lease liability | `test_a_payment_of_a_later_year_is_not_the_figure_of_the_year` `test_a_payment_of_a_later_year_is_not_shown_as_the_debt_of_the_year` |
 | #168 | Net sales were answered with the total that includes membership fees | `test_net_sales_beside_a_larger_total` `test_net_sales_are_not_the_total_with_membership_fees` |
+| #173 | A percentage made from amounts in different units could be shown | `test_a_ratio_a_thousand_times_off_has_mixed_units` `test_an_answer_that_fails_a_check_is_withheld` |
 
 ## Not tested automatically
 

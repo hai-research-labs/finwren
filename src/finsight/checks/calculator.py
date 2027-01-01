@@ -331,6 +331,17 @@ class Checked:
     ungrounded: tuple[Operand, ...]
 
 
+def _thousands_apart(answer: str, value: float) -> bool:
+    """The model's own ratio is 1,000 or a million times the recomputed one, or the other way
+    round. It then knew that one amount is in billions, but wrote it down as millions. Not for
+    an answer in money, which may be written in another unit than its inputs."""
+    number = _NUMBER_RE.search(answer)
+    if number is None or "$" in answer or written_unit(answer) or not value:
+        return False
+    times = abs(parse_number(answer) / value)
+    return any(math.isclose(times, t, rel_tol=0.02) for t in (1e3, 1e6, 1e-3, 1e-6))
+
+
 def check(answer: str, sources: Sequence[str]) -> Checked | None:
     """Parse, ground and recompute. None for answers without a formula."""
     calc = parse(answer)
@@ -338,6 +349,8 @@ def check(answer: str, sources: Sequence[str]) -> Checked | None:
         return None
     calc = _as_percent(calc)
     value = evaluate(calc.formula, _values(calc))
+    if _thousands_apart(calc.model_answer or "", value):
+        raise CalculationError("an input is in another unit than it says")
     shown = format_result(calc, value)
     model_number = _NUMBER_RE.search(calc.model_answer or "")
     model_right = model_number is not None and _digits(model_number.group(0)) == _digits(shown)
