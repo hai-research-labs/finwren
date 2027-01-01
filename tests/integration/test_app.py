@@ -426,6 +426,25 @@ def test_a_conversation(start: Start) -> None:
     assert "in fiscal 2022 and 2023" in fifth["verdict"]
 
 
+def test_since_a_year_gives_every_year_up_to_the_last(start: Start) -> None:
+    client = start()
+    years = [p["fiscal_year"] for p in ask(client, "Apple revenue since 2021")["series"]["points"]]
+    assert years[0] == 2021 and years[-1] >= 2023 and len(years) == years[-1] - 2020
+    grown = ask(client, "Has Apple's revenue grown since 2021?")
+    assert grown["verdict"]
+    for question in ("what about net income?", "What was net income instead?"):
+        reply = ask(client, question, previous=grown["carried"])
+        assert "net income for Apple Inc. since 2021" in reply["interpreted"]
+        assert [p["fiscal_year"] for p in reply["series"]["points"]] == years
+    margin = ask(client, "net margin?", previous="Apple revenue since 2021")
+    assert str(years[-1]) in margin["answer"] and "2021" in margin["answer"]
+
+
+def test_since_a_year_without_the_sec_is_read_from_the_report(start: Start, sec: SecSite) -> None:
+    sec.down = True
+    assert ask(start(), "Apple revenue since 2021")["answer"]
+
+
 def test_growth_after_several_years_is_that_of_the_last_one(start: Start) -> None:
     client = start()
     first = ask(client, "Apple revenue from 2021 to 2023")

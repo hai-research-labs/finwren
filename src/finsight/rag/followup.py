@@ -21,7 +21,7 @@ from finsight.rag.retriever import detect_tickers, mention
 from finsight.sec.asked import WITHOUT_MEANING, asked_item, asks_nothing, words_left
 from finsight.sec.formulas import read
 from finsight.sec.judgments import judge
-from finsight.sec.years import listed, several_years, years_in
+from finsight.sec.years import listed, several_years, since, years_in
 
 _ONE = r"(?:fiscal\s+)?(?:years?\s+)?(?:FY\s?)?(?:(?:19|20)\d{2}|(?<=FY)\d{2}|(?<=FY )\d{2})\b"
 _PERIOD = re.compile(
@@ -102,11 +102,16 @@ _REMARK_TEXT = """
     net before after earlier
 """
 _REMARK = (ORDINARY_WORDS - _IN_NAMES) | WITHOUT_MEANING | _ABBREVIATED | set(_REMARK_TEXT.split())
+# "instead" says that the item is exchanged, and "please" nothing: no part of a question.
+_BESIDE = re.compile(
+    r"(?:[\s,]*\b(?:instead(?: of (?:that|this|it|the \w+|\w+))?|rather|please|pls|plz|again"
+    r"|too|as well)\b)+(?=\W*$)",
+    re.IGNORECASE,
+)
 _IT = re.compile(
     r"^((?:(?:and|so|ok|okay),? )?(?:is|was|did|does|has)) (?:it|this|that)\b(?! gr[eo]w)",
     re.IGNORECASE,
 )
-_ANY_YEAR = 2020  # for a question without a year: only whether it is understood matters
 _OWN = re.compile(r"\b(?:its|their|the company's)\b", re.IGNORECASE)
 
 
@@ -126,9 +131,13 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
     )
     if not named and (item := _judged_item(previous, ticker, known)):
         asked = _IT.sub(lambda m: f"{m[1]} {known[ticker]}'s {item}", question)
-        if asked != question and judge(asked, ticker, known, _ANY_YEAR):  # "is it improving?"
+        if asked != question and judge(
+            asked, ticker, known, _a_last_year(asked)
+        ):  # "is it improving?"
             years = period_of(asked) or period_of(previous)
             return _join(_PERIOD.sub("", asked), years, "?") if years else None
+    if (shorter := _BESIDE.sub("", question)).strip(" ?.!,"):
+        question = shorter
     question = _DID_IT_GROW.sub("growth", question)
     # After several years, "growth from the previous year" is that of the last one. Not
     # "growth in the previous year", which can be any of them.
@@ -150,6 +159,7 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
         elif basis["word"].lower() != "from":
             return None  # "net income over 2024" asks for a change, not for one year
     period, old_period = period_of(question), period_of(previous)
+    open_since = since(previous)
     if period is None or old_period is None:
         return None  # not clear which years are meant
     if _may_name_ticker(question, named):
@@ -170,11 +180,14 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
         return None  # complete
     # Only a question that is understood completely says for certain which company and years
     # were meant: "Adobe revenue in Q3 2025" and "Target and Adobe revenue 2025" are not.
-    old_item = asked_item(_PERIOD.sub("", previous), before[0], known)
+    plain_before = (
+        re.sub(r"\bsince\b", "in", previous, flags=re.IGNORECASE) if open_since else previous
+    )
+    old_item = asked_item(_PERIOD.sub("", plain_before), before[0], known)
     if not (
         old_item
         or read(previous, before[0], known)
-        or judge(previous, before[0], known, _ANY_YEAR)
+        or judge(previous, before[0], known, _a_last_year(previous))
         or asks_nothing(previous, before[0], known)
         or (_finance_only(previous, before[0], known) and not _OTHER_PERIOD.search(previous))
     ):
@@ -188,7 +201,7 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
             if period:  # "net income 2024" -> "net income for Adobe Inc. in fiscal 2024"
                 body = _PERIOD.sub("", body)
     if not period and (same or lead):
-        period = old_period
+        period = f" since {open_since}" if open_since else old_period
     elif named:
         return None  # another company and no year: a question of its own
     body = _PERIOD.sub("", body)
@@ -207,9 +220,15 @@ def complete(question: str, previous: str, companies: Mapping[str, str]) -> str 
     return done if plain and not _OTHER_PERIOD.search(question) else None
 
 
+def _a_last_year(question: str) -> int:
+    """A last year filed for a question that is read here and not answered: "since 2018" needs a
+    year after it."""
+    return max(years_in(question), default=2020) + 1
+
+
 def _judged_item(previous: str, ticker: str, companies: Mapping[str, str]) -> str | None:
     """What "it" is in "is it improving?" after a question about one standard item."""
-    if found := judge(previous, ticker, companies, _ANY_YEAR):
+    if found := judge(previous, ticker, companies, _a_last_year(previous)):
         return found.label if found.kind != "largest" else None
     if asked := asked_item(_PERIOD.sub("", previous), ticker, companies):
         return asked.label

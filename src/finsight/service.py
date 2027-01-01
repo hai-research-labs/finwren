@@ -930,10 +930,13 @@ class AnswerService:
         assert self.series is not None
         ticker = req.filters.ticker if req.filters else None
         year = req.filters.year if req.filters else None
-        table = self.series.match(req.question) or self.series.match_year(
-            req.question, ticker, year
-        )
-        formula = None if table else self.series.match_formula(req.question, ticker)
+        try:
+            question = self.series.up_to_last_filed(req.question, ticker)
+        except Exception as e:  # SEC unreachable: the report is read instead
+            log.warning("the last year filed is not known: %s", e)
+            return None
+        table = self.series.match(question) or self.series.match_year(question, ticker, year)
+        formula = None if table else self.series.match_formula(question, ticker)
         query = table or formula
         if query is None:
             return None

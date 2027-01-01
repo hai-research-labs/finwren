@@ -35,7 +35,7 @@ from finsight.sec.fiscal import year_end_note
 from finsight.sec.formulas import Query, read
 from finsight.sec.judgments import Judgment, judge, starts_at
 from finsight.sec.ratios import Result, calculate, filing_url
-from finsight.sec.years import listed, several_years, years_in
+from finsight.sec.years import listed, several_years, since, up_to, years_in
 
 log = logging.getLogger(__name__)
 
@@ -193,6 +193,16 @@ class SeriesLookup:
             return None
         key = item_over_years(text, tickers[0], known)
         return SeriesQuery(tickers[0], known[tickers[0]], key, years) if key else None
+
+    def up_to_last_filed(self, question: str, ticker: str | None = None) -> str:
+        """ "Boeing revenue since 2018" with the last year that the company has filed. Any other
+        question as it is, without the network."""
+        start = since(question)
+        company = self.company(question, ticker) if start else None
+        if start is None or company is None:
+            return question
+        last = self.latest_filed(company[0])
+        return up_to(question, last) if last and last > start else question
 
     def match_year(
         self, question: str, ticker: str | None = None, year: int | None = None

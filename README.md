@@ -54,14 +54,14 @@ All test companies are absent from the training data.
 
 | Test | Result |
 |---|---|
+| **As the site answers** (FinanceBench, a public test set): standard figures and ratios from SEC data, the rest from the model, each answer graded by reading. Measured with the code of pull request 176 | **46 of 51** number questions, **61 of 112** on annual reports (8 partly right, 3 wrong, 40 not answered), 62 of all 150. Many rules were written after these questions had been read, so this is not an independent result |
+| The same 51 number questions when the model answers every one from the search: correct | **20** (19 before the search by row names, 21 with the library before 2026-12-29, 24 before the latest search change, 18 with the first search design; 33 with the right page given) |
+| Of these: answers shown after every check that are correct | **20 of 27** (74%), with 24 of the 51 questions declined or withheld; 11 of the 27 are labelled SEC verified |
 | 530 number questions on 40 companies, right passages given: correct | **429** (81%); before fine-tuning 365 as released, 308 built the same way; Gemma 4 E4B 432 |
 | 93 questions whose passages lack the answer: a number invented | **13**; same model untrained 70; Gemma 4 E4B 39 |
 | Multi-step calculations (83 of the 530): correct | **61**; untrained model 13 with a plain prompt, 48 with the show-your-work prompt and calculator |
 | Search, 1,431 questions on 42 companies: all numbers of the answer in the 4 passages found | **71.4%** formal, **81.8%** casual wording (first search design 54.9% and 39.8%) |
 | 87 facts, each asked in six wordings, end to end: correct of 522 | **364** (326 before the latest search change) |
-| FinanceBench, 51 number questions, end to end with search: correct | **20** (19 before the search by row names, 21 with the library before 2026-12-29, 24 before the latest search change, 18 with the first search design; 33 with the right page given) |
-| Same: answers shown after every check that are correct | **20 of 27** (74%), with 24 of the 51 questions declined or withheld; 11 of the 27 are labelled SEC verified |
-| FinanceBench as the site answers, with standard figures and ratios from SEC data, each answer graded by reading (code of 0.8.0) | **46 of 51** number questions, **61 of 112** on annual reports (3 wrong, 8 partly right, 40 not answered), 62 of all 150; many rules were written after these questions had been read |
 | 24 new questions for a reason or a description, right passage given: complete answers | **17**; 7 with the instructions before 0.8.0 |
 | FinanceBench, 61 descriptive questions: answers shown / supported by the passages (local judge) | **15** now; judged with the library before 2026-12-29: 20 / 0.71, agreement with the reference answer 0.18 |
 | Time per answer on the 2-vCPU server | about 21 s |
@@ -204,16 +204,23 @@ image and the published model and index keep that name.
 | `scripts/` | data, index, evaluation and release scripts |
 | `training/` | fine-tuning and export |
 | `deploy/hai-lab/` | Compose file, Caddy configuration and release script of the server |
+| `CONTRIBUTING.md` | how to report a fault and propose a change |
 | `docs/product.md` | the customer, the problem with its evidence, and the requirement each feature serves |
 | `docs/huggingface/` | the pages of the model and the two datasets on Hugging Face |
 | `docs/engineering-log.md` | every problem found, its cause, the fix and the measurement |
+
+## Contribute
+
+[CONTRIBUTING.md](CONTRIBUTING.md) explains how to report a wrong answer, set up the project and
+propose a change.
 
 ## Limits
 
 - Only US companies' annual reports (10-K) are covered. Quarterly (10-Q) and current (8-K)
   reports are not.
 - Questions for a reason or a description are declined more often than questions for a figure,
-  because the search finds their passage less often.
+  because the search finds their passage less often. The figures of such an answer are compared with
+  SEC data. A reason without a figure cannot be: it can be that of one division of the company.
 - About 21 s per answer and one answer at a time on the 2-vCPU server; further questions wait
   in a short queue.
 - It reports what filings state. It gives no investment advice.

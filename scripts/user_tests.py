@@ -397,6 +397,22 @@ CASES: tuple[Case, ...] = (
         previous="Boeing net income from 2018 to 2022",
     ),
     Case("follow-up", "net income?", "filed", "4,935", previous="debt for Boeing in fiscal 2022"),
+    # A period without an end stays one, and "instead" belongs to no item.
+    Case(
+        "follow-up",
+        "What was net income instead?",
+        "filed",
+        "4,935",
+        previous="Has Boeing's revenue grown since 2018?",
+    ),
+    Case(
+        "follow-up",
+        "what about net income?",
+        "filed",
+        "10,460",  # 2018, the first year of the table
+        previous="Boeing revenue since 2018",
+    ),
+    Case("ratio", "Boeing operating margin since 2018", "filed", "-5.3"),
     Case("follow-up", "2022 margin?", "choice", "Boeing", previous="Boeing revenue in 2022"),
     Case("follow-up", "Oracle revenue 2021", "refused", previous="Boeing revenue in 2022"),
     # --- Pasted text.
@@ -446,6 +462,10 @@ def certificates() -> ssl.SSLContext:
     return ssl.create_default_context(cafile=os.environ.get("SSL_CERT_FILE") or certifi.where())
 
 
+# What the MCP tools say in place of the HTTP status.
+BUSY = re.compile(r"wait a minute|try again")
+
+
 class Site:
     """The site as one visitor sees it: keeps the cookie, and waits when asked to."""
 
@@ -479,16 +499,23 @@ class Site:
         except urllib.error.HTTPError as e:
             return e.code, e.headers.get("Retry-After") or ""
 
+    def in_turn(self, path: str, body: dict[str, Any]) -> tuple[int, str]:
+        """Asks again when the site asks to wait: ten questions a minute, or a full queue."""
+        for _ in range(8):
+            status, text = self.call(path, body)
+            # Not a valid request: nothing was served. Over MCP: another visitor to the meter.
+            self.metered += status != 422 and path != "/mcp"
+            busy = status == 200 and '"isError":true' in text and BUSY.search(text)  # over MCP
+            if not busy and status not in (429, 503):
+                break
+            time.sleep(min(int(text), 60) if text.isdigit() else 15)
+        return status, text
+
     def ask(
         self, question: str, context: str | None = None, previous: str | None = None
     ) -> tuple[int, dict[str, Any]]:
         body = {"question": question, "context": context, "previous": previous}
-        for _ in range(8):
-            status, text = self.call("/ask", body)
-            self.metered += status != 422  # not a valid request, so nothing was served
-            if status not in (429, 503):
-                break
-            time.sleep(min(int(text), 60) if text.isdigit() else 15)
+        status, text = self.in_turn("/ask", body)
         self.failed |= status >= 500
         reply: dict[str, Any] = json.loads(text) if status == 200 else {}
         steps = (reply.get("trace") or {}).get("steps") or []
@@ -637,8 +664,7 @@ def check_site(site: Site) -> list[tuple[str, str]]:
 
     question = "What was Boeing's total revenue in 2022?"
     first = site.ask(question)[1]
-    status, text = site.call("/ask/stream", {"question": question})  # what the page uses
-    site.metered += 1
+    status, text = site.in_turn("/ask/stream", {"question": question})  # what the page uses
     streamed = json.loads(text.splitlines()[-1]).get("result", {}) if status == 200 else {}
     same = bool(streamed) and streamed["answer"] == first.get("answer")
     found.append(("the page's own way to ask gives the same", "" if same else f"HTTP {status}"))
@@ -650,7 +676,7 @@ def check_site(site: Site) -> list[tuple[str, str]]:
 
     call["method"] = "tools/call"
     call["params"] = {"name": "ask_10k", "arguments": {"question": question}}
-    status, text = site.call("/mcp", call)
+    status, text = site.in_turn("/mcp", call)
     result = json.loads(text)["result"].get("structuredContent", {}) if status == 200 else {}
     same = bool(result) and result["answer"] == first.get("answer")
     found.append(("MCP answers like the page", "" if same else f"HTTP {status}: {text[:80]}"))

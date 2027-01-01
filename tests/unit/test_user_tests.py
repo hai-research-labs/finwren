@@ -103,6 +103,36 @@ def test_the_source_has_to_show_the_figure(ut: Any) -> None:
     assert ut.problem(case, 200, cut) == "the source shown does not hold 820"
 
 
+@pytest.mark.parametrize(
+    "busy",
+    [(429, "9"), (503, ""), (200, '{"isError":true,"text":"Please wait a minute."}')],
+)
+def test_every_way_to_ask_waits_for_its_turn(
+    ut: Any, monkeypatch: pytest.MonkeyPatch, busy: tuple[int, str]
+) -> None:
+    waited: list[float] = []
+    monkeypatch.setattr(ut.time, "sleep", waited.append)
+    replies = [busy, (200, "{}")]
+    site = ut.Site("http://localhost")
+    monkeypatch.setattr(site, "call", lambda *_: replies.pop(0))
+    assert site.in_turn("/ask", {}) == (200, "{}")
+    assert waited == [9 if busy[1] == "9" else 15] and site.metered == 2
+
+
+def test_mcp_is_another_visitor_to_the_meter(ut: Any, monkeypatch: Any) -> None:
+    site = ut.Site("http://localhost")
+    monkeypatch.setattr(site, "call", lambda *_: (200, "{}"))
+    assert site.in_turn("/mcp", {}) == (200, "{}") and site.metered == 0
+
+
+def test_an_answer_or_a_real_error_is_not_asked_again(ut: Any, monkeypatch: Any) -> None:
+    replies = [(200, "Please wait a minute is what the report says"), (500, ""), (422, "")]
+    for reply in replies:
+        site = ut.Site("http://localhost")
+        monkeypatch.setattr(site, "call", lambda *_, reply=reply: reply)
+        assert site.in_turn("/ask", {}) == reply and site.metered == (reply[0] != 422)
+
+
 def test_stop_is_tried_again_when_the_minute_is_used_up(
     ut: Any, monkeypatch: pytest.MonkeyPatch
 ) -> None:

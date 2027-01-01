@@ -145,7 +145,9 @@
     <dt>Neighbouring years in a table.</dt>
     <dd>A 10-K table usually shows three years side by side. The model can occasionally take the figure from the wrong column. For a standard item, the comparison with the company's SEC data catches this. For any other item the program reads the table itself and withholds a figure that stands under another year. This stops about half of such errors in a test; in the others the passage does not show the years clearly. The answer is therefore labelled &ldquo;Found in the filing, not SEC verified&rdquo; and the source passage is shown.</dd>
     <dt>Reasons and descriptions.</dt>
-    <dd>The model was trained on figures and calculations. Given the right passage, it answered 17 of 24 questions for a reason or a description completely and 5 in part. In a test of the search, that passage was among the four found for 24 of 37 such questions; for the others the question is usually declined.</dd>
+    <dd>The model was trained on figures and calculations. Given the right passage, it answered 17 of 24 questions for a reason or a description completely and 5 in part, declined 1 and got 1 wrong. In a test of the search, that passage was among the four found for 24 of 37 such questions; for the others the question is usually declined.</dd>
+    <dt>A reason can be that of one division.</dt>
+    <dd>A report explains each division in its own section, often without repeating its name. On staging, 3 of 14 answers gave the figure of a division for the company. Such figures are now compared with SEC data and not shown. A reason without a figure cannot be compared, so it can still belong to one division.</dd>
   </dl>
 </main>
 
