@@ -15,10 +15,11 @@ Output (after the model, so wrong answers are not shown as facts):
 from __future__ import annotations
 
 import re
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
+from finsight.checks.units import words_shared_with_row
 from finsight.data.sft import numbers_in
 from finsight.prompts import REFUSAL
 
@@ -397,6 +398,43 @@ def attribute_citation(answer: str, sources: Sequence[str]) -> str:
         if all(n in evidence for n in numbers):
             return f"{answer.rstrip()} [Source {i}]"
     return answer
+
+
+def cite_where_printed(answer: str, sources: Sequence[str]) -> str:
+    """Correct a [Source n] tag when that passage does not print the figure of the line and
+    another one does. The unit, the year and the row of a figure are read in the passage that
+    is cited, so with the wrong tag "$553.0 million" was shown for a printed 553.0 billion.
+
+    Another passage can print the same digits by chance. It is taken when it has a row named as
+    in the answer, or when it is the only one and the figure is no short number like "11"."""
+    printed = [set(numbers_in(s)) for s in sources]
+    out = []
+    for line in answer.split("\n"):
+        cited = cited_sources(line)
+        text = _strip_list_markers(_strip_citations(line))
+        figures = [n for n in numbers_in(text) if not _YEAR_TOKEN.fullmatch(n)]
+        if len(cited) == 1 and 1 <= cited[0] <= len(sources) and figures:
+            here = printed[cited[0] - 1]
+            if not any(n in here or _rounded_from(n, here) for n in figures):
+                there = [i for i, p in enumerate(printed) if p.issuperset(figures)]
+                label = text.split(":")[0] if ":" in text else ""
+                alike = {i: _row_alike(label, figures[0], sources[i]) for i in there}
+                best = max(there, key=lambda i: alike[i], default=None)
+                long = max(len(n.replace(".", "")) for n in figures) >= 3
+                if best is not None and (alike[best] or (len(there) == 1 and long)):
+                    line = _CITATION.sub(f"[Source {best + 1}]", line)
+        out.append(line)
+    return "\n".join(out)
+
+
+def _row_alike(label: str, figure: str, source: str) -> int:
+    return words_shared_with_row(label, figure, source.replace(",", "")) if label else 0
+
+
+def _rounded_from(figure: str, printed: Collection[str]) -> bool:
+    """ "5.1" (billion) is a printed 5,100 (million)."""
+    target, rounding = _value(figure), 0.5 * 10 ** -_decimals(figure)
+    return any(abs(_value(n) / by - target) <= rounding for n in printed for by in (1e3, 1e6))
 
 
 _YEAR_TOKEN = re.compile(r"(19|20)\d\d")

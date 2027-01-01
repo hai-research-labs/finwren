@@ -13,7 +13,7 @@ Every feature has three kinds of tests, written in the same pull request as the 
 |---|---|---|
 | Unit and whole app | `uv run pytest` | before each push, and on each pull request |
 | Browser | `uv run --group browser pytest tests/browser` (needs Chrome) | on each pull request |
-| As a visitor | `uv run python scripts/user_tests.py --url <site>` | on staging before a release |
+| As a visitor | `uv run python scripts/user_tests.py --url <site>` | on your own computer before a pull request (below), on staging before a release |
 
 A pull request that fails is not deployed: the deployment starts only after these checks pass on `main`.
 
@@ -22,18 +22,40 @@ the site, an MCP tool, a reason for not answering, a control of the chat page or
 not listed or not tested, and when a test named here no longer exists. The checks also fail when the tests
 run less than 95% of the code.
 
+## The site on your own computer, before a pull request
+
+Docker starts the same containers as the server (`deploy/hai-lab/compose.local.yml`), with the code of the working folder.
+Questions about SEC data need a contact address, which the SEC requires. Write it once into `deploy/hai-lab/finsight.env`, a file that git ignores:
+`FINSIGHT_SEC_EDGAR_USER_AGENT=Your Name you@example.com`
+
+```bash
+cd deploy/hai-lab
+docker compose -f compose.yml -f compose.local.yml up -d --build --wait llama qdrant finsight
+cd ../..
+uv run python scripts/user_tests.py               # all questions
+uv run python scripts/user_tests.py --only text   # one group, and the checks around it
+```
+
+The laptop, staging and the live site share the code, the model and the standard library of reports. The companies that visitors added differ,
+so the test first adds the reports it needs. Its first line names the version, the commit, the model and the number of reports of the site.
+
+With an NVIDIA card, add `-f compose.gpu.yml` after `compose.local.yml`: the same model then runs on the card. The first start downloads the model (3 GB).
+Stop it with `docker compose -f compose.yml -f compose.local.yml down` in the same folder; the model is kept.
+
+This does not replace the test on staging before a release. The speed, the memory and the addresses of the server differ, and a card can choose another word where two are equally likely.
+
 ## Features of the site
 
 | Feature | Serves | Code | Edge cases | Whole app | As a visitor |
 |---|---|---|---|---|---|
 | Ask about a figure, with its source | R1 | `service.py` `schemas.py` `prompts.py` `llm.py` `POST /ask` `POST /ask/stream` | `unit/test_service.py` `unit/test_llm.py` `unit/test_prompts.py` | `test_a_figure_is_read_from_the_report_and_compared_with_the_sec` `test_an_answer_shows_its_check_its_source_and_how_it_was_made` `test_the_source_shows_the_row_of_the_figure_as_a_table` | user:phrasing user:figure |
-| Numbers that are not in the source are never shown, and have the unit of the source | R1 | `checks/guardrails.py` `checks/units.py` | `unit/checks/test_guardrails.py` `unit/checks/test_units.py` | `test_a_count_is_shown_without_the_dollars_the_model_made_up` `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it` `test_an_answer_that_fails_a_check_is_withheld` `test_a_wrong_figure_is_withheld` | user:trap |
+| Numbers that are not in the source are never shown, and have the unit of the source | R1 | `checks/guardrails.py` `checks/units.py` | `unit/checks/test_guardrails.py` `unit/checks/test_units.py` | `test_a_count_is_shown_without_the_dollars_the_model_made_up` `test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it` `test_a_figure_with_the_wrong_source_is_checked_where_it_is_printed` `test_an_answer_that_fails_a_check_is_withheld` `test_a_wrong_figure_is_withheld` | user:trap |
 | "Why" and "what" questions are searched as text and answered in words | R1 | `rag/query.py` `prompts.py` `service.py` `checks/guardrails.py` | `unit/rag/test_query.py` `unit/rag/test_retriever.py` `test_a_question_for_words_gets_the_prompt_for_text` `test_an_explanation_with_two_sources_in_one_bracket_is_shown` `test_a_figure_that_no_source_holds_is_blocked_in_an_explanation_too` | `test_a_question_that_asks_why_is_answered_in_words` | user:text |
 | Figures of another year or row of a table | R1 | `checks/tables.py` | `unit/checks/test_tables.py` | `test_a_payment_of_a_later_year_is_not_shown_as_the_debt_of_the_year` `test_a_figure_from_another_column_or_row_of_the_table_is_withheld` `test_a_figure_without_its_year_is_checked_against_the_question` `test_a_missing_report_is_named_at_once_and_an_old_figure_never_shown` `test_a_missing_report_can_be_added_from_the_answer` `test_the_right_cell_of_the_table_is_shown` `test_a_figure_of_another_year_in_the_table_is_withheld_and_says_why` | user:trap |
 | A figure is read from its table by code, and rows with one name are told apart | R1, R4 | `rag/table_cell.py` | `unit/rag/test_table_cell.py` `test_where_the_table_names_no_unit_the_model_is_asked_and_compared` `test_a_standard_item_is_read_only_when_the_sec_has_the_same_figure` `test_a_longer_name_is_the_item_only_when_the_rest_says_nothing` `test_a_table_of_the_notes_is_left_to_the_model` `test_a_figure_of_a_table_gets_a_unit_only_when_it_is_certain` `test_net_sales_beside_a_larger_total` | `test_a_figure_is_read_from_its_table_without_the_model` `test_rows_with_one_name_and_other_figures_are_asked_about` `test_a_figure_read_from_its_table_says_how_it_was_made` `test_net_sales_are_not_the_total_with_membership_fees` | user:table |
 | Names and years that no report can answer are told at once | R4 | `checks/mentions.py` `sec/asked.py` | `unit/checks/test_mentions.py` `test_the_result_of_a_year_to_come` `test_a_name_that_is_not_in_the_report_needs_no_model` | `test_a_hopeless_question_is_answered_at_once_with_the_reason` `test_a_hopeless_question_says_why_and_offers_what_can_be_asked` | user:part user:trap |
 | Calculator | R1 | `checks/calculator.py` | `unit/checks/test_calculator.py` | `test_a_calculation_shows_its_inputs_and_marks_them_in_the_source` | user:calculation |
-| What an explanation says about the whole company, against SEC data; the same part named for a rise and a fall; a change without a reason | R1, R2 | `sec/explanation_check.py` | `unit/sec/test_explanation_check.py` | `test_an_explanation_about_one_division_is_not_shown_for_the_company` `test_an_explanation_is_shown_without_the_comparison_when_the_sec_is_down` | user:text |
+| What an explanation says about the whole company, against SEC data; the same part named for a rise and a fall; a change without a reason | R1, R2 | `sec/explanation_check.py` | `unit/sec/test_explanation_check.py` | `test_an_explanation_about_one_division_is_not_shown_for_the_company` `test_the_reasons_of_one_division_are_not_given_for_the_company` `test_an_explanation_is_shown_without_the_comparison_when_the_sec_is_down` | user:text |
 | Comparison with the SEC's data, and the three labels | R1 | `sec/xbrl_check.py` `sec/totals.py` `sec/facts.py` `sec/asked.py` `sec/edgar.py` | `unit/sec/test_xbrl_check.py` `unit/sec/test_totals.py` `unit/sec/test_asked.py` `unit/sec/test_edgar.py` | `test_answers_go_on_when_the_sec_is_down_and_say_so` `test_a_wrong_figure_of_the_model_is_never_shown_as_the_answer` `test_the_total_is_not_shown_for_a_part_with_a_name_of_its_own` | user:phrasing user:trap |
 | Fiscal years, and answers for another year than asked | R1 | `sec/fiscal.py` `sec/years.py` | `unit/sec/test_fiscal.py` `unit/sec/test_years.py` | `test_an_answer_that_fails_a_check_is_withheld` | user:figure user:trap |
 | Standard figures of one or several years from SEC data | R1, R3, R4 | `sec/series.py` | `unit/sec/test_series.py` | `test_a_standard_figure_of_one_year_needs_no_model` `test_filed_figures_need_no_model` `test_a_standard_figure_of_one_year_comes_at_once_with_its_report` `test_several_years_come_as_a_table_with_links_to_the_reports` | user:figure user:calculation |
@@ -44,7 +66,7 @@ run less than 95% of the code.
 | Links that open the report itself on sec.gov | R1 | `sec/documents.py` `sec/edgar.py` | `unit/sec/test_documents.py` `test_every_10k_is_listed_the_newest_first_across_the_pages` | `test_a_link_opens_the_report_itself` `test_without_the_list_of_filings_the_links_go_to_the_folder` `test_a_source_links_to_its_report` | user:site |
 | A company that the library does not have is found in the SEC's list | R3, R4 | `rag/directory.py` | `unit/rag/test_directory.py` `test_the_misspelt_rest_of_a_name_is_corrected` `test_without_the_secs_list_an_unknown_company_is_declined_as_before` | `test_a_misspelt_company_is_suggested_added_and_asked_about` `test_several_companies_of_one_name_are_offered` `test_a_program_that_names_a_missing_ticker_gets_the_company` | user:company |
 | Yes/no questions that filed figures settle ("Is its gross margin improving?") | R1, R3, R4 | `sec/judgments.py` | `unit/sec/test_judgments.py` `test_it_is_not_judged_when_figures_do_not_settle_it` `test_a_yes_no_question_is_right_wrong_or_not_answered` | `test_filed_figures_need_no_model` `test_mcp_gives_the_same_answer_as_the_page` `test_a_conversation` `test_a_yes_no_question_shows_its_verdict_first` | user:judgment |
-| Follow-up questions | R4 | `rag/followup.py` | `unit/rag/test_followup.py` | `test_a_conversation` `test_since_a_year_gives_every_year_up_to_the_last` `test_a_follow_up_uses_the_question_before` | user:follow-up |
+| Follow-up questions | R4 | `rag/followup.py` | `unit/rag/test_followup.py` | `test_a_conversation` `test_since_a_year_gives_every_year_up_to_the_last` `test_growth_since_a_year_is_not_the_growth_of_that_year` `test_a_follow_up_uses_the_question_before` | user:follow-up |
 | Stop a question | R4, R6 | `llm.py` `DELETE /ask/{ask_id}` control:stop | `test_stop_ends_a_question_that_waits_in_line` `test_stop_knows_only_its_own_question` `test_a_stopped_question_closes_the_connection_to_the_model` `test_a_stopped_question_is_charged_until_the_model_stops` `test_stopping_one_of_two_identical_questions_leaves_the_other` | `test_stop_frees_the_model_for_the_next_question` `test_stop_gives_the_question_back_and_the_next_one_works` `test_stop_works_after_a_return_and_keeps_what_was_typed` `test_new_chat_stops_the_question` | user:site |
 | Copy an answer, download a table | R1, R4 | `static/index.html` | `test_a_table_with_gaps_losses_and_odd_names` `test_copy_works_without_the_clipboard_of_a_secure_page` `test_a_question_without_an_answer_has_nothing_to_copy` | `test_a_copied_answer_holds_its_formula_its_source_and_its_check` `test_a_copied_table_names_the_report_of_each_year` `test_the_table_of_several_years_can_be_downloaded` | user:site |
 | New chat | R4 | control:newchat | `test_an_empty_chat_offers_examples_and_shows_new_chat` `test_new_chat_works_while_an_answer_is_written` | `test_new_chat_clears_the_conversation` `test_new_chat_stays_in_view_in_a_long_conversation` | user:site |
@@ -83,7 +105,7 @@ Training data, test sets, scoring and delivery. Visitors never meet it, so it ha
 | No test data in the training data | `evals/leakage.py` | `unit/evals/test_leakage.py` |
 | Published experiments | `evals/experiments.py` | `unit/evals/test_experiments.py` |
 | Hugging Face: pages, and publishing the library | `scripts/publish_index.py` `scripts/build_experiments.py` | `unit/test_huggingface.py` |
-| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `test_the_check_after_a_release_accepts_a_good_site` `test_the_watch_warns_before_the_disk_is_full` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
+| Release on the server, and the checks after it | `deploy/hai-lab/release.sh` `deploy/hai-lab/compose.yml` `deploy/hai-lab/compose.local.yml` `deploy/hai-lab/compose.gpu.yml` `scripts/verify_release.py` `scripts/user_tests.py` | `integration/test_release_script.py` `test_the_check_after_a_release_accepts_a_good_site` `test_the_watch_warns_before_the_disk_is_full` `unit/test_verify_release.py` `unit/test_user_tests.py` `test_the_checks_around_the_user_tests_pass_on_a_good_site` |
 
 ## Closed issues
 
@@ -134,6 +156,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #167 | A payment of a later year was shown as the lease liability | `test_a_payment_of_a_later_year_is_not_the_figure_of_the_year` `test_a_payment_of_a_later_year_is_not_shown_as_the_debt_of_the_year` |
 | #168 | Net sales were answered with the total that includes membership fees | `test_net_sales_beside_a_larger_total` `test_net_sales_are_not_the_total_with_membership_fees` |
 | #173 | A percentage made from amounts in different units could be shown | `test_a_ratio_a_thousand_times_off_has_mixed_units` `test_an_answer_that_fails_a_check_is_withheld` |
+| #180 | The reasons of one division were given for the whole company | `test_reasons_read_in_the_section_on_one_part_are_noticed` `test_the_reasons_of_one_division_are_not_given_for_the_company` |
 | #100 | Questions about text were searched like questions about figures | `test_a_reason_is_searched_in_the_words_of_an_explanation` `test_a_description_is_searched_as_it_is_asked` `test_a_question_that_asks_why_is_answered_in_words` |
 
 ## Not tested automatically

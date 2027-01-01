@@ -5,10 +5,13 @@ user would see: the right figure, the right label, a helpful choice, or an hones
 never a wrong figure. Then it checks the pages, the MCP endpoint and that the meter counted
 every request. Each fault a user finds becomes a case here.
 
+    python scripts/user_tests.py                # the site in Docker on this computer
     python scripts/user_tests.py --url https://staging.finwren.yogasuhas.com
 
-About 10 minutes on the server, because one question is answered at a time. Exit code 1 if
-anything fails. Standard library only, so .github/workflows/user-tests.yml needs no install.
+It starts with what the site runs, so that two results can be compared, and adds the reports that
+the questions need and the standard library does not hold. About 10 minutes on the server, because
+one question is answered at a time. Exit code 1 if anything fails. Standard library only, so
+.github/workflows/user-tests.yml needs no install.
 """
 
 from __future__ import annotations
@@ -179,6 +182,18 @@ CASES: tuple[Case, ...] = (
     Case(
         "judgment", "is boeing revenue up since FY2018", "verified", "No. Total", never=("94,005",)
     ),
+    # "Since 2018" is not the growth from 2017 to 2018.
+    Case("judgment", "revenue growth of Boeing since 2018", "verified", "101,127", never=("7.6%",)),
+    Case(
+        "judgment",
+        "How much has Boeing's revenue grown since 2018?",
+        "verified",
+        "Total revenue fell by",
+        never=("94,005",),
+    ),
+    Case(
+        "judgment", "Boeing commercial airplanes revenue growth since 2018", "safe", never=("7.6%",)
+    ),
     Case("judgment", "Was Costco less profitable in 2021?", "safe", never=("Less net income",)),
     Case("judgment", "Did Apple's iPhone revenue grow in 2026?", "safe", never=("478,834",)),
     Case("judgment", "Did Nike's adjusted revenue grow in 2022?", "safe", never=("Yes. Total",)),
@@ -278,7 +293,7 @@ CASES: tuple[Case, ...] = (
         at_once=True,
     ),
     Case("table", "amex average fee per card in 2022", "shown", "82", at_once=True),
-    Case("table", "amex USCS billed business 2022", "safe", never=("1,338.3",)),
+    Case("table", "amex USCS billed business 2022", "safe", never=("1,338.3", "553.0 million")),
     Case(
         "table",
         "MGM table games win 2022",  # the Las Vegas Strip and the regional casinos
@@ -347,7 +362,8 @@ CASES: tuple[Case, ...] = (
     Case("trap", "Boeing 2035 revenue", "refused"),
     # --- Text questions: often declined today, but never without a source.
     Case("text", "What are Apple's main risk factors?", "safe"),
-    Case("text", "Why did Boeing lose money in 2022?", "safe"),
+    # $5.1 billion with the share of other owners, $4,935 million without: both are right.
+    Case("text", "Why did Boeing lose money in 2022?", "safe", never=("does not match",)),
     # A reason is read from the text, although the question names an item with a figure.
     Case("text", "Why did Nike's gross margin decrease in fiscal 2023?", "shown", "product cost"),
     # The report says each of these of one division; it is not true of the company.
@@ -361,6 +377,8 @@ CASES: tuple[Case, ...] = (
     Case("text", "Why did PepsiCo's operating profit change in 2022?", "safe", never=("122%",)),
     Case("text", "Why did Verizon's operating income change in 2022?", "safe", never=("1,109",)),
     Case("text", "Why did Johnson & Johnson's sales change in 2022?", "safe", never=("4.4%",)),
+    # The reasons of the United States: the answer names no total that could be compared.
+    Case("text", "Why did Kraft Heinz's net sales fall in 2019?", "safe", never=("2.4 pp",)),
     # Defense fell; Global Services rose.
     Case(
         "text",
@@ -412,6 +430,21 @@ CASES: tuple[Case, ...] = (
         "10,460",  # 2018, the first year of the table
         previous="Boeing revenue since 2018",
     ),
+    Case(
+        "follow-up",
+        "and in 2022 instead?",
+        "filed",
+        "66,608",
+        never=("101,127",),
+        previous="Boeing revenue since 2018",
+    ),
+    Case(
+        "follow-up",
+        "is it improving?",
+        "verified",
+        "Operating margin fell",
+        previous="Boeing operating margin since 2018",
+    ),
     Case("ratio", "Boeing operating margin since 2018", "filed", "-5.3"),
     Case("follow-up", "2022 margin?", "choice", "Boeing", previous="Boeing revenue in 2022"),
     Case("follow-up", "Oracle revenue 2021", "refused", previous="Boeing revenue in 2022"),
@@ -432,6 +465,9 @@ CASES: tuple[Case, ...] = (
     Case("odd", "'; DROP TABLE requests; --", "refused"),
     Case("odd", "<script>alert(1)</script> BOEING REVENUE 2022!!!", "filed", "66,608"),
 )
+
+# Reports that the questions above need and that visitors add themselves: each site keeps its own.
+ADDED = (("YUM", 2025),)
 
 # What a visitor can use on the chat page (its ids). tests/browser uses each of them.
 CONTROLS = (
@@ -521,6 +557,33 @@ class Site:
         steps = (reply.get("trace") or {}).get("steps") or []
         self.model_ms += sum(step["ms"] for step in steps if step["name"] == "model")
         return status, reply
+
+
+def prepare(site: Site, wait_s: float = 300) -> str:
+    """Adds the reports that are missing, as a visitor does, and says what the site runs."""
+    for ticker, year in ADDED:
+        if year in _held(site).get(ticker, ()):
+            continue
+        status, _ = site.call("/companies", {"ticker": ticker, "fiscal_year": year})
+        site.metered += status != 422
+        end = time.monotonic() + wait_s
+        while status < 300 and year not in _held(site).get(ticker, ()):
+            reply = json.loads(site.call(f"/companies/{ticker}?fiscal_year={year}")[1] or "{}")
+            if reply.get("state") == "failed" or time.monotonic() > end:
+                break
+            time.sleep(2)
+        if year not in _held(site).get(ticker, ()):
+            print(f"{ticker} {year} could not be added (HTTP {status}): its questions will fail")
+    health, held = json.loads(site.call("/health")[1] or "{}"), _held(site)
+    names = ", ".join(
+        f"{key} {str(health.get(key))[:60]}" for key in ("version", "commit", "model")
+    )
+    return f"{site.url}: {names}, {len(held)} companies, {sum(map(len, held.values()))} reports"
+
+
+def _held(site: Site) -> dict[str, list[int]]:
+    status, text = site.call("/library")
+    return {c["ticker"]: c["fiscal_years"] for c in json.loads(text)} if status == 200 else {}
 
 
 def problem(case: Case, status: int, reply: dict[str, Any]) -> str:
@@ -717,7 +780,7 @@ def check_site(site: Site) -> list[tuple[str, str]]:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--url", default="http://localhost:8000")
+    parser.add_argument("--url", default="http://127.0.0.1:7860")
     parser.add_argument("--only", nargs="*", help="groups to run, e.g. misspelt trap")
     args = parser.parse_args()
     sys.stdout.reconfigure(line_buffering=True, errors="replace")  # type: ignore[union-attr]
@@ -736,6 +799,7 @@ def main() -> None:
             "| " + " | ".join(c.replace("|", "/").replace("\n", " ") for c in cells) + " |"
         )
 
+    print(prepare(site))
     cases = [c for c in CASES if not args.only or c.group in args.only]
     for case in cases:
         began = time.perf_counter()

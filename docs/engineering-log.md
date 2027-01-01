@@ -9,6 +9,53 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · "In U.S. dollars" was read as the name of a division
+
+**Found by.** The user tests of 0.8.1 on a laptop with a graphics card. The same test had passed in every run before.
+**Symptom.** "Why did 3M's sales fall in 2022?" was answered with "3M's total sales fell by 3.9% in U.S. dollars". That is the consumer division; the company's sales fell by 3.2%.
+**Cause.** The model worded its answer in a new way. The comparison with SEC data leaves out a sentence that names a part of the company after the figure ("fell 3.9% in Consumer"), and took "in U.S. dollars" for such a name. "On a U.S. dollar basis", the wording until then, was known.
+**Change.** "In U.S. dollars", "in dollar terms", "in reported terms" and similar words name no part (`_OF_A_PART` in `sec/explanation_check.py`).
+**Measured.** Of 284 saved answers to the questions of `docs/explanation-questions.tsv`, none more is stopped.
+**Limits.** The list of such words is written by hand, so another new wording can pass again.
+**Tests.** New cases in `test_the_figure_of_a_part_is_not_the_one_of_the_company`, `test_what_is_right_agrees` and `test_what_is_not_about_the_company_is_left_alone`; the question above in `scripts/user_tests.py`.
+
+## 2027-01-01 · The reasons of one division were given for the whole company
+
+**Found by.** The audit of pull request 178 (issue #180), and a user test that passed although it should not have.
+**Symptom.** "Why did Kraft Heinz's net sales fall in 2019?" was answered with "unfavorable volume/mix (2.4 pp), partially offset by higher pricing (0.4 pp)". Those are the reasons of the United States segment. For the company, the report names currency and the sale of businesses first. The opposite fault: "Why did Boeing lose money in 2022?" was held back although the answer was right.
+**Cause.** The answer names no total, so nothing in it could be compared with SEC data. Its passage does: "Net sales decreased 2.0% to $17.8 billion", while the company filed $25.0 billion. Boeing reports a net loss of $5.1 billion with the share of other owners of its subsidiaries and $4,935 million without it. Only the second was known to the check.
+**Change.**
+- `read_in_one_part` in `sec/explanation_check.py` compares the totals in the cited passages with SEC data when the answer itself gives no figure of the company. "Sales fell" is not enough, because it is true of most divisions too. If no cited passage has a figure of the company and one has another figure, the answer is not shown, and the filed figures of both years are given instead.
+- Net income with the share of other owners (`ProfitLoss`) is accepted beside the one without it.
+**Measured.** In 158 statements that the 42 development reports make about the whole company, none was taken for a division. Of 284 saved answers to the questions of `docs/explanation-questions.tsv`, none more is stopped. Of 15 answers saved from staging, only the one on Kraft Heinz is.
+**Limits.** A passage that gives no total for its division cannot be recognized. The search still finds the sections of the divisions first, so such questions are declined more often, not answered better.
+**Tests.** `test_reasons_read_in_the_section_on_one_part_are_noticed`, `test_a_passage_on_the_company_or_without_a_figure_is_no_part`, `test_a_net_loss_with_the_share_of_other_owners_is_right`, `test_the_growth_of_the_year_before_is_not_taken_for_this_years`, `test_the_reasons_of_one_division_are_not_given_for_the_company`, and two questions in `scripts/user_tests.py`.
+
+## 2027-01-01 · "Growth since 2018" gave the growth up to 2018
+
+**Found by.** The audit of pull request 179, with its own wordings.
+**Symptom.** "revenue growth of Boeing since 2018" gave 7.6%. That is the growth from 2017 to 2018; from 2018 to 2025 revenue fell by 11.5%. "How much has Boeing's revenue grown since 2018?" was wrong in the same way. "Boeing revenue since 2025" said that there is no report for 2025, although the SEC has the figure. After "Boeing operating margin since 2018", the question "is it improving?" lost the company.
+**Cause.** "Since" was read as a period for figures, ratios and yes/no questions, but not where growth is asked for without a yes or no. Such a question went to the model, which took the growth that the report of 2018 prints. The check of the years lets every question with "since" pass, because it names no last year. The period was also not extended when it starts with the last year filed, and a follow-up did not carry a period without an end.
+**Change.**
+- Growth, change, increase, decline and similar words with "since 2018" are answered from SEC data: the percentage, both amounts and the calculation. There is no percentage when one of the two is a loss or zero.
+- "Average growth since 2018" asks which growth is meant, as "from 2018 to 2025" already did.
+- If the model is asked after all, an answer without a figure of a later year is not shown (`nothing_since` in `sec/years.py`).
+- "Since 2025" means 2025 when that is the last year filed.
+- "Is it improving?", "and in 2020 instead?" and "and Microsoft?" are completed after a question with "since".
+**Measured.** 102 questions on 34 companies in four wordings: 96 percentages agree with the two figures of the table for the same years, 6 have a loss at one end and give no percentage.
+**Limits.** "Boeing revenue growth since 2025" still says that there is no report for 2025, and not that there is nothing to compare yet. The growth of one division since a year is not answered.
+**Tests.** New cases in `test_the_answer_comes_from_the_filed_figures`, `test_what_figures_do_not_settle_gets_no_verdict` and `test_since_and_instead`; `test_a_change_before_the_year_is_none_since`, `test_growth_since_a_year_is_not_the_growth_of_that_year`, and five questions in `scripts/user_tests.py`.
+
+## 2027-01-01 · A figure a thousand times too small, because the answer named the wrong source
+
+**Found by.** The user tests on a laptop with a graphics card. The same question is declined on staging, so the tests there could not show it. The test itself had passed: it knew one wrong figure, not this one.
+**Symptom.** "amex USCS billed business 2022" gave "$553.0 million [Source 1]". The report says 553.0 billion, in the table after the cited one.
+**Cause.** The model named a passage that does not hold the figure. That the number stands in one of the passages was checked, but not in which. The unit, the year and the row of a figure are read in the cited passage, so here they could not be checked at all, and the visitor was sent to the wrong passage.
+**Change.** `cite_where_printed` in `checks/guardrails.py` corrects the source before the other checks: if the cited passage does not print the figure and another one does, that one is named. It takes the passage with a row named as in the answer, or the only one with the figure.
+**Measured.** In 1,448 saved answers of earlier runs, 10 change (6 different questions). All then name a passage that prints the figure. One wrong unit is corrected: Norfolk Southern's earnings per share, $11.57 and not $11.57 million.
+**Limits.** A short number such as 11% stays with the source that the model named, because it can stand in any passage by chance. Inputs of a calculation were already checked in the source they name.
+**Tests.** `test_the_passage_that_prints_the_figure_is_cited`, `test_each_line_gets_its_own_passage_and_two_named_passages_stay`, `test_a_figure_with_the_wrong_source_is_checked_where_it_is_printed`, and the question above in `scripts/user_tests.py`.
+
 ## 2027-01-01 · Follow-up questions lost the company or the years
 
 **Found by.** Questions asked on staging after the yes/no questions were added.
@@ -16,7 +63,7 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 **Cause.** "Instead" was counted as a word of the question that nobody understood, so nothing was added to it. "Since 2018" was read as the year 2018 wherever a table or a ratio was asked for; only yes/no questions read it as a period. "Boeing operating margin since 2018" therefore gave one year also as a first question.
 **Change.** Words that exchange the item or are only polite ("instead", "instead of revenue", "please", "too") are left out at the end of a follow-up. A follow-up keeps "since 2018". For a standard item or ratio, "since 2018" now means every year from 2018 to the last one filed.
 **Also changed.** The user tests (`scripts/user_tests.py`) failed twice on staging although the site was right: more than ten questions in a minute were asked, and two of the checks did not wait as the others do. All ways to ask now wait for their turn.
-**Limits.** A follow-up with another company after "since 2018" ("and Microsoft?") is still not completed. "Since March 2018" is not read as a period.
+**Limits.** "Since March 2018" is not read as a period.
 **Tests.** `test_since_and_instead`, `test_since`, `test_since_reaches_to_the_last_year_filed`, `test_since_a_year_gives_every_year_up_to_the_last`, `test_every_way_to_ask_waits_for_its_turn`, and three questions in `scripts/user_tests.py`.
 
 ## 2027-01-01 · An explanation gave the figure of one division for the company

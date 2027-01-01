@@ -202,7 +202,7 @@ class SeriesLookup:
         if start is None or company is None:
             return question
         last = self.latest_filed(company[0])
-        return up_to(question, last) if last and last > start else question
+        return up_to(question, last) if last and last >= start else question
 
     def match_year(
         self, question: str, ticker: str | None = None, year: int | None = None

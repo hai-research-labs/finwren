@@ -342,6 +342,30 @@ def test_a_right_figure_of_a_part_is_shown_as_the_report_prints_it(start: Start)
     assert "1,250.5" not in ask(total, "What was Apple's net income in fiscal 2023?")["answer"]
 
 
+@pytest.mark.usefixtures("only_the_model")
+def test_a_figure_with_the_wrong_source_is_checked_where_it_is_printed(start: Start) -> None:
+    question = "What was the net income of Apple's retail stores in fiscal 2023?"
+
+    def model(figure: str) -> TestClient:
+        def written(messages: Sequence[Message]) -> str:
+            line = from_the_table(
+                messages, "Net income of the retail stores", figure, "$ in millions |"
+            )
+            return (
+                line.replace("[Source 1]", "[Source 9]")
+                .replace("[Source 2]", "[Source 1]")
+                .replace("[Source 9]", "[Source 2]")
+            )
+
+        return start(written)
+
+    client = model("$1,250.5 billion")  # the report: 1,250.5 million
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert "$1,250.5 million" in result["answer"] and "billion" not in result["answer"]
+        assert "| 1,250.5 |" in result["citations"][0]["text"]
+    assert ask(model("$1,100.4 million"), question)["reason"] == "wrong_cell"  # that is 2022
+
+
 def test_a_correct_word_of_the_question_is_not_changed(start: Start) -> None:
     client = start()
     assert ask(client, "Asset value of Apple's factory stores in 2023")["interpreted"] is None
@@ -438,6 +462,28 @@ def test_since_a_year_gives_every_year_up_to_the_last(start: Start) -> None:
         assert [p["fiscal_year"] for p in reply["series"]["points"]] == years
     margin = ask(client, "net margin?", previous="Apple revenue since 2021")
     assert str(years[-1]) in margin["answer"] and "2021" in margin["answer"]
+
+
+def test_growth_since_a_year_is_not_the_growth_of_that_year(start: Start, sec: SecSite) -> None:
+    def model(_: Sequence[Message]) -> str:
+        return (
+            "Inputs:\nA = Net sales, 2022: $394,328 million [Source 1]\n"
+            "B = Net sales, 2021: $365,817 million [Source 1]\n"
+            "Formula: (A - B) / B * 100\nAnswer: 7.8% [Source 1]"
+        )
+
+    question, client = "revenue growth of Apple since 2022", start(model)
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert "fell by 2.8%, from $394,328 million in fiscal 2022" in result["answer"]
+        assert result["verification"] == "sec_verified"
+    other = ask(client, "is it improving?", previous="Apple net margin since 2021")
+    assert "net profit margin improving since 2021" in other["interpreted"]
+    assert other["verdict"]
+    last = ask(client, "Apple revenue since 2023")
+    assert "$383,285 million" in last["answer"] and last["verification"] == "sec_verified"
+    sec.down = True  # the model reads the growth from 2021 to 2022 in the report
+    withheld = ask(start(model), question)
+    assert withheld["refused"] and "7.8%" not in withheld["answer"]
 
 
 def test_since_a_year_without_the_sec_is_read_from_the_report(start: Start, sec: SecSite) -> None:
@@ -648,6 +694,25 @@ def test_an_explanation_about_one_division_is_not_shown_for_the_company(start: S
     assert "not the reason for it" in ask(client, f"{why} Tell me.")["answer"]
 
 
+def test_the_reasons_of_one_division_are_not_given_for_the_company(
+    start: Start, sec: SecSite
+) -> None:
+    """Issue #180: the answer names no total, so only the cited passage shows whose reasons."""
+
+    def model(messages: Sequence[Message]) -> str:
+        prompt = messages[-1]["content"]
+        number = re.findall(r"\[Source (\d+)\]", prompt[: prompt.index("smaller models")])[-1]
+        return f"Higher deliveries of the smaller models raised revenue [Source {number}]."
+
+    client, why = start(model), "Why did Boeing's revenue change in 2021?"
+    for result in (ask(client, why), by_mcp(client, "ask_10k", question=why)):
+        assert result["refused"] and result["reason"] == "xbrl_mismatch"
+        assert "gives $19,493 million for total revenue" in result["answer"]
+        assert "$62,286 million" in result["answer"] and "smaller" not in result["answer"]
+    sec.down = True
+    assert "smaller models" in ask(start(model), why)["answer"]  # nothing to compare with
+
+
 def test_an_explanation_is_shown_without_the_comparison_when_the_sec_is_down(
     start: Start, sec: SecSite
 ) -> None:
@@ -758,7 +823,9 @@ def test_mcp_searches_and_lists_the_library(start: Start) -> None:
 # ---- the user tests ------------------------------------------------------------------------
 
 
-def test_the_checks_around_the_user_tests_pass_on_a_good_site(start: Start) -> None:
+def test_the_checks_around_the_user_tests_pass_on_a_good_site(
+    start: Start, monkeypatch: pytest.MonkeyPatch
+) -> None:
     """scripts/user_tests.py, answered by the app in this process instead of a server."""
     script, client = load_script("user_tests"), start()
     site = script.Site("http://testserver")
@@ -773,6 +840,13 @@ def test_the_checks_around_the_user_tests_pass_on_a_good_site(start: Start) -> N
         return reply.status_code, reply.text
 
     site.call = call
+    monkeypatch.setattr(script, "ADDED", (("TSLA", 2024),))
+    for _ in range(2):  # the second time it is there
+        assert re.search(
+            r"version \S+, commit \S+, model .+ companies, \d+ reports$", script.prepare(site)
+        )
+        assert site.metered == 1
+    assert "$97,690 million" in site.ask("Tesla total net sales in fiscal 2024")[1]["answer"]
     found = script.check_site(site)
     assert len(found) > 10 and [(name, wrong) for name, wrong in found if wrong] == []
 

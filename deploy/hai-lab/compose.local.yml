@@ -1,0 +1,18 @@
+# The server's setup on a developer's computer, to run scripts/user_tests.py before a pull
+# request (docs/testing.md). It builds the image from the working folder.
+services:
+  llama:
+    restart: "no"
+  qdrant:
+    restart: "no"
+  finsight:
+    image: finwren:local
+    build: ../..
+    restart: "no"
+    ports: ["127.0.0.1:7860:7860"]
+    environment:
+      FINSIGHT_SITE_LABEL: Local
+      FINSIGHT_RATE_LIMIT_PER_MINUTE: "1000" # the tests need not wait for their turn
+      FINSIGHT_HELP_PER_MINUTE: "1000"
+  finsight-staging: # not started here, but Compose wants every service to have an image
+    image: finwren:local

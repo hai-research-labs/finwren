@@ -341,7 +341,7 @@ _YEAR_ENDED = re.compile(
 _LISTED_YEARS = re.compile(
     r"(?<!between )\b(?:19|20)\d{2}\s*(?:,|&|and|or)\s*(?:in )?(?:19|20)\d{2}\b"
 )
-_EACH_YEAR = re.compile(r"\b(?:for |in )?(?:each|every|per|by) (?:fiscal )?year\b|\bover time\b")
+EACH_YEAR = re.compile(r"\b(?:for |in )?(?:each|every|per|by) (?:fiscal )?year\b|\bover time\b")
 _WHOLE_PERIOD = re.compile(r"\bover the whole period\b")
 _LEAD = re.compile(
     r"^(?:(?:(?:and|so|hey|hi|please|can you|could you|tell me|give me|show me|calculate"
@@ -450,9 +450,9 @@ def _read(question: str, ticker: str, companies: Mapping[str, str]) -> Query | N
     if not years or (len(named) > 1 and several is None):
         return None
     listed_years = _LISTED_YEARS.search(main) is not None
-    each_year = _EACH_YEAR.search(main) is not None or listed_years
+    each_year = EACH_YEAR.search(main) is not None or listed_years
     whole_period = _WHOLE_PERIOD.search(main) is not None
-    main = _WHOLE_PERIOD.sub(" ", _EACH_YEAR.sub(" ", main))
+    main = _WHOLE_PERIOD.sub(" ", EACH_YEAR.sub(" ", main))
     main = _tidy(_PERIOD.sub(" ", main).replace("?", " "))
 
     average = _AVERAGE_OVER.search(main)

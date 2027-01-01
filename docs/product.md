@@ -45,7 +45,7 @@ R1 is served today for figures: citations, the calculator, the SEC cross-check, 
   the question was not recognized as asking for it, or the SEC could not be reached. The reader should check the passage.
 - **Withheld:** an answer was written but failed a check.
 
-Its measurements are in the [README](../README.md#results). The features to come have a number each. They are built in this
+Its measurements are in the [results](results.md). The features to come have a number each. They are built in this
 order: A1, the first part of A5 (the help chat and a tidier main page), the rest of A3, the agent of A5, A2, A6.
 
 | | Feature | Serves | Measure | Target before the next feature starts |

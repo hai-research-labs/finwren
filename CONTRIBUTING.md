@@ -21,7 +21,7 @@ uv run pre-commit install --hook-type pre-commit --hook-type pre-push
 uv run pytest
 ```
 
-To run the site with the model, follow "Run it" in the [README](README.md#run-it).
+To run the site with the model, follow [docs/running.md](docs/running.md).
 
 ## Propose a change
 

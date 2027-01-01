@@ -17,7 +17,14 @@ from rank_bm25 import BM25Okapi
 from finsight.brand import render
 from finsight.config import Settings
 
-DOCUMENTS = ("README.md", "docs/product.md", "docs/data.md", "docs/engineering-log.md")
+DOCUMENTS = (
+    "README.md",
+    "docs/results.md",
+    "docs/running.md",
+    "docs/product.md",
+    "docs/data.md",
+    "docs/engineering-log.md",
+)
 LOG = "Engineering log"
 MAX_CHARS = 1_600  # a longer section is cut between its lines
 

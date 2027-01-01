@@ -8,6 +8,7 @@ from finsight.sec.years import (
     ends_early_in,
     looks_ahead,
     moved,
+    nothing_since,
     other_years,
     printed,
     report_year,
@@ -67,6 +68,27 @@ def test_several_years(question: str, years: tuple[int, ...] | None) -> None:
 )
 def test_since(question: str, start: int | None) -> None:
     assert since(question) == start
+
+
+@pytest.mark.parametrize(
+    ("question", "answer", "expected"),
+    [
+        ("Boeing revenue growth since 2018",
+         "A = Total revenue, 2018: $101 million [Source 1]\n"
+         "B = Total revenue, 2017: $94 million [Source 1]\nFormula: (A - B) / B * 100",
+         (2018, [2017, 2018])),
+        ("How much has Boeing's revenue grown since 2018?", "Revenue growth, 2018: 7.6%",
+         (2018, [2018])),
+        ("Boeing revenue growth since 2018", "Revenue growth, 2018 to 2025: -11.5%", None),
+        ("Boeing revenue since 2025", "Total revenue, 2025: $89 million", None),  # no change asked
+        ("Boeing revenue growth since 2018", "Revenue grew thanks to higher deliveries.", None),
+        ("Boeing revenue growth in 2018", "Revenue growth, 2018: 7.6%", None),
+    ],
+)  # fmt: skip
+def test_a_change_before_the_year_is_none_since(
+    question: str, answer: str, expected: tuple[int, list[int]] | None
+) -> None:
+    assert nothing_since(question, answer) == expected
 
 
 def test_since_ends_with_the_last_year() -> None:

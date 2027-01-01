@@ -79,6 +79,15 @@ PASSAGES = [
         "Boeing\nTotal revenue increased by $4,322 million, or 7%, due to higher deliveries.",
     ),
     Chunk(
+        "b10",
+        "BA",
+        "BOEING CO",
+        2021,
+        "Item 7. MD&A",
+        "Commercial Airplanes\nTotal revenue increased 20.5% to $19,493 million in 2021 due to "
+        "higher deliveries of the smaller models.",
+    ),
+    Chunk(
         "o1",
         "ORLY",
         "O REILLY AUTOMOTIVE INC",

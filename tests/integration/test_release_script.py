@@ -256,3 +256,17 @@ def test_the_model_server_keeps_no_old_prompts_in_memory() -> None:
     services = (SCRIPT.parent / "compose.yml").read_text("utf-8").split("\n  llama:\n")[1]
     command = services.split("command:")[1].split("healthcheck:")[0]
     assert "--cache-ram 0" in command
+
+
+def test_a_developers_computer_runs_what_the_server_runs() -> None:
+    """compose.local.yml and compose.gpu.yml only add to compose.yml, so a test there counts."""
+    server, local, card = (
+        (SCRIPT.parent / name).read_text("utf-8")
+        for name in ("compose.yml", "compose.local.yml", "compose.gpu.yml")
+    )
+    build = re.search(r"llama\.cpp:server-(b\d+)", server)
+    assert build and re.search(rf"llama\.cpp:server-cuda\d+-{build[1]}\n", card)
+    assert "command:" not in local + card  # the model and its settings are those of the server
+    assert '"127.0.0.1:7860:7860"' in local  # not open to the network
+    # The file with the contact address and the keys never gets into the repository.
+    assert "finsight.env" in (SCRIPT.parents[2] / ".gitignore").read_text("utf-8").split()

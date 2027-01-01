@@ -15,6 +15,7 @@ except `share.svg`, whose line of text needs the font Inter.
 | `static/brand/share.png` | the picture shown when a link to the site is shared, 1200 x 630 |
 | `share.svg` | the drawing that `share.png` is made from |
 | `banner.png` | top of the README, on light and dark: the middle of `share.svg` (from y = 149, 340 high) with round corners, at twice its size |
+| `demo.gif` | README: two questions asked on the live site in a window of 1000 x 900. Record it again when the chat page changes |
 | `app-icon.svg` `circle-icon.svg` | profile pictures: square, and round where a site cuts a circle |
 | `compact-badge.svg` | a small mark on slides or documents |
 

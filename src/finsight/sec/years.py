@@ -112,8 +112,12 @@ def since(question: str) -> int | None:
 
 
 def up_to(question: str, last: int) -> str:
-    """ "Boeing revenue since 2018" -> "Boeing revenue from 2018 to 2025"."""
-    return _SINCE.sub(rf"from \1 to {last}", in_full(question))
+    """ "Boeing revenue since 2018" -> "Boeing revenue from 2018 to 2025". Since the last year
+    itself there is that one year, and no change to speak of."""
+    question = in_full(question)
+    if since(question) == last:
+        return question if _CHANGE.search(question) else _SINCE.sub(r"in \1", question)
+    return _SINCE.sub(rf"from \1 to {last}", question)
 
 
 def several_years(question: str) -> tuple[tuple[int, ...], str] | None:
@@ -211,6 +215,16 @@ def years_left_out(question: str, answer: str) -> list[int]:
         return []
     asked = years_in(in_full(question)) if _CHANGE.search(question) else set(several[0])
     return sorted(asked - given - years_in(answer))
+
+
+def nothing_since(question: str, answer: str) -> tuple[int, list[int]] | None:
+    """(2018, the years given) when a change "since 2018" is asked for and the answer has no
+    figure of a later year: the growth from 2017 to 2018 is not the growth since 2018."""
+    start, given = since(question), _given(answer)
+    if start is None or not given or max(given) > start:
+        return None
+    asks_change = _CHANGE.search(question) or _CALCULATION.search(answer)
+    return (start, sorted(given)) if asks_change else None
 
 
 def other_years(question: str, answer: str) -> tuple[list[int], list[int]] | None:

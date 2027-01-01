@@ -66,7 +66,7 @@ COPY --from=builder --chown=app:app /app/.venv /app/.venv
 COPY --from=weights --chown=app:app /weights /weights
 # What the help chat answers from, besides the pages of the site.
 COPY README.md /app/about/
-COPY docs/product.md docs/data.md docs/engineering-log.md /app/about/docs/
+COPY docs/results.md docs/running.md docs/product.md docs/data.md docs/engineering-log.md /app/about/docs/
 
 ENV PATH="/app/.venv/bin:$PATH" \
     PYTHONUNBUFFERED=1 \

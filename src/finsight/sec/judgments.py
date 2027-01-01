@@ -17,15 +17,15 @@ from __future__ import annotations
 
 import re
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Literal
 
 from finsight.schemas import CalculationInfo
 from finsight.sec.asked import asked_item
 from finsight.sec.facts import METRICS
-from finsight.sec.formulas import OPERAND, Query, Unit, evaluate_with, read
+from finsight.sec.formulas import EACH_YEAR, OPERAND, Query, Unit, evaluate_with, read
 from finsight.sec.ratios import Result, calculation_info, written
-from finsight.sec.years import YEAR, in_full, is_a_range, several_years, years_in
+from finsight.sec.years import YEAR, in_full, is_a_range, several_years, since, years_in
 
 Claim = Literal["up", "down", "better", "worse", "changed"]
 
@@ -47,6 +47,19 @@ _CHANGED = re.compile(
     r"|^how (?:does|did|do) (?P<item2>.+?) compare\b(?P<rest2>.*)$",
     _FLAGS,
 )
+# "Revenue growth since 2018", "by how much has revenue fallen since 2018": no yes or no is
+# asked, but the same comparison. "Average growth" and "growth in each year" are other figures.
+_BY_HOW_MUCH = re.compile(
+    r"^(?:(?:and|so|ok|okay)[, ]+)*(?:by )?how (?:much|far|fast) (?:has|have|did|is|are) ", _FLAGS
+)
+_SIZE_OF_MOVE = re.compile(
+    r"(?<!average )(?<!annual )(?<!yearly )(?<!mean )"
+    r"\b(?:(?:the|total|overall|cumulative|percent(?:age)?|%) )*"
+    r"(?:growth(?: rate)?|change|increase|decrease|decline|drop|fall|rise|reduction)"
+    r"(?: (?:in|of)(?: the)?)?\b(?! in each)",
+    _FLAGS,
+)
+_IN_PERCENT = re.compile(r"(?: in)? (?:percent(?:age)?(?: terms)?|%)(?=[ ?.]|$)", _FLAGS)
 _COMPARED = re.compile(
     r"\b(?:compared (?:to|with)|relative to|versus|vs\.?|than|against|from the (?:prior|previous)"
     r" year|(?:over|on|than|from) (?:the )?(?:prior|previous|last) year|year[- ](?:over|on)[- ]year"
@@ -150,6 +163,7 @@ class Judgment:
     now: str = ""  # moves: the formulas of the two years
     before: str = ""
     years: tuple[int, int] = (0, 0)
+    in_percent: bool = False  # say by how many percent an amount rose or fell
 
     @property
     def item(self) -> tuple[str, int] | None:
@@ -209,7 +223,7 @@ def judge(
     if changed:
         text = (changed["item"] or changed["item2"]) + " " + (changed["rest"] or changed["rest2"])
     elif not _YES_NO.match(text):
-        return None
+        return _size_of_move(text, ticker, companies, latest)
     if _MORE_OR_LESS.search(text):
         return None
     moves = {m.lastgroup for m in _MOVE.finditer(text)}
@@ -277,6 +291,26 @@ def judge(
         f"fiscal {last}",
     )
     return Judgment(kind, query, measure.label, claim, years=(last, last))
+
+
+def _size_of_move(
+    text: str, ticker: str, companies: Mapping[str, str], latest: int | None
+) -> Judgment | None:
+    """How much an item changed from the year after "since" to the last one filed."""
+    first = since(text)
+    if first is None or latest is None or latest <= first:
+        return None
+    text = _IN_PERCENT.sub(" ", _START.sub(" ", text))
+    asked = _BY_HOW_MUCH.match(text)
+    words = _MOVE if asked or not _SIZE_OF_MOVE.search(text) else _SIZE_OF_MOVE
+    if words is _MOVE and not asked:
+        return None
+    item, found = words.subn(" ", text[asked.end() :] if asked else text)
+    if found != 1 or _LOSS.search(item) or EACH_YEAR.search(item):
+        return None
+    item = _DIVIDENDS.sub("dividends paid", _without_period(re.sub(r"\bby\b", " ", item)))
+    move = _move(item, first, latest, "changed", ticker, companies)
+    return replace(move, in_percent=True) if move else None
 
 
 def _without_period(text: str) -> str:
@@ -366,11 +400,15 @@ def verdict(judgment: Judgment, result: Result, question: str = "") -> str | Non
         answer = "" if judgment.claim == "changed" else "No. "
         return f"{answer}{label} stayed about the same: {before} in fiscal {first} and {last}."
     rose = line.value > 0
+    amounts = [evaluate_with(f, values) for f in (judgment.before, judgment.now)]
+    by = ""
+    if judgment.in_percent and query.unit == "usd" and min(amounts) > 0:
+        by = f" by {abs(amounts[1] / amounts[0] - 1) * 100:,.1f}%,"
     good = rose if judgment.label in _MORE_IS_BETTER else not rose
     holds = {"up": rose, "down": not rose, "better": good, "worse": not good}.get(judgment.claim)
     answer = "" if holds is None else "Yes. " if holds else "No. "
     return (
-        f"{answer}{label} {'rose' if rose else 'fell'} from {before} in fiscal {first} "
+        f"{answer}{label} {'rose' if rose else 'fell'}{by} from {before} in fiscal {first} "
         f"to {now} in fiscal {last}"
         f"{', each as first reported' if apart else ''}."
     )

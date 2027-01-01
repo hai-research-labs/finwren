@@ -26,6 +26,7 @@ from finsight.checks.guardrails import (
     check_input,
     check_output,
     cite_one_by_one,
+    cite_where_printed,
     cited_sources,
 )
 from finsight.checks.mentions import names_in, not_mentioned
@@ -61,7 +62,7 @@ if TYPE_CHECKING:
     from finsight.rag.table_cell import Cell
     from finsight.sec.asked import Asked
     from finsight.sec.documents import Documents
-    from finsight.sec.explanation_check import ExplanationCheck
+    from finsight.sec.explanation_check import ExplanationCheck, Said
     from finsight.sec.formulas import Query
     from finsight.sec.parts import PartsLookup
     from finsight.sec.ratios import Line
@@ -284,8 +285,19 @@ class AnswerService:
         company = self.series.company(req.question, req.filters.ticker if req.filters else None)
         if company is None:
             return []
+        from finsight.sec.judgments import judge
+        from finsight.sec.years import since
+
         ticker, name = company
-        return growth_choices(req.question, ticker, {ticker: display_name(name)})
+        question, start = req.question, since(req.question)
+        if start is not None:
+            if judge(question, ticker, {ticker: name}, start + 1):
+                return []  # "growth since 2018" is the one up to the last year filed
+            try:
+                question = self.series.up_to_last_filed(question, ticker)
+            except Exception as e:  # SEC unreachable: the report is read instead
+                log.warning("the last year filed is not known: %s", e)
+        return growth_choices(question, ticker, {ticker: display_name(name)})
 
     def _nothing_asked(self, req: AskRequest) -> tuple[str, list[str]] | None:
         """For a question that names one listed company and nothing to look up ("ok adobe
@@ -656,20 +668,28 @@ class AnswerService:
         verification: Verification | None = "in_source"
         sec_reached = True
         from_sec = no_reason = False
-        from finsight.sec.years import listed, other_years, years_left_out
+        from finsight.sec.years import listed, nothing_since, other_years, years_left_out
 
         other = other_years(req.question, text) if out.ok else None
-        if other is not None:
+        too_early = nothing_since(req.question, text) if out.ok else None
+        if other is not None or too_early is not None:
             with tracer.step("year check") as t:
                 t.ok = False
                 t.detail = "Failed: the answer is not about the years asked for"
-            message, out = _years_message(*other), Verdict(False, Reason.OTHER_YEAR)
+            if too_early is not None:
+                message = (
+                    f"The question is about the time since {too_early[0]}, but the figures I "
+                    f"found are for {listed(too_early[1])}, so I won't show an answer."
+                )
+            elif other is not None:
+                message = _years_message(*other)
+            out = Verdict(False, Reason.OTHER_YEAR)
             if self._can_ask_sec(req):
                 check = self._filed_value(req, tracer)
                 sec_reached = check.sec_reached
                 message, from_sec = check.message or message, check.message is not None
         elif out.ok and self._can_ask_sec(req):
-            check = self._cross_check(req, text, tracer)
+            check = self._cross_check(req, text, passages, tracer)
             sec_reached = check.sec_reached
             if check.message is not None and not (read is not None and read.apart):
                 message, out = check.message, Verdict(False, Reason.XBRL_MISMATCH)
@@ -821,7 +841,7 @@ class AnswerService:
         checked, verdict, _ = _verify(text, sources)
         fine = verdict.ok and other_years(req.question, checked) is None
         if fine and self._can_ask_sec(req):
-            check = self._cross_check(req, checked, Tracer(req.question))
+            check = self._cross_check(req, checked, given, Tracer(req.question))
             # A standard item, such as net income, has to be the one that the company filed.
             verified = check.message is None and (standard is None or check.verified)
             fine = verified or apart is not None
@@ -1314,10 +1334,12 @@ class AnswerService:
                 return [question] if asked_item(question, sec.ticker, companies) == asked else []
         return []
 
-    def _cross_check(self, req: AskRequest, text: str, tracer: Tracer) -> SecCheck:
+    def _cross_check(
+        self, req: AskRequest, text: str, passages: Sequence[Passage], tracer: Tracer
+    ) -> SecCheck:
         """Compare an answer that passed the other checks with the company's SEC data:
         first each figure it uses, then its result with the item asked for."""
-        from finsight.sec.explanation_check import explain_check
+        from finsight.sec.explanation_check import explain_check, explain_part
         from finsight.sec.xbrl_check import (
             check_asked,
             cross_check,
@@ -1346,7 +1368,12 @@ class AnswerService:
                 )
                 return SecCheck(message=explain(inputs, sec.company))
             said = self._explanation(req, text, sec)
-            if said is not None:
+            # "Sales fell" is true of the company and of most of its parts: only a figure of the
+            # company in the answer shows that the reasons beside it are the company's.
+            part = None
+            if said is None or (said.wrong is None and not said.figures):
+                part = self._read_in_one_part(req, text, passages, sec)
+            if said is not None and part is None:
                 t.ok = said.wrong is None
                 t.detail = (
                     f"{said.agreed} statement(s) about the company's {said.key.replace('_', ' ')} "
@@ -1360,6 +1387,10 @@ class AnswerService:
                     if said.wrong is None
                     else SecCheck(message=explain_check(said, sec.facts, sec.company))
                 )
+            if part is not None:
+                t.ok = False
+                t.detail = f"Failed: {part[1].written} in the passage is not of all of {sec.ticker}"
+                return SecCheck(message=explain_part(part[1], part[0], sec.facts, sec.company))
             result = check_asked(sec.asked, text, sec.facts)
             if result is not None:
                 t.ok = result.ok
@@ -1383,6 +1414,35 @@ class AnswerService:
     def _explanation(self, req: AskRequest, text: str, sec: SecData) -> ExplanationCheck | None:
         """What an explanation says about the company's totals, beside the figures it filed."""
         from finsight.sec.explanation_check import check_explanation
+
+        question = self._explained(req, sec)
+        if question is None:
+            return None
+        return check_explanation(question, text, sec.facts, sec.ticker, sec.company)
+
+    def _read_in_one_part(
+        self, req: AskRequest, text: str, passages: Sequence[Passage], sec: SecData
+    ) -> tuple[str, Said] | None:
+        """The item, and what the cited passages say about it, when it is not the figure of the
+        whole company: then the reasons they give are those of one part."""
+        from finsight.sec.asked import item_explained
+        from finsight.sec.explanation_check import read_in_one_part
+        from finsight.sec.years import report_year
+
+        question = self._explained(req, sec)
+        if question is None:
+            return None
+        cited = []
+        for i, p in enumerate(passages, start=1):
+            year = report_year(p.source)
+            if f"[Source {i}]" in text and year and p.source.startswith(f"{sec.ticker} "):
+                cited.append((p.text, year))
+        key = item_explained(question, sec.ticker, {sec.ticker: sec.company})
+        said = read_in_one_part(question, cited, sec.facts, sec.ticker, sec.company)
+        return (key, said) if key and said else None
+
+    def _explained(self, req: AskRequest, sec: SecData) -> str | None:
+        """The question with its year, when its explanation can be compared with SEC data."""
         from finsight.sec.years import years_in
 
         if not asks_for_words(req.question):
@@ -1391,8 +1451,7 @@ class AnswerService:
         years = years_in(req.question) or ({picked} if picked else set())
         if any(self._net_sales_apart(req.question, sec.ticker, year) for year in years):
             return None  # the SEC's data holds only the larger total
-        question = f"{req.question} {max(years)}" if years else req.question
-        return check_explanation(question, text, sec.facts, sec.ticker, sec.company)
+        return f"{req.question} {max(years)}" if years else req.question
 
     def _filed_value(self, req: AskRequest, tracer: Tracer) -> SecCheck:
         """The model did not find the answer in the passages. When the question asks for a
@@ -1538,6 +1597,7 @@ def _verify(text: str, sources: Sequence[str]) -> tuple[str, Verdict, Calculatio
         return text, Verdict(False, Reason.BAD_CALCULATION), None
     if checked is None:
         text = in_printed_scale(attribute_citation(cite_one_by_one(text), sources), sources)
+        text = cite_where_printed(text, sources)
         return text, check_output(text, sources), None
     calc = checked.calculation
     info = CalculationInfo(
