@@ -103,6 +103,44 @@ def test_what_the_pages_do_not_say() -> None:
     assert (reply.kind, reply.reason) == ("sections", "not_found")
 
 
+def test_a_question_about_something_else_gets_no_page_parts() -> None:
+    for says in ("OFF_TOPIC", "OFF_TOPIC.", "That is OFF_TOPIC"):
+        reply = ask(says, "how do I cook rice")
+        assert (reply.kind, reply.reason, reply.links) == ("declined", "off_topic", ())
+        assert reply.text.startswith("I can only answer questions about Wrenly: what it does")
+
+
+@pytest.mark.parametrize(
+    ("question", "previous", "kind"),
+    [
+        ("who is simba?", [], "declined"),
+        ("how do i cook rice in 2024", [], "declined"),  # a number alone fits many pages
+        ("how much does it cost?", [], "sections"),
+        ("price", [], "sections"),  # the pages say "free"
+        ("hi", [], "sections"),
+        ("what is this?", [], "sections"),
+        ("", [], "sections"),
+        ("and why?", ["who is simba?"], "declined"),
+        ("and why?", ["How many seconds does an answer take?"], "sections"),
+    ],
+)
+def test_without_the_model_a_question_our_pages_have_no_word_of(
+    question: str, previous: list[str], kind: str
+) -> None:
+    for reply in (
+        bot(None).reply(question, previous),
+        bot(Broken()).reply(question, previous),
+        bot(FakeLLM("no")).reply(question, previous, refused=lambda: "limit"),
+    ):
+        assert reply.kind == kind and bool(reply.links) == (kind == "sections")
+
+
+def test_a_word_that_only_the_log_quotes_is_not_one_of_our_pages() -> None:
+    told = Section("Odd questions", LOG, "/log", 'Found by "how do I cook rice".')
+    index = HelpIndex([*SECTIONS, told])
+    assert not index.knows("how do I cook rice") and index.knows("how much does it cost?")
+
+
 @pytest.mark.parametrize("question", ["Apple's net income in 2023", "What is boeing revenue?"])
 def test_a_company_figure_goes_to_the_main_chat_without_the_model(question: str) -> None:
     llm = FakeLLM("no")

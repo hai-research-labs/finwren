@@ -9,6 +9,15 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · Wren Help answered a question about something else with parts of our pages
+
+**Found by.** Visitors' questions on the admin page (issue #165).
+**Symptom.** "who is simba?" and "how do i cook rice" got "I found no clear answer to this on our pages. These parts come closest", and two parts that have nothing to do with the question.
+**Cause.** The model had one reply for two cases: our pages do not cover something about FinWren, and the question is not about FinWren at all. Without the model, the first sections of the guide were shown when no word matched.
+**Change.** The rules have a second reply, `OFF_TOPIC`. The visitor then reads what can be asked, and sees no page parts. Without the model the same text is given when our pages have no word of the question (`HelpIndex.knows`). This log does not count: it quotes such questions. The admin page shows "Not about the product".
+**Limits.** The model decides what is about FinWren. Without the model one shared word is enough to get page parts: "best movie" finds "best". The written replies are not measured yet with the real model; `docs/help-questions.tsv` has the new questions.
+**Tests.** `test_a_question_about_something_else_gets_no_page_parts`, `test_without_the_model_a_question_our_pages_have_no_word_of`, `test_the_help_chat_answers_from_the_pages_and_is_metered`, 8 questions in `docs/help-questions.tsv`, and one in `scripts/user_tests.py`.
+
 ## 2027-01-01 · Depreciation was subtracted from net property
 
 **Found by.** FinanceBench on a laptop (issue #150).

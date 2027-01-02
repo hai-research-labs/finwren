@@ -220,10 +220,19 @@ class HelpIndex:
 
     def __init__(self, sections: Iterable[Section]) -> None:
         self.sections = [s for s in sections if words(s.text)]
-        self._bm25 = BM25Okapi([words(f"{s.title} " * 3 + s.text) for s in self.sections])
+        texts = [words(f"{s.title} " * 3 + s.text) for s in self.sections]
+        self._bm25 = BM25Okapi(texts)
+        # The log quotes what visitors typed, also what has nothing to do with the product.
+        spoken = (t for s, t in zip(self.sections, texts, strict=True) if s.page != LOG)
+        self._words = frozenset(w for text in spoken for w in text)
         # The guide is written for visitors; the log is long and about faults.
         weights = {"Guide": 1.5, LOG: 0.8}
         self._weight = np.array([weights.get(s.page, 1.0) for s in self.sections])
+
+    def knows(self, question: str) -> bool:
+        """Whether our pages have a word of the question; also for one without a word of its own."""
+        asked = [w for w in words(question) if len(w) > 2 and not w.isdigit()]
+        return not asked or any(w in self._words or w in _MEANT for w in asked)
 
     def material(self, question: str, before: str = "") -> list[Section]:
         """What the model reads: the whole guide, which is short and answers most questions

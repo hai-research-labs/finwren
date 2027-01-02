@@ -157,6 +157,7 @@ A fault that was reported and fixed keeps a test, so that it cannot come back un
 | #168 | Net sales were answered with the total that includes membership fees | `test_net_sales_beside_a_larger_total` `test_net_sales_are_not_the_total_with_membership_fees` |
 | #173 | A percentage made from amounts in different units could be shown | `test_a_ratio_a_thousand_times_off_has_mixed_units` `test_an_answer_that_fails_a_check_is_withheld` |
 | #150 | Depreciation was subtracted from a figure that was net already | `test_depreciation_is_not_subtracted_from_the_net_figure` `test_depreciation_is_not_subtracted_twice` |
+| #165 | The help chat answered a question about something else with parts of our pages | `test_a_question_about_something_else_gets_no_page_parts` `test_without_the_model_a_question_our_pages_have_no_word_of` |
 | #181 | The margin of one division was given for the whole company | `test_the_margin_of_a_division_is_not_given_for_the_company` `test_the_whole_company_and_its_parts_side_by_side` |
 | #180 | The reasons of one division were given for the whole company | `test_reasons_read_in_the_section_on_one_part_are_noticed` `test_the_reasons_of_one_division_are_not_given_for_the_company` |
 | #100 | Questions about text were searched like questions about figures | `test_a_reason_is_searched_in_the_words_of_an_explanation` `test_a_description_is_searched_as_it_is_asked` `test_a_question_that_asks_why_is_answered_in_words` |

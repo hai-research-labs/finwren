@@ -1042,7 +1042,9 @@ def test_each_visitor_sees_only_their_own_use_also_after_a_restart(start: Start)
 def written_from_the_pages(body: dict[str, Any]) -> dict[str, Any]:
     """The provider of the large model: answers from the first section it was given."""
     asked = body["messages"][-1]["content"].rsplit("Question: ", 1)[-1]
-    text = "NOT_FOUND" if "weather" in asked else "It is free to use, without an account [1]."
+    text = "It is free to use, without an account [1]."
+    if "weather" in asked or "joke" in asked:
+        text = "NOT_FOUND" if "weather" in asked else "OFF_TOPIC"
     return {
         "model": "small/cheap",
         "choices": [{"message": {"content": text}}],
@@ -1075,11 +1077,13 @@ def test_the_help_chat_answers_from_the_pages_and_is_metered(
         assert (free["kind"], free["links"][0]["url"]) == ("answer", "/")
         other = client.post("/help", json={"question": "how is the weather?"}).json()
         assert (other["kind"], other["reason"]) == ("sections", "not_found")
+        joke = client.post("/help", json={"question": "tell me a joke"}).json()
+        assert (joke["kind"], joke["reason"], joke["links"]) == ("declined", "off_topic", [])
         # A figure of a company is for the main chat, which still works.
         figure = client.post("/help", json={"question": "Apple's net sales in 2023"}).json()
-        assert (figure["kind"], len(provider.requests)) == ("main_chat", 2)
+        assert (figure["kind"], len(provider.requests)) == ("main_chat", 3)
         assert "383,285" in ask(client, NET_SALES)["answer"]
-        assert client.get("/me").json()["requests"] == 4
+        assert client.get("/me").json()["requests"] == 5
         path, headers, body = provider.requests[0]
         assert path == "/chat/completions" and body["models"] == ["a/b", "c/d"]
         assert headers["authorization"] == "Bearer secret-key"
@@ -1089,11 +1093,12 @@ def test_the_help_chat_answers_from_the_pages_and_is_metered(
         assert stored(settings, costs) == [
             ("openrouter:small/cheap", 1_000, 0.0002, 0),
             ("openrouter:small/cheap", 1_000, 0.0002, 0),
+            ("openrouter:small/cheap", 1_000, 0.0002, 0),
             (None, 0, 0.0, 0),
         ]
         kept = stored(settings, "SELECT question, kind, links FROM help_questions")
-        assert kept[0] == ("is it free?", "answer", "/") and len(kept) == 3
-        assert client.delete("/me").json() == {"deleted": 4}
+        assert kept[0] == ("is it free?", "answer", "/") and len(kept) == 4
+        assert client.delete("/me").json() == {"deleted": 5}
         assert stored(settings, "SELECT * FROM help_questions") == []
 
 
