@@ -38,8 +38,8 @@ three labels: **SEC verified**, **Found in the filing, not SEC verified**, or **
 
 - **Small and self-hosted.** One server with two CPU cores and no GPU answers the questions about companies,
   without a paid model service. Only the help chat about FinWren itself uses one.
-- **A fine-tune with a measured gain.** 429 of 530 number questions right, 365 before. Where the passages lack the
-  answer, it invents a number for 13 of 93 questions; the same model untrained does so for 70.
+- **A fine-tune with a measured gain.** With the right passages given, 429 of 530 number questions right, 365 before.
+  Where the passages lack the answer, it invents a number for 13 of 93 questions, 77 before.
 - **Made for AI assistants too.** A public MCP server gives Claude and other assistants the same checked answers.
 - **Open about its faults.** The [engineering log](docs/engineering-log.md) gives the cause and the fix of every
   fault found, and the experiments that failed.

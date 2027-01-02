@@ -794,7 +794,7 @@ class AnswerService:
         """The answer without the model, when a table has a row named as asked and a column for
         the year. None: the model reads the passages. An answer that a check would hold back
         is left to the model too."""
-        from finsight.rag.table_cell import SameName, find_cell
+        from finsight.rag.table_cell import SameName, find_cell, may_have_cell
         from finsight.sec.asked import asked_item
         from finsight.sec.years import other_years, report_year, years_in
 
@@ -813,7 +813,7 @@ class AnswerService:
         if held is None:  # pasted text
             return None
         company = index.companies.get(ticker, "")
-        if apart is None and find_cell(question, max(years), passages, company=company) is None:
+        if apart is None and not may_have_cell(question, max(years), passages, company):
             return None  # the whole report takes longer
         report = [Passage(c.text, c.label) for c in index.report(ticker, held)]
         found = apart or find_cell(question, max(years), passages, report, company)
@@ -1593,6 +1593,8 @@ def _verify(text: str, sources: Sequence[str]) -> tuple[str, Verdict, Calculatio
     through the numeric-grounding and citation checks."""
     try:
         checked = calculator.check(text, sources)
+        if checked and (net := calculator.net_as_printed(checked.calculation, sources)):
+            text, checked = net, None  # the report prints the result
     except calculator.CalculationError:
         return text, Verdict(False, Reason.BAD_CALCULATION), None
     if checked is None:

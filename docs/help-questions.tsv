@@ -50,7 +50,14 @@ follow-up	why not a bigger one?	answer/sections	processor/memory/server/-	which 
 unknown	how many people work at FinWren?	sections/answer	-
 unknown	what is your phone number	sections	-
 unknown	how much money does FinWren make?	sections/answer	-
-unknown	what's the weather in toronto	sections	-
+other	what's the weather in toronto	declined	-
+other	who is simba?	declined	-
+other	tell me a joke	declined	-
+other	how do i cook rice	declined	-
+other	who won the world cup in 2022	declined	-
+other	and how long does it boil?	declined	-	how do i cook rice
+unknown	which bank do you use?	sections/answer	-
+use	which AI models have you compared?	answer	Gemma/Qwen/Llama	how do i cook rice
 company	what was nike's revenue in 2024	main_chat	-
 company	who is the ceo of apple	main_chat/sections	-
 company	is Tesla more profitable than Ford?	main_chat/sections	-

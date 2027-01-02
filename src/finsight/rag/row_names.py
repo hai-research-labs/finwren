@@ -27,6 +27,7 @@ _FILLER = frozenset(_FILLER_TEXT.split())
 _YEAR = re.compile(r"(?:19|20)\d\d")
 # "(a)", "(3)" and "(in thousands)" after a name, and trademark signs, are no part of it.
 _NOTE = re.compile(r"\((?:[a-z\d]|in [^)]*)\)|[\u00ae\u2122]")
+_US = re.compile(r"\bu\. ?s\.(?: ?a\.)?")
 _FIGURE = re.compile(r"\(?-?\$?\s*\(?-?\d[\d,]*(?:\.\d+)?\)?\s*%?\)?")
 _MIN_WORDS = 2  # "sales" alone names rows in every other table
 
@@ -41,7 +42,7 @@ def _singular(word: str) -> str:
 
 def name_words(text: str) -> Words:
     """The words that tell one row from another: "Room nights (in millions)" -> room, night."""
-    found = re.findall(r"[a-z0-9&]+", _NOTE.sub(" ", text.lower()))
+    found = re.findall(r"[a-z0-9&]+", _NOTE.sub(" ", _US.sub("us", text.lower())))
     return frozenset(_singular(w) for w in found if w not in _FILLER and not _YEAR.fullmatch(w))
 
 

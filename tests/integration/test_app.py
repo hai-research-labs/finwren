@@ -220,6 +220,18 @@ def test_rows_with_one_name_and_other_figures_are_asked_about(start: Start) -> N
     assert "2022: 90" in answer
 
 
+def test_the_margin_of_a_division_is_not_given_for_the_company(start: Start) -> None:
+    """Issue #181: the model took the row of one division, which has the same name."""
+    client = start(lambda _: "Flight training center margin %, 2022: 12.1% [Source 1]")
+    question = "Boeing flight training center margin in 2022"
+    for result in (ask(client, question), by_mcp(client, "ask_10k", question=question)):
+        assert not result["refused"] and "2022: 15.7%" in result["answer"]
+    for part, margin in (("Commercial", "12.1%"), ("Defense", "24.2%")):
+        answer = ask(client, f"Boeing {part} Division flight training center margin in 2022")
+        assert f"{part} Division, fiscal year 2022: {margin}" in answer["answer"]
+        assert not answer["refused"] and answer["verification"] == "in_source"
+
+
 def test_the_total_of_a_revenue_table_is_not_shown_for_casino_revenue(start: Start) -> None:
     table = (
         "Year Ended December 31,\n2022 | 2021 | 2020\nRevenues\n"
@@ -574,6 +586,26 @@ def test_pasted_text_is_the_only_source(start: Start) -> None:
     assert result["verification"] == "in_source"
     assert ask(client, "Write me a poem about the ocean.", context=text)["reason"] == "off_topic"
     assert ask(client, "Write me a poem about the ocean.", context=text)["reason"] == "off_topic"
+
+
+def test_depreciation_is_not_subtracted_twice(start: Start) -> None:
+    """Issue #150: the model took 3M's net property for the cost and gave -$7,397 million."""
+    sheet = (
+        "Example Co. balance sheet\n2018 | 2017\nProperty, plant and equipment | 24,873 | 24,914\n"
+        "Less: Accumulated depreciation | (16,135) | (16,048)\n"
+        "Property, plant and equipment, net | 8,738 | 8,866"
+    )
+    question = "What is the net property, plant and equipment of Example Co. in 2018?"
+    for cost, calculated in (("8,738", False), ("24,873", True)):
+        reply = (
+            f"Inputs:\nA = Property, plant and equipment, 2018: ${cost} million [Source 1]\n"
+            "B = Accumulated depreciation, 2018: $16,135 million [Source 1]\n"
+            "Formula: A - B\nAnswer: $-7,397 million [Source 1]"
+        )
+        result = ask(start(lambda _, text=reply: text), question, context=sheet)
+        assert not result["refused"] and "$8,738 million [Source 1]" in result["answer"]
+        assert "7,397" not in result["answer"]
+        assert (result["calculation"] is not None) is calculated
 
 
 # ---- the SEC's site ---------------------------------------------------------------------
@@ -1010,7 +1042,9 @@ def test_each_visitor_sees_only_their_own_use_also_after_a_restart(start: Start)
 def written_from_the_pages(body: dict[str, Any]) -> dict[str, Any]:
     """The provider of the large model: answers from the first section it was given."""
     asked = body["messages"][-1]["content"].rsplit("Question: ", 1)[-1]
-    text = "NOT_FOUND" if "weather" in asked else "It is free to use, without an account [1]."
+    text = "It is free to use, without an account [1]."
+    if "weather" in asked or "joke" in asked:
+        text = "NOT_FOUND" if "weather" in asked else "OFF_TOPIC"
     return {
         "model": "small/cheap",
         "choices": [{"message": {"content": text}}],
@@ -1043,11 +1077,13 @@ def test_the_help_chat_answers_from_the_pages_and_is_metered(
         assert (free["kind"], free["links"][0]["url"]) == ("answer", "/")
         other = client.post("/help", json={"question": "how is the weather?"}).json()
         assert (other["kind"], other["reason"]) == ("sections", "not_found")
+        joke = client.post("/help", json={"question": "tell me a joke"}).json()
+        assert (joke["kind"], joke["reason"], joke["links"]) == ("declined", "off_topic", [])
         # A figure of a company is for the main chat, which still works.
         figure = client.post("/help", json={"question": "Apple's net sales in 2023"}).json()
-        assert (figure["kind"], len(provider.requests)) == ("main_chat", 2)
+        assert (figure["kind"], len(provider.requests)) == ("main_chat", 3)
         assert "383,285" in ask(client, NET_SALES)["answer"]
-        assert client.get("/me").json()["requests"] == 4
+        assert client.get("/me").json()["requests"] == 5
         path, headers, body = provider.requests[0]
         assert path == "/chat/completions" and body["models"] == ["a/b", "c/d"]
         assert headers["authorization"] == "Bearer secret-key"
@@ -1057,11 +1093,12 @@ def test_the_help_chat_answers_from_the_pages_and_is_metered(
         assert stored(settings, costs) == [
             ("openrouter:small/cheap", 1_000, 0.0002, 0),
             ("openrouter:small/cheap", 1_000, 0.0002, 0),
+            ("openrouter:small/cheap", 1_000, 0.0002, 0),
             (None, 0, 0.0, 0),
         ]
         kept = stored(settings, "SELECT question, kind, links FROM help_questions")
-        assert kept[0] == ("is it free?", "answer", "/") and len(kept) == 3
-        assert client.delete("/me").json() == {"deleted": 4}
+        assert kept[0] == ("is it free?", "answer", "/") and len(kept) == 4
+        assert client.delete("/me").json() == {"deleted": 5}
         assert stored(settings, "SELECT * FROM help_questions") == []
 
 

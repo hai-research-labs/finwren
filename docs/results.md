@@ -13,7 +13,7 @@ All test companies are absent from the training data.
 | The same 51 number questions when the model answers every one from the search: correct | **20** (19 before the search by row names, 21 with the library before 2026-12-29, 24 before the latest search change, 18 with the first search design; 33 with the right page given) |
 | Of these: answers shown after every check that are correct | **20 of 27** (74%), with 24 of the 51 questions declined or withheld; 11 of the 27 are labelled SEC verified |
 | 530 number questions on 40 companies, right passages given: correct | **429** (81%); before fine-tuning 365 as released, 308 built the same way; Gemma 4 E4B 432 |
-| 93 questions whose passages lack the answer: a number invented | **13**; same model untrained 70; Gemma 4 E4B 39 |
+| 93 questions whose passages lack the answer: a number invented | **13**; before fine-tuning 77 as released, 70 built the same way; Gemma 4 E4B 39 |
 | Multi-step calculations (83 of the 530): correct | **61**; untrained model 13 with a plain prompt, 48 with the show-your-work prompt and calculator |
 | Search, 1,431 questions on 42 companies: all numbers of the answer in the 4 passages found | **71.4%** formal, **81.8%** casual wording (first search design 54.9% and 39.8%) |
 | 87 facts, each asked in six wordings, end to end: correct of 522 | **364** (326 before the latest search change) |

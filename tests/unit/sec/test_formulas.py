@@ -213,6 +213,12 @@ def test_no_formula_when_the_question_contradicts_itself(question: str) -> None:
     assert read(question, "NKE", COMPANIES) is None
 
 
+@pytest.mark.parametrize("word", ["annual", "yearly", "average", "average annual", "total annual"])
+def test_annual_growth_over_several_years_is_asked_back(word: str) -> None:
+    question = f"Nike {word} net income growth from 2019 to 2022"
+    assert len(growth_choices(question, "NKE", COMPANIES)) == 3
+
+
 def test_decimals_follow_the_question() -> None:
     query = read("Nike current ratio in 2022, rounded to three decimal places", "NKE", COMPANIES)
     assert query is not None and query.decimals == 3

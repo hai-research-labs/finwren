@@ -207,6 +207,8 @@ def test_the_answer_comes_from_the_filed_figures(question: str, said: str | None
         "Will Nike's revenue grow in 2022?",
         "Nike revenue growth since 2023",  # the last one filed
         "Nike average revenue growth since 2020",
+        "annual revenue growth of Nike since 2020",  # of each year, or the average one
+        "Nike yearly revenue growth since 2020",
         "Nike revenue growth in each year since 2020",
         "Nike footwear revenue growth since 2020",
         "Nike revenue and net income growth since 2020",

@@ -59,6 +59,8 @@ _SIZE_OF_MOVE = re.compile(
     r"(?: (?:in|of)(?: the)?)?\b(?! in each)",
     _FLAGS,
 )
+# "annual revenue growth" can be the growth of each year or the average one, not the total.
+_A_YEAR = re.compile(r"\b(?:annual|yearly|average|mean)\b(?! reports?\b)", _FLAGS)
 _IN_PERCENT = re.compile(r"(?: in)? (?:percent(?:age)?(?: terms)?|%)(?=[ ?.]|$)", _FLAGS)
 _COMPARED = re.compile(
     r"\b(?:compared (?:to|with)|relative to|versus|vs\.?|than|against|from the (?:prior|previous)"
@@ -303,7 +305,7 @@ def _size_of_move(
     text = _IN_PERCENT.sub(" ", _START.sub(" ", text))
     asked = _BY_HOW_MUCH.match(text)
     words = _MOVE if asked or not _SIZE_OF_MOVE.search(text) else _SIZE_OF_MOVE
-    if words is _MOVE and not asked:
+    if not asked and (words is _MOVE or _A_YEAR.search(text)):
         return None
     item, found = words.subn(" ", text[asked.end() :] if asked else text)
     if found != 1 or _LOSS.search(item) or EACH_YEAR.search(item):

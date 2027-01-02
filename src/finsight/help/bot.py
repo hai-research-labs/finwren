@@ -32,7 +32,8 @@ from finsight.sec.years import years_in
 log = logging.getLogger("finsight")
 
 # answer: written by the model, with the sections it cites. sections: the matching sections.
-# main_chat: a question about a company. declined: advice, or an attempt to change the rules.
+# main_chat: a question about a company. declined: advice, an attempt to change the rules, or a
+# question about something else.
 Kind = Literal["answer", "sections", "main_chat", "declined"]
 MAX_CALLS = 4  # calls to the provider at one time; the server has other work to do
 
@@ -56,6 +57,7 @@ class Reply:
 
 NOT_FOUND = "NOT_FOUND"
 MAIN_CHAT = "MAIN_CHAT"
+OFF_TOPIC = "OFF_TOPIC"
 RULES = """\
 You are {name}, the help assistant on the website of {product}. You explain what {product} is, \
 how to use it, how it works and how it was built.
@@ -66,7 +68,9 @@ Rules:
 Do not write web addresses, except one that a section gives as something to type or paste. \
 Visitors do not see the sections: say "our pages", never "the sections" or "section 8".
 4. If the sections do not answer the question, reply with only: NOT_FOUND. When they say that \
-something does not exist or cannot be done, that is the answer.
+something does not exist or cannot be done, that is the answer. If the question has nothing to do \
+with {product}, this website, annual reports or AI models ("tell me a joke", "how do I cook \
+rice?"), reply with only: OFF_TOPIC.
 5. If the question asks for a figure or a fact about a certain company, or what its report \
 says, reply with only: MAIN_CHAT, also when it is a follow-up to such a question. But whether \
 {product} can do, knows or covers something, such as \
@@ -89,6 +93,10 @@ SENT_TO_MAIN = (
 )
 NO_ADVICE = "I can explain {product}, but I give no investment advice."
 NO_RULES = "I can only answer questions about {product}."
+ELSEWHERE = (
+    "I can only answer questions about {product}: what it does, how to use it, how it works and "
+    "how it was built."
+)
 # Why the sections are shown instead of a written answer.
 WHY: dict[str, str] = {
     "off": "These parts of our pages fit your question.",
@@ -186,26 +194,35 @@ class HelpBot:
         search = f"{previous[-1]} {question}" if short else question
         found = self._index.search(search)
         if self._llm is None:
-            return _sections(found, "off")
+            return self._unwritten(search, found, "off")
         if why := refused():
-            return _sections(found, why)
+            return self._unwritten(search, found, why)
         if not self._calls.acquire(blocking=False):
-            return _sections(found, "busy")
+            return self._unwritten(search, found, "busy")
         material = self._index.material(search, previous[-1] if previous else "")
         try:
             prompt = self._prompt(question, previous, last_answer, material)
             text = self._llm.generate(prompt, self._params).text
         except Exception:  # the provider is down, or the key's own limit is reached
             log.exception("the help chat's model gave no answer")
-            return _sections(found, "busy")
+            return self._unwritten(search, found, "busy")
         finally:
             self._calls.release()
         if MAIN_CHAT in text:
             return Reply("main_chat", SENT_TO_MAIN)
+        if OFF_TOPIC in text:
+            return Reply("declined", ELSEWHERE.format(product=self._product), reason="off_topic")
         if NOT_FOUND in text:
             # Nor in the log. Without another page: the first parts of the guide.
             return _sections([s for s in found if s.page != LOG] or material[:3], "not_found")
         return _checked(text, material, question) or _sections(found, "unchecked")
+
+    def _unwritten(self, search: str, found: Sequence[Section], why: str) -> Reply:
+        """Without the model: the sections that fit, or none when our pages have no word of
+        the question. The first sections would have nothing to do with it."""
+        if self._index.knows(search):
+            return _sections(found, why)
+        return Reply("declined", ELSEWHERE.format(product=self._product), reason="off_topic")
 
     def _about_a_company(self, question: str) -> bool:
         return (

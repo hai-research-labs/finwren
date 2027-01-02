@@ -319,7 +319,10 @@ _TIMES_SOLD = re.compile(
     r"\b(?:roughly |about )?how many times (?:did|has|does) (?P<who>.*?)"
     r"\b(?:sell|sold|turn(?:ed)? over) (?:its|their|the) (?:entire |whole )?inventory\b"
 )
-_AVERAGE_GROWTH = re.compile(r"\b(?:average|avg|mean)(?: (?:annual|yearly))?\b", re.IGNORECASE)
+_AVERAGE_GROWTH = re.compile(
+    r"\b(?:(?:average|avg|mean)(?: (?:annual|yearly))?|annual|yearly)\b(?! reports?\b)",
+    re.IGNORECASE,
+)
 # "FY2018 - FY2020", "for the year ended 2021", "at the end of 2021", "from 2016 to 2017"
 _JOIN = r"(?:in|for|of|at|from|between|during|over|the|fiscal|fy|years?|end|ended|ending|as|to|and)"
 _PERIOD = re.compile(
@@ -579,7 +582,7 @@ def growth_choices(question: str, ticker: str, companies: Mapping[str, str]) -> 
     several = several_years(question)
     if several is None or read(question, ticker, companies) is not None:
         return []
-    # The average growth of several years can be the CAGR too, so it gets the same choices.
+    # The average or annual growth of several years can be the CAGR too: the same choices.
     plain = _AVERAGE_GROWTH.sub(" ", question).rstrip(" ?.")
     total = read(f"{plain} over the whole period", ticker, companies)
     if total is None or not total.label.endswith(" growth"):

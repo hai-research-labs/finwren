@@ -9,6 +9,47 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · "Annual revenue growth since 2020" got the growth of the whole time
+
+**Found by.** The audit of pull request 182.
+**Symptom.** "annual revenue growth of Nike since 2020" was answered with 24.0%, the growth over all six years, as SEC verified.
+**Cause.** "Annual" was seen only directly before "growth". With "revenue" between them it was ignored.
+**Change.** "Annual" or "yearly" growth over several years now gets the question that average growth gets: the total growth, the growth in each year, or the average yearly rate (`_A_YEAR` in `sec/judgments.py`, `_AVERAGE_GROWTH` in `sec/formulas.py`). "How much did annual revenue grow since 2020?" still gets the total.
+**Limits.** "Annual growth over the last 5 years" still goes to the model.
+**Tests.** `test_annual_growth_over_several_years_is_asked_back`, two cases in `test_what_figures_do_not_settle_gets_no_verdict`, and one question in `scripts/user_tests.py`.
+
+## 2027-01-01 · Wren Help answered a question about something else with parts of our pages
+
+**Found by.** Visitors' questions on the admin page (issue #165).
+**Symptom.** "who is simba?" and "how do i cook rice" got "I found no clear answer to this on our pages. These parts come closest", and two parts that have nothing to do with the question.
+**Cause.** The model had one reply for two cases: our pages do not cover something about FinWren, and the question is not about FinWren at all. Without the model, the first sections of the guide were shown when no word matched.
+**Change.** The rules have a second reply, `OFF_TOPIC`. The visitor then reads what can be asked, and sees no page parts. Without the model the same text is given when our pages have no word of the question (`HelpIndex.knows`). This log does not count: it quotes such questions. The admin page shows "Not about the product".
+**Limits.** The model decides what is about FinWren. Without the model one shared word is enough to get page parts: "best movie" finds "best". The written replies are not measured yet with the real model; `docs/help-questions.tsv` has the new questions.
+**Tests.** `test_a_question_about_something_else_gets_no_page_parts`, `test_without_the_model_a_question_our_pages_have_no_word_of`, `test_the_help_chat_answers_from_the_pages_and_is_metered`, 8 questions in `docs/help-questions.tsv`, and one in `scripts/user_tests.py`.
+
+## 2027-01-01 · Depreciation was subtracted from net property
+
+**Found by.** FinanceBench on a laptop (issue #150).
+**Symptom.** 3M's net property of 2018 was given as $-7,397 million. The report prints $8,738 million.
+**Cause.** The model took the net figure for the cost and subtracted the accumulated depreciation again. Both figures are in the report and the arithmetic was right, so no check stopped it. On the site this question is answered from SEC data, but a pasted report, or a question while the SEC cannot be reached, still goes to the model.
+**Change.** `net_as_printed` in `checks/calculator.py` looks at every "item - accumulated depreciation" (also amortization, depletion and impairment). The item is net already when the report prints the sum of the two beside them, or prints it in a row named "net". Then that figure is the answer. Without such a sign, a result below zero is not shown.
+**Measured.** In 249 tables of 64 companies with cost, depreciation and net value, the right calculation was kept 249 times, and the wrong one was corrected 249 times.
+**Limits.** Allowances for loans are left out: banks subtract them from a figure that is called "net of unearned income", and that is right.
+**Tests.** `test_depreciation_is_not_subtracted_from_the_net_figure`, `test_another_calculation_stays`, `test_property_below_zero_is_an_error`, `test_depreciation_is_not_subtracted_twice`.
+
+## 2027-01-01 · The margin of one division was given for the whole company
+
+**Found by.** The user tests on a laptop with a graphics card (issue #181). Staging declined the same question.
+**Symptom.** "Yum company restaurant margin % in 2025" gave 12.1%, the margin of the KFC division. The company's is 15.7%. "Yum KFC division company restaurant margin 2025" gave 15.7% on staging.
+**Cause.** The report has a row with this name for each division and for the company. The search found only those of the divisions. In one of these passages the years above the columns were missing, and in another the changes follow the years, so the table reader could not read them and did not look at the rest of the report. The model then took one of them.
+**Change.**
+- When a passage has the row asked for but its year cannot be told, the whole report is read (`may_have_cell` in `rag/table_cell.py`).
+- A table with the columns "KFC Division | Taco Bell Division | ... | Consolidated" gives the figure of the company, and that of a division when the question names it (`_in_columns`). `checks/tables.py` now keeps the names of the columns and the one year of such a table.
+- "In the US", "international" and similar words always name a part. Before, a figure of the whole company could be given when no table of the report uses the word.
+**Measured.** 8,428 questions made from the row names of the reports at hand, with the code before and after: 32 questions without "U.S." change. All get the figure of the company or of the division that the question names, and no figure is lost. Examples: Coca-Cola's net operating revenues 2017 ($35,410 million) and American Water's depreciation 2020 ($604 million) were asked back before.
+**Limits.** Only the heading "Consolidated" is trusted. "Total" heads too many other tables, such as those on equity or taxes. When a question words the item differently from the report, the model still answers and can take the row of a division.
+**Tests.** `test_the_whole_company_and_its_parts_side_by_side`, `test_a_row_without_years_sends_the_reader_to_the_whole_report`, `test_a_column_that_leaves_a_doubt_is_not_read`, `test_the_year_may_stand_below_the_names_and_change_down_the_table`, `test_the_united_states_is_a_part_also_when_no_table_names_it`, `test_the_margin_of_a_division_is_not_given_for_the_company`, and two questions in `scripts/user_tests.py`.
+
 ## 2027-01-01 · "In U.S. dollars" was read as the name of a division
 
 **Found by.** The user tests of 0.8.1 on a laptop with a graphics card. The same test had passed in every run before.

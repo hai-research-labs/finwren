@@ -96,6 +96,11 @@ _LOOK_FOR_TITLE = 200  # characters at the top of a passage
 _TITLE_LENGTH = 120
 _FEWEST_WORDS = 2  # "Total" and "Sales" alone name rows in many tables
 _NET_SALES, _TOTAL_REVENUE = name_words("Net sales"), name_words("Total revenue")
+_CONSOLIDATED = frozenset({"consolidated", "total consolidated", "consolidated total"})
+# These name a column in many tables and alone say no more than that.
+_ANY_PART = name_words("other total corporate parent division segment business eliminations")
+# A part of the company, also in a report whose tables never use the word.
+_ABROAD = frozenset({"us", "domestic", "international", "foreign", "overseas"})
 _DIGITS = 3  # "3,027" is 3,026,883 rounded; "10" can be anything
 
 
@@ -196,6 +201,24 @@ def _found(texts: Iterable[Text]) -> list[_Found]:
     return [_Found(*named, source=text) for text in texts for named in _named_rows(text.text)]
 
 
+def may_have_cell(question: str, year: int, passages: Sequence[Text], company: str = "") -> bool:
+    """Whether the whole report is worth reading, which takes longer: a passage gives the figure,
+    or has a row with the name asked for and no heading that tells the year of its columns."""
+    if _NOT_A_CELL.search(question):
+        return False
+    if find_cell(question, year, passages, company=company) is not None:
+        return True
+    item = YEAR.sub(" ", question)
+    asked, kinds, harmless = name_words(item), _kinds(item) - {"%"}, _LEFT_OUT | name_words(company)
+    return any(
+        len(r.words & asked) >= _FEWEST_WORDS
+        and not r.words - asked - harmless
+        and r.kinds - {"%"} == kinds
+        and not r.cell(year).printed
+        for r in _found(passages)
+    )
+
+
 def find_cell(
     question: str,
     year: int,
@@ -210,6 +233,52 @@ def find_cell(
     other rows can have the same name."""
     if _NOT_A_CELL.search(question):
         return None
+    found = _in_years(question, year, passages, report, company)
+    if _TABLE.search(YEAR.sub(" ", question)):
+        return found
+    return _in_columns(question, year, report, company) or found
+
+
+def _in_columns(question: str, year: int, report: Sequence[Text], company: str) -> Cell | None:
+    """From a table with a column for each part of the company and one for the whole: "KFC
+    Division | Taco Bell Division | Consolidated". It tells which of several rows with the same
+    name is the company's, and gives the figure of a part that the question names."""
+    item = YEAR.sub(" ", question)
+    asked, kinds = name_words(item) - _SAID_OR_NOT, _kinds(item) - {"%"}
+    harmless = _LEFT_OUT | name_words(company)
+    tables = [
+        r
+        for r in _found(report)
+        if r.row.table_year == year
+        and len(set(r.row.columns)) == len(r.row.columns) == len(r.row.printed)
+        and r.row.columns[-1].lower() in _CONSOLIDATED
+        and len(r.words & asked) >= _FEWEST_WORDS
+        and not r.words - asked - harmless
+        and r.kinds - {"%"} == kinds
+    ]
+    size = max((len(r.words & asked) for r in tables), default=0)
+    cells: list[Cell] = []
+    for r in tables:
+        if len(r.words & asked) < size:
+            continue
+        rest = asked - r.words - harmless
+        parts = [c for c in r.row.columns[:-1] if rest - _ANY_PART and rest <= name_words(c)]
+        if len(parts) > 1 or (rest and not parts):
+            return None
+        column = parts[0] if parts else r.row.columns[-1]
+        label = _without_note(r.row.label) + (f", {column}" if parts else "")
+        if printed := r.row.printed[r.row.columns.index(column)]:
+            cells.append(Cell(label, year, printed, r.source))
+    if not cells or any(_same_amount(cells[0], c) is not True for c in cells[1:]):
+        return None
+    share = cells[0].printed.endswith("%")
+    return None if share and not _ASKS_SHARE.search(item) else cells[0]
+
+
+def _in_years(
+    question: str, year: int, passages: Sequence[Text], report: Sequence[Text], company: str
+) -> Cell | SameName | None:
+    """From a table with a column for each year."""
     item = YEAR.sub(" ", _TABLE.sub("", question))
     asked, kinds = name_words(item) - _SAID_OR_NOT, _kinds(item)
     if len(asked) < _FEWEST_WORDS:
@@ -231,6 +300,7 @@ def find_cell(
     # A word of the question that names other rows of the report is part of the item.
     known = frozenset(w for r in (*here, *everywhere) for w in r.words)
     known |= frozenset(w for text in (*passages, *report) for w in _title_words(text.text))
+    known |= _ABROAD
     named = [
         r
         for r in named
