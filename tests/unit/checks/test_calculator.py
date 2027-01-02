@@ -5,6 +5,7 @@ from finsight.checks.calculator import (
     check,
     evaluate,
     final_answer,
+    net_as_printed,
     parse,
     parse_number,
     rewrite,
@@ -336,3 +337,65 @@ def test_a_name_that_is_only_part_of_an_input_is_not_read() -> None:
     inputs = "Net income, FY2026: $88 million [Source 1]\nRevenue, FY2026: $340 million [Source 1]"
     with pytest.raises(CalculationError):
         check(_calculation(inputs, "Net income per share / Revenue", "0.26"), [])
+
+
+# The balance sheet of 3M for 2018 (issue #150).
+PROPERTY = (
+    "2018 | 2017\nProperty, plant and equipment | 24,873 | 24,914\n"
+    "Less: Accumulated depreciation | (16,135) | (16,048)\n"
+    "{name} | 8,738 | 8,866\nTotal assets | $ | 36,500 | $ | 37,987"
+)
+NET_ROW = PROPERTY.format(name="Property, plant and equipment \u2014 net")
+
+
+def less_depreciation(
+    item: str, less: str, label: str = "Property, plant and equipment, FY2018", formula: str = ""
+) -> str:
+    return (
+        f"Inputs:\nA = {label}: {item} [Source 1]\n"
+        f"B = Accumulated depreciation, FY2018: {less} [Source 1]\n"
+        f"Formula: {formula or 'A - B'}\nAnswer: $1 million [Source 1]"
+    )
+
+
+def net(answer: str, source: str = NET_ROW) -> str | None:
+    calculation = parse(answer)
+    assert calculation is not None
+    return net_as_printed(calculation, [source])
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        NET_ROW,
+        PROPERTY.format(name=""),  # the row has no name: the three figures tell it
+        "2018\nProperty, net | 8,738\nAccumulated depreciation was 16,135.",  # the name tells it
+    ],
+)
+def test_depreciation_is_not_subtracted_from_the_net_figure(source: str) -> None:
+    answer = less_depreciation("$8,738 million", "$16,135 million")
+    line = "Property, plant and equipment, net, FY2018: $8,738 million [Source 1]"
+    assert net(answer, source) == line
+    unnamed = less_depreciation("$8,738 million", "$16,135 million", label="Net property, 2018")
+    assert net(unnamed, source) == "Net property, 2018: $8,738 million [Source 1]"
+
+
+@pytest.mark.parametrize(
+    "answer",
+    [
+        less_depreciation("$24,873 million", "$16,135 million"),  # right
+        less_depreciation("$8,738 million", "$16,135 million", formula="A / B * 100"),
+        less_depreciation("$8,738 million", "$16,135 million", formula="A + B"),
+        less_depreciation("$36,500 million", "$8,738 million").replace("Accumulated", "Other"),
+        # Another year's depreciation, which the report prints too.
+        less_depreciation("$16,135 million", "$16,048 million", label="Accumulated depreciation"),
+    ],
+)
+def test_another_calculation_stays(answer: str) -> None:
+    assert net(answer) is None
+
+
+def test_property_below_zero_is_an_error() -> None:
+    answer = less_depreciation("$8,738 million", "$16,135 million")
+    with pytest.raises(CalculationError):
+        net(answer, "Plant | 8,738\nAccumulated depreciation | 16,135")

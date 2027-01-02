@@ -1593,6 +1593,8 @@ def _verify(text: str, sources: Sequence[str]) -> tuple[str, Verdict, Calculatio
     through the numeric-grounding and citation checks."""
     try:
         checked = calculator.check(text, sources)
+        if checked and (net := calculator.net_as_printed(checked.calculation, sources)):
+            text, checked = net, None  # the report prints the result
     except calculator.CalculationError:
         return text, Verdict(False, Reason.BAD_CALCULATION), None
     if checked is None:

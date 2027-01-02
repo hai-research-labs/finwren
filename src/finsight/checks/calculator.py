@@ -24,6 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from string import ascii_uppercase
 
+from finsight.checks.tables import rows
 from finsight.checks.units import SCALES, has_other_unit, written_unit
 
 _INPUT_RE = re.compile(
@@ -304,6 +305,55 @@ def ungrounded_operands(calc: Calculation, sources: Sequence[str]) -> list[Opera
         if wanted not in found:
             bad.append(op)
     return bad
+
+
+# What reduces the cost of an item to its net value in the balance sheet.
+_ACCUMULATED = re.compile(
+    r"\baccumulated\s+(?:depreciation|amorti[sz]ation|depletion|impairment)", re.IGNORECASE
+)
+_NET = re.compile(r"\bnet\b", re.IGNORECASE)
+_YEAR_OF_LABEL = re.compile(r",?\s*(?:fiscal(?: year)?|FY)?\s*(?:19|20)\d{2}$", re.IGNORECASE)
+
+
+def net_as_printed(calc: Calculation, sources: Sequence[str]) -> str | None:
+    """The line with the net figure, when the formula subtracts accumulated depreciation from
+    a figure that is net already: 3M prints property of 24,873, accumulated depreciation of
+    16,135 and net property of 8,738, and "8,738 - 16,135" gave -7,397. None when the formula
+    is right or another one. An item below zero, with no net figure to give, is an error."""
+    pair = re.fullmatch(r"\(?\s*(\w+)\s*-\s*(\w+)\s*\)?", calc.formula)
+    by_name = {o.name: o for o in calc.operands}
+    if pair is None or not {pair[1], pair[2]} <= by_name.keys():
+        return None
+    item, less = by_name[pair[1]], by_name[pair[2]]
+    if not _ACCUMULATED.search(less.label) or _ACCUMULATED.search(item.label):
+        return None
+    passages = [sources[i - 1] for i in item.sources if 1 <= i <= len(sources)]
+    number, reduction = (_NUMBER_RE.search(o.text) for o in (item, less))
+    if number is None or reduction is None:
+        return None
+    printed, taken = _digits(number[0]), _digits(reduction[0])
+    label = None
+    for passage in passages:
+        table = rows(passage)
+        figures = {_digits(t) for t in _NUMBER_RE.findall(passage)}
+        # Net and depreciation add up to the cost, which stands in the same table.
+        digits = len(printed.partition(".")[2])
+        cost = f"{float(printed) + float(taken):.{digits}f}"
+        if taken in figures and cost in figures and printed in figures:
+            label = item.label
+        for row in table:
+            if _NET.search(row.label) and printed in map(_digits, row.values):
+                label = item.label or row.label
+    if label is None:
+        if evaluate(calc.formula, _values(calc)) < 0:
+            raise CalculationError("the accumulated depreciation is more than the cost")
+        return None
+    year = _YEAR_OF_LABEL.search(item.label)
+    name = _YEAR_OF_LABEL.sub("", label)
+    if not _NET.search(name):
+        name = f"{name}, net"
+    cited = ", ".join(f"Source {i}" for i in item.sources)
+    return f"{name}{year[0] if year else ''}: {item.text} [{cited}]"
 
 
 def _decimals(text: str | None, default: int) -> int:

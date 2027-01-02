@@ -588,6 +588,26 @@ def test_pasted_text_is_the_only_source(start: Start) -> None:
     assert ask(client, "Write me a poem about the ocean.", context=text)["reason"] == "off_topic"
 
 
+def test_depreciation_is_not_subtracted_twice(start: Start) -> None:
+    """Issue #150: the model took 3M's net property for the cost and gave -$7,397 million."""
+    sheet = (
+        "Example Co. balance sheet\n2018 | 2017\nProperty, plant and equipment | 24,873 | 24,914\n"
+        "Less: Accumulated depreciation | (16,135) | (16,048)\n"
+        "Property, plant and equipment, net | 8,738 | 8,866"
+    )
+    question = "What is the net property, plant and equipment of Example Co. in 2018?"
+    for cost, calculated in (("8,738", False), ("24,873", True)):
+        reply = (
+            f"Inputs:\nA = Property, plant and equipment, 2018: ${cost} million [Source 1]\n"
+            "B = Accumulated depreciation, 2018: $16,135 million [Source 1]\n"
+            "Formula: A - B\nAnswer: $-7,397 million [Source 1]"
+        )
+        result = ask(start(lambda _, text=reply: text), question, context=sheet)
+        assert not result["refused"] and "$8,738 million [Source 1]" in result["answer"]
+        assert "7,397" not in result["answer"]
+        assert (result["calculation"] is not None) is calculated
+
+
 # ---- the SEC's site ---------------------------------------------------------------------
 
 

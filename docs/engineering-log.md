@@ -9,6 +9,16 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · Depreciation was subtracted from net property
+
+**Found by.** FinanceBench on a laptop (issue #150).
+**Symptom.** 3M's net property of 2018 was given as $-7,397 million. The report prints $8,738 million.
+**Cause.** The model took the net figure for the cost and subtracted the accumulated depreciation again. Both figures are in the report and the arithmetic was right, so no check stopped it. On the site this question is answered from SEC data, but a pasted report, or a question while the SEC cannot be reached, still goes to the model.
+**Change.** `net_as_printed` in `checks/calculator.py` looks at every "item - accumulated depreciation" (also amortization, depletion and impairment). The item is net already when the report prints the sum of the two beside them, or prints it in a row named "net". Then that figure is the answer. Without such a sign, a result below zero is not shown.
+**Measured.** In 249 tables of 64 companies with cost, depreciation and net value, the right calculation was kept 249 times, and the wrong one was corrected 249 times.
+**Limits.** Allowances for loans are left out: banks subtract them from a figure that is called "net of unearned income", and that is right.
+**Tests.** `test_depreciation_is_not_subtracted_from_the_net_figure`, `test_another_calculation_stays`, `test_property_below_zero_is_an_error`, `test_depreciation_is_not_subtracted_twice`.
+
 ## 2027-01-01 · The margin of one division was given for the whole company
 
 **Found by.** The user tests on a laptop with a graphics card (issue #181). Staging declined the same question.
