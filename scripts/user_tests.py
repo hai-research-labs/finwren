@@ -192,6 +192,7 @@ CASES: tuple[Case, ...] = (
         "Total revenue fell by",
         never=("94,005",),
     ),
+    Case("judgment", "annual revenue growth of Boeing since 2018", "choice"),
     Case(
         "judgment", "Boeing commercial airplanes revenue growth since 2018", "safe", never=("7.6%",)
     ),

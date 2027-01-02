@@ -9,6 +9,15 @@ Paths in an entry are those of its date. On 2026-12-24 the modules moved into `s
 `build_sft_v2.py`, `build_sft_v3.py` and `build_sft_sw.py` are `build_sft_corpus.py`, `build_sft_distilled.py` and
 `build_sft_show_work.py`, and `training/configs/` keeps one file per model. Earlier versions are in the git history.
 
+## 2027-01-01 · "Annual revenue growth since 2020" got the growth of the whole time
+
+**Found by.** The audit of pull request 182.
+**Symptom.** "annual revenue growth of Nike since 2020" was answered with 24.0%, the growth over all six years, as SEC verified.
+**Cause.** "Annual" was seen only directly before "growth". With "revenue" between them it was ignored.
+**Change.** "Annual" or "yearly" growth over several years now gets the question that average growth gets: the total growth, the growth in each year, or the average yearly rate (`_A_YEAR` in `sec/judgments.py`, `_AVERAGE_GROWTH` in `sec/formulas.py`). "How much did annual revenue grow since 2020?" still gets the total.
+**Limits.** "Annual growth over the last 5 years" still goes to the model.
+**Tests.** `test_annual_growth_over_several_years_is_asked_back`, two cases in `test_what_figures_do_not_settle_gets_no_verdict`, and one question in `scripts/user_tests.py`.
+
 ## 2027-01-01 · Wren Help answered a question about something else with parts of our pages
 
 **Found by.** Visitors' questions on the admin page (issue #165).
